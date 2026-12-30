@@ -1,5 +1,5 @@
 use hondana_adapters::presenter::{
-    BookCardModel, LinkModel, card_model, counts_text, import_message, sort_from_value, store_from_value,
+    BookCardModel, Bookmarklet, LinkModel, card_model, counts_text, import_message, sort_from_value, store_from_value,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
@@ -100,7 +100,11 @@ pub fn App() -> impl IntoView {
 fn ImportPanel(shelf: Shelf) -> impl IntoView {
     let pasted = RwSignal::new(String::new());
     let persist = RwSignal::new(shelf.repo.with_value(BrowserRepository::persists));
-    let kindle_href = bookmarklet::kindle_href(&app_origin());
+    let origin = app_origin();
+    let bookmarklets = Bookmarklet::ALL
+        .into_iter()
+        .map(|kind| view! { <a class="bookmarklet" href=bookmarklet::href(kind, &origin)>{kind.label()}</a> " " })
+        .collect_view();
 
     let import_pasted = move |_| {
         let text = pasted.get_untracked();
@@ -160,13 +164,12 @@ fn ImportPanel(shelf: Shelf) -> impl IntoView {
             <h2>"取り込む"</h2>
             <ol class="steps">
                 <li>
-                    "このボタンをブックマークバーへドラッグして登録します: "
-                    <a class="bookmarklet" href=kindle_href>"Kindleの本棚を取り込む"</a>
+                    "使うストアのボタンを、ブックマークバーへドラッグして登録します: "
+                    {bookmarklets}
                 </li>
-                <li>"Kindleの本棚ページ（read.amazon.co.jp）にいつも通りログインして開きます。"</li>
+                <li>"Kindleの本棚ページ（read.amazon.co.jp）か、楽天Koboのライブラリページにいつも通りログインして開きます。"</li>
                 <li>"登録したブックマークを押すと、このアプリのタブに一覧が届きます。"</li>
             </ol>
-            <p class="muted">"楽天Kobo用は準備中です。"</p>
             <details>
                 <summary>"一覧を貼り付けて取り込む"</summary>
                 <textarea

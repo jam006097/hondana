@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::presenter::{
-    bookmarklet_program, card_model, counts_text, import_message, sort_from_value, store_from_value,
+    Bookmarklet, bookmarklet_program, card_model, counts_text, import_message, sort_from_value, store_from_value,
 };
 use hondana_domain::{Author, Holding, HttpsUrl, Library, Percent, SortKey, Store, StoreItemId, Title, ViewQuery};
 
@@ -64,7 +64,19 @@ fn select_values_map_to_query_parts() {
 
 #[test]
 fn bookmarklet_program_embeds_origin_as_a_safe_js_string() {
-    let program = bookmarklet_program("function x(){}", "https://a.example/\u{2028}\"x");
+    let program = bookmarklet_program(Bookmarklet::Kindle, "function x(){}", "https://a.example/\u{2028}\"x");
     assert!(program.starts_with("(()=>{function x(){}\n"));
     assert!(program.ends_with("hondanaRunKindle(\"https://a.example/\\u2028\\\"x\", hondanaBrowserEnv());})()"));
+}
+
+#[test]
+fn kobo_bookmarklet_calls_the_kobo_runner() {
+    let program = bookmarklet_program(Bookmarklet::Kobo, "", "https://a.example");
+    assert!(program.ends_with("hondanaRunKobo(\"https://a.example\", hondanaBrowserEnv());})()"));
+}
+
+#[test]
+fn bookmarklet_labels_name_the_store() {
+    assert_eq!(Bookmarklet::Kindle.label(), "Kindleの本棚を取り込む");
+    assert_eq!(Bookmarklet::Kobo.label(), "楽天Koboの本棚を取り込む");
 }

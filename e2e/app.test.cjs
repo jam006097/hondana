@@ -67,9 +67,9 @@ test('never renders links that are not https store pages', async () => {
   assert.deepEqual(app.titles(), ['普通の本']);
   assert.equal(app.all('img.cover').length, 0);
   assert.match(app.text('.notice'), /読めなかった1件は飛ばしました/);
-  const hrefs = app.all('a').map((a) => a.getAttribute('href'));
-  assert.deepEqual(hrefs.filter((h) => h.startsWith('javascript:')).length, 1);
-  assert.ok(app.doc.querySelector('a.bookmarklet').getAttribute('href').startsWith('javascript:'));
+  const scriptLinks = app.all('a').filter((a) => (a.getAttribute('href') || '').startsWith('javascript:'));
+  assert.ok(scriptLinks.length > 0);
+  assert.ok(scriptLinks.every((a) => a.classList.contains('bookmarklet')));
 });
 
 test('imports a pasted list', async () => {
@@ -141,10 +141,19 @@ test('clears the shelf', async () => {
   assert.equal(app.text('.notice'), '本棚を空にしました');
 });
 
-test('bookmarklet link carries this app origin', async () => {
+test('each store has a bookmarklet that carries this app origin and touches no secrets', async () => {
   const app = await openApp();
-  const href = app.doc.querySelector('a.bookmarklet').getAttribute('href');
-  const program = decodeURIComponent(href.slice('javascript:'.length));
-  assert.ok(program.includes(`hondanaRunKindle(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
-  assert.ok(!/cookie|localStorage|password/i.test(program));
+  const links = app.all('a.bookmarklet');
+  assert.deepEqual(links.map((a) => a.textContent.trim()), ['Kindleの本棚を取り込む', '楽天Koboの本棚を取り込む']);
+  const programs = links.map((a) => decodeURIComponent(a.getAttribute('href').slice('javascript:'.length)));
+  assert.ok(programs[0].includes(`hondanaRunKindle(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
+  assert.ok(programs[1].includes(`hondanaRunKobo(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
+  programs.forEach((program) => {
+    assert.ok(!/cookie|localStorage|password/i.test(program));
+  });
+});
+
+test('no longer says Kobo is not ready', async () => {
+  const app = await openApp();
+  assert.doesNotMatch(app.doc.body.textContent, /準備中/);
 });

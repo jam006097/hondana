@@ -131,3 +131,22 @@ fn message_must_come_from_the_store_it_claims() {
         Err(ImportError::UntrustedOrigin)
     );
 }
+
+#[test]
+fn kobo_contributors_text_is_split_on_slashes_and_commas() {
+    let json = kobo_payload(
+        r#"{"id":"a1b2c3","title":"架空の本","authors":"山田 太郎／佐藤 花子/鈴木、田中","url":"https://books.rakuten.co.jp/rk/a1b2c3/"}"#,
+    );
+    let h = &parse_import(&json).unwrap().holdings[0];
+    assert_eq!(
+        h.authors.iter().map(hondana_domain::Author::as_str).collect::<Vec<_>>(),
+        vec!["山田 太郎", "佐藤 花子", "鈴木", "田中"]
+    );
+}
+
+#[test]
+fn kobo_item_with_non_alphanumeric_id_is_skipped() {
+    let json = kobo_payload(r#"{"id":"../x","title":"本","url":"https://books.rakuten.co.jp/rk/x/"}"#);
+    let result = parse_import(&json).unwrap();
+    assert_eq!((result.holdings.len(), result.skipped), (0, 1));
+}

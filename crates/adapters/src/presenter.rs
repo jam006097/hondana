@@ -86,7 +86,32 @@ fn js_string_literal(value: &str) -> String {
         .replace('\u{2029}', "\\u2029")
 }
 
-pub fn bookmarklet_program(source: &str, app_origin: &str) -> String {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bookmarklet {
+    Kindle,
+    Kobo,
+}
+
+impl Bookmarklet {
+    pub const ALL: [Self; 2] = [Self::Kindle, Self::Kobo];
+
+    fn runner(self) -> &'static str {
+        match self {
+            Self::Kindle => "hondanaRunKindle",
+            Self::Kobo => "hondanaRunKobo",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Kindle => "Kindleの本棚を取り込む",
+            Self::Kobo => "楽天Koboの本棚を取り込む",
+        }
+    }
+}
+
+pub fn bookmarklet_program(kind: Bookmarklet, source: &str, app_origin: &str) -> String {
     let origin = js_string_literal(app_origin);
-    format!("(()=>{{{source}\nhondanaRunKindle({origin}, hondanaBrowserEnv());}})()")
+    let runner = kind.runner();
+    format!("(()=>{{{source}\n{runner}({origin}, hondanaBrowserEnv());}})()")
 }

@@ -10,6 +10,8 @@ const KINDLE_PRODUCT_BASE: &str = "https://www.amazon.co.jp/dp/";
 const HALF: f64 = 0.5;
 const ASIN_LENGTH: usize = 10;
 const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
+const KINDLE_AUTHOR_SEPARATORS: [char; 1] = [':'];
+const KOBO_AUTHOR_SEPARATORS: [char; 4] = ['/', '／', '、', ','];
 const KOBO_LINK_HOST: &str = "books.rakuten.co.jp";
 const KOBO_COVER_HOSTS: [&str; 2] = ["rakuten.co.jp", "kobo.com"];
 
@@ -62,9 +64,9 @@ enum AuthorsField {
 }
 
 impl AuthorsField {
-    fn into_authors(self, text_separator: char) -> Vec<Author> {
+    fn into_authors(self, separators: &[char]) -> Vec<Author> {
         let names: Vec<String> = match self {
-            Self::Text(text) => text.split(text_separator).map(str::to_owned).collect(),
+            Self::Text(text) => text.split(separators).map(str::to_owned).collect(),
             Self::List(list) => list,
         };
         names.iter().filter_map(|name| Author::parse(name).ok()).collect()
@@ -187,7 +189,9 @@ fn kindle_holding(item: Value) -> Option<Holding> {
         open_url: HttpsUrl::parse(&format!("{KINDLE_PRODUCT_BASE}{}", item.asin)).ok()?,
         item_id: StoreItemId::parse(&item.asin).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(':')),
+        authors: item
+            .authors
+            .map_or_else(Vec::new, |a| a.into_authors(&KINDLE_AUTHOR_SEPARATORS)),
         cover_url: allowed_url(item.product_url, &KINDLE_COVER_HOSTS),
         percent_read: item.percentage_read.and_then(to_percent),
     })
@@ -195,12 +199,17 @@ fn kindle_holding(item: Value) -> Option<Holding> {
 
 fn kobo_holding(item: Value) -> Option<Holding> {
     let item: KoboItem = serde_json::from_value(item).ok()?;
+    if item.id.is_empty() || !item.id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
     Some(Holding {
         store: Store::Kobo,
         open_url: allowed_url(Some(item.url), &[KOBO_LINK_HOST])?,
         item_id: StoreItemId::parse(&item.id).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors('/')),
+        authors: item
+            .authors
+            .map_or_else(Vec::new, |a| a.into_authors(&KOBO_AUTHOR_SEPARATORS)),
         cover_url: allowed_url(item.cover_url, &KOBO_COVER_HOSTS),
         percent_read: None,
     })
