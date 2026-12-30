@@ -9,7 +9,7 @@ echo "== test"; cargo test --workspace --quiet
 if [ -d crates/web ] && grep -q crates/web Cargo.toml; then
   echo "== wasm"; cargo clippy -p hondana-web --target wasm32-unknown-unknown -- -D warnings
 fi
-if ls bookmarklet/*.test.mjs >/dev/null 2>&1; then
-  echo "== bookmarklet"; node --test bookmarklet/
+if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
+  echo "== bookmarklet"; node --test bookmarklet/*.test.cjs
 fi
 echo "すべて緑"
