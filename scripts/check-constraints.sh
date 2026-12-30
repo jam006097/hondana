@@ -39,4 +39,7 @@ cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookma
 storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
 [ -z "$storage_hits" ] || report "端末への保存は crates/web/src/device_storage.rs だけで行う: $storage_hits"
 
+allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $(git ls-files --cached --others --exclude-standard -- 'crates/*/src/*.rs' 'crates/*/src/**/*.rs') || true)
+[ -z "$allow_hits" ] || report "製品コードで lint を黙らせない。設計を直す: $allow_hits"
+
 exit $fail
