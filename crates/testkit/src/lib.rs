@@ -1,4 +1,4 @@
-use crate::{Author, DomainError, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
+use hondana_domain::{Author, DomainError, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
 
 #[derive(Debug, Clone)]
 pub struct HoldingBuilder {

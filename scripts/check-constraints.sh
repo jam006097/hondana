@@ -13,6 +13,9 @@ $comment_hits"
 domain_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/domain/Cargo.toml | grep -vE '^\[|^\s*$' || true)
 [ -z "$domain_deps" ] || report "domain は外部クレートに依存できない: $domain_deps"
 
+testkit_use=$(grep -lE 'hondana-testkit' crates/*/Cargo.toml | while read -r f; do sed -n '/^\[dependencies\]/,/^\[/p' "$f" | grep -q 'hondana-testkit' && echo "$f"; done || true)
+[ -z "$testkit_use" ] || report "testkit はテスト専用。[dev-dependencies] にだけ書く: $testkit_use"
+
 app_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/application/Cargo.toml | grep -vE '^\[|^\s*$|^hondana-domain' || true)
 [ -z "$app_deps" ] || report "application は domain 以外に依存できない: $app_deps"
 
@@ -47,5 +50,11 @@ ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstab
 
 for_key_hits=$(grep -nE 'enumerate\(\)' crates/web/src/*.rs || true)
 [ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
+
+remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"]https?:|XMLHttpRequest|sendBeacon|WebSocket" bookmarklet/*.js 2>/dev/null || true)
+[ -z "$remote_code_hits" ] || report "ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（ストアのログイン状態で動くため）: $remote_code_hits"
+
+target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js crates/*/src/*.rs 2>/dev/null || true)
+[ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
 
 exit $fail

@@ -1,6 +1,4 @@
 mod error;
-#[cfg(feature = "test-support")]
-pub mod fixtures;
 mod holding;
 mod shelf;
 mod text;

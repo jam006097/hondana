@@ -497,6 +497,7 @@ version = "0.1.0"
 dependencies = [
  "hondana-application",
  "hondana-domain",
+ "hondana-testkit",
  "serde",
  "serde_json",
 ]
@@ -506,10 +507,18 @@ name = "hondana-application"
 version = "0.1.0"
 dependencies = [
  "hondana-domain",
+ "hondana-testkit",
 ]
 
 [[package]]
 name = "hondana-domain"
+version = "0.1.0"
+dependencies = [
+ "hondana-testkit",
+]
+
+[[package]]
+name = "hondana-testkit"
 version = "0.1.0"
 dependencies = [
  "hondana-domain",

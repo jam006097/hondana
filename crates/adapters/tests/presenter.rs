@@ -3,8 +3,8 @@
 use hondana_adapters::presenter::{
     Bookmarklet, bookmarklet_program, card_model, counts_text, import_message, sort_from_value, store_from_value,
 };
-use hondana_domain::fixtures::{kindle, kobo};
 use hondana_domain::{Holding, Library, SortKey, Store, ViewQuery};
+use hondana_testkit::{kindle, kobo};
 
 fn book(store: Store, percent: Option<u8>) -> Holding {
     let builder = match store {

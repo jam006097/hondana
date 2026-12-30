@@ -14,13 +14,13 @@ use crate::device_storage::BrowserRepository;
 use hondana_application::LibraryRepository;
 
 #[derive(Clone, Copy)]
-struct Shelf {
+struct AppState {
     repo: StoredValue<BrowserRepository, LocalStorage>,
     revision: RwSignal<u32>,
     notice: RwSignal<String>,
 }
 
-impl Shelf {
+impl AppState {
     fn refresh(self) {
         self.revision.update(|n| *n = n.wrapping_add(1));
     }
@@ -60,7 +60,7 @@ fn is_import_mode() -> bool {
 
 #[component]
 pub fn App() -> impl IntoView {
-    let shelf = Shelf {
+    let shelf = AppState {
         repo: StoredValue::new_local(BrowserRepository::open()),
         revision: RwSignal::new(0),
         notice: RwSignal::new(if is_import_mode() {
@@ -97,7 +97,7 @@ pub fn App() -> impl IntoView {
 }
 
 #[component]
-fn ImportPanel(shelf: Shelf) -> impl IntoView {
+fn ImportPanel(shelf: AppState) -> impl IntoView {
     let pasted = RwSignal::new(String::new());
     let persist = RwSignal::new(shelf.repo.with_value(BrowserRepository::persists));
     let origin = app_origin();
@@ -194,7 +194,7 @@ fn ImportPanel(shelf: Shelf) -> impl IntoView {
 }
 
 #[component]
-fn ShelfPanel(shelf: Shelf) -> impl IntoView {
+fn ShelfPanel(shelf: AppState) -> impl IntoView {
     let search = RwSignal::new(String::new());
     let sort = RwSignal::new(SortKey::Title);
     let store_filter = RwSignal::new(None::<Store>);

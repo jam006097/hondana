@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_application::{LibraryRepository, RepositoryError, clear_library, import_holdings, view_shelf};
-use hondana_domain::fixtures::{kindle, kobo};
 use hondana_domain::{Holding, Library, Store, ViewQuery};
+use hondana_testkit::{kindle, kobo};
 
 #[derive(Default)]
 struct FakeRepository {

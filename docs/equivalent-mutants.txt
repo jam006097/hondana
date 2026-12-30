@@ -1,0 +1,1 @@
+crates/adapters/src/import.rs: replace < with <= in to_percent

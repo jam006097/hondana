@@ -159,3 +159,61 @@ fn kobo_item_with_non_alphanumeric_id_is_skipped() {
     let result = parse_import(&json).unwrap();
     assert_eq!((result.holdings.len(), result.skipped), (0, 1));
 }
+
+fn kindle_percent(raw: &str) -> Option<u8> {
+    let json = kindle_payload(&format!(
+        r#"{{"asin":"B07ABCDEF1","title":"本","percentageRead":{raw}}}"#
+    ));
+    parse_import(&json)
+        .unwrap()
+        .holdings
+        .first()
+        .and_then(hondana_domain::Holding::percent_read)
+        .map(hondana_domain::Percent::value)
+}
+
+#[test]
+fn kindle_progress_is_rounded_to_whole_percent() {
+    assert_eq!(kindle_percent("0"), Some(0));
+    assert_eq!(kindle_percent("42.4"), Some(42));
+    assert_eq!(kindle_percent("42.5"), Some(43));
+    assert_eq!(kindle_percent("99.6"), Some(100));
+    assert_eq!(kindle_percent("100"), Some(100));
+    assert_eq!(kindle_percent("-0.6"), None);
+    assert_eq!(kindle_percent("100.6"), None);
+}
+
+#[test]
+fn asin_must_be_ten_uppercase_letters_or_digits() {
+    let json = kindle_payload(
+        r#"{"asin":"B07ABCDEF1","title":"十桁"},{"asin":"b07abcdef1","title":"小文字"},{"asin":"B07ABCDEF12","title":"十一桁"},{"asin":"B07ABCDE-1","title":"記号"}"#,
+    );
+    let result = parse_import(&json).unwrap();
+    assert_eq!(
+        result.holdings.iter().map(|h| h.title().as_str()).collect::<Vec<_>>(),
+        vec!["十桁"]
+    );
+    assert_eq!(result.skipped, 3);
+}
+
+#[test]
+fn import_errors_tell_the_user_what_to_do() {
+    assert_eq!(ImportError::InvalidJson.to_string(), "JSONとして読めませんでした");
+    assert_eq!(
+        ImportError::UnsupportedVersion.to_string(),
+        "取り込みデータの版が違います。ブックマークレットを入れ直してください"
+    );
+    assert_eq!(
+        ImportError::UntrustedOrigin.to_string(),
+        "KindleかKoboのページ以外から届いたデータは受け取りません"
+    );
+    assert_eq!(
+        ImportError::OriginMismatch.to_string(),
+        "送り元のページとデータのストアが一致しません"
+    );
+    assert_eq!(
+        ImportError::UnknownFormat.to_string(),
+        "このアプリ用の取り込みデータではありません"
+    );
+    assert_eq!(ImportError::UnknownStore.to_string(), "対応していないストアです");
+}

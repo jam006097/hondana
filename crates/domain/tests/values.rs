@@ -63,3 +63,38 @@ fn percent_accepts_zero_to_hundred() {
     assert_eq!(Percent::new(100).unwrap().value(), 100);
     assert_eq!(Percent::new(101), Err(DomainError::PercentOutOfRange));
 }
+
+#[test]
+fn https_url_rejects_spaces_control_and_quote_characters() {
+    for raw in [
+        "https://www.amazon.co.jp/dp/B0 1",
+        "https://www.amazon.co.jp/dp/\u{7}",
+        "https://www.amazon.co.jp/\"onmouseover",
+        "https://www.amazon.co.jp/<script>",
+        "https://www.amazon.co.jp/'x",
+        "https://www.amazon.co.jp/\\x",
+        "https://www.amazon.co.jp/`x",
+    ] {
+        assert_eq!(HttpsUrl::parse(raw), Err(DomainError::NotHttpsUrl), "{raw:?}");
+    }
+}
+
+#[test]
+fn every_domain_error_explains_itself_in_japanese() {
+    let errors = [
+        DomainError::EmptyTitle,
+        DomainError::EmptyAuthor,
+        DomainError::EmptyStoreItemId,
+        DomainError::NotHttpsUrl,
+        DomainError::PercentOutOfRange,
+        DomainError::ForeignLink,
+        DomainError::ForeignCover,
+    ];
+    let messages: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    assert!(messages.iter().all(|m| !m.is_empty()));
+    assert_eq!(messages[5], "ストアの公式ページ以外へのリンクです");
+    let mut unique = messages.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), errors.len());
+}

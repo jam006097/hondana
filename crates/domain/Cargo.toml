@@ -10,8 +10,6 @@ workspace = true
 
 [dependencies]
 
-[features]
-test-support = []
 
 [dev-dependencies]
-hondana-domain = { path = ".", features = ["test-support"] }
+hondana-testkit = { path = "../testkit" }

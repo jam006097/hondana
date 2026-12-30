@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_domain::fixtures::{kindle, kobo};
 use hondana_domain::{DomainError, Holding, HoldingDraft, HttpsUrl, Store, StoreItemId, Title};
+use hondana_testkit::{kindle, kobo};
 
 fn draft(store: Store, open_url: &str, cover_url: Option<&str>) -> HoldingDraft {
     HoldingDraft {

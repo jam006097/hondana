@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_domain::fixtures::{kindle, kobo};
 use hondana_domain::{Holding, Library, Percent, SortKey, Store, ViewQuery, dedupe_key, normalize_text};
+use hondana_testkit::{kindle, kobo};
 
 fn holding(store: Store, id: &str, title: &str, authors: &[&str]) -> Holding {
     let builder = match store {

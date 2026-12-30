@@ -2,8 +2,8 @@
 
 use hondana_adapters::{InMemoryRepository, library_from_json, library_to_json};
 use hondana_application::{LibraryRepository, import_holdings};
-use hondana_domain::fixtures::kindle;
 use hondana_domain::{Library, Store, ViewQuery};
+use hondana_testkit::kindle;
 
 fn sample() -> Library {
     let mut library = Library::default();
@@ -46,4 +46,35 @@ fn saved_links_must_still_point_to_the_store() {
 fn saved_covers_from_unknown_hosts_are_rejected() {
     let json = library_to_json(&sample()).replace("https://m.media-amazon.com/", "https://evil.example/");
     assert!(library_from_json(&json).is_err());
+}
+
+#[test]
+fn saved_format_names_stores_with_stable_codes() {
+    let json = library_to_json(&sample());
+    assert!(json.contains(r#""version":1"#));
+    assert!(json.contains(r#""store":"kindle""#));
+}
+
+#[test]
+fn storage_errors_explain_themselves() {
+    assert_eq!(
+        library_from_json("{").unwrap_err().to_string(),
+        "保存データが壊れています"
+    );
+    assert_eq!(
+        library_from_json(r#"{"version":9,"holdings":[]}"#)
+            .unwrap_err()
+            .to_string(),
+        "保存データの版が違います"
+    );
+    let unknown = library_to_json(&sample()).replace(r#""store":"kindle""#, r#""store":"other""#);
+    assert_eq!(
+        library_from_json(&unknown).unwrap_err().to_string(),
+        "保存データに知らないストアがあります"
+    );
+    let foreign = library_to_json(&sample()).replace("https://www.amazon.co.jp/dp/", "https://evil.example/dp/");
+    assert_eq!(
+        library_from_json(&foreign).unwrap_err().to_string(),
+        "ストアの公式ページ以外へのリンクです"
+    );
 }

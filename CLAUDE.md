@@ -19,7 +19,7 @@
 1. `docs/test-list.md` にテストを書き出す（t-wada流TDD）。
 2. 1つ選び、失敗するテストを書いて落ちることを確かめる（赤）。
 3. 通す最小の実装（緑）→ リファクタリング。
-4. 機能ごとに `.claude/skills/feature-review` でレビューし、結果を `docs/reviews/` に残す。
+4. 機能ごとに必ず `.claude/skills/quality-gate` を通す（テストの妥当性確認 → テストのリファクタリング → コードのリファクタリング → アーキテクチャのリファクタリング → レビュー → セキュリティレビュー）。結果は `docs/reviews/` に残す。
 5. 設計判断をしたら `docs/adr/` に ADR を足す（`.claude/skills/adr`）。
 6. 失敗やレビュー指摘は、二度と起きないよう型・lint・テスト・`scripts/check-constraints.sh` のどれかで機械的に防ぐ（`.claude/skills/failure-to-guard`）。文章のルールを足すのは最後の手段。
 7. `bash scripts/verify.sh` が「すべて緑」になるまで完了と言わない。
@@ -30,17 +30,22 @@
 - clippy pedantic と unwrap/expect/panic/indexing 禁止を deny（Cargo.toml の workspace.lints）。
 - 不正な状態は型で作れなくする（Title, HttpsUrl, Percent などの newtype、空にならない ShelfEntry）。
 - 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ブックマークレットは同じオリジンへの取得だけ。
-- 外から来たURLは https とホストの許可リストで検証してから画面に出す。
+- 外から来たURLは https とホストの許可リストで検証してから画面に出す。許可リストは domain の `Store` にあり、`Holding` は公式ページ以外へのリンクでは作れない。
+- ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない。`postMessage` の送り先に `*` を使わない（検出）。
+- テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
 
 ## コマンド
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
+- テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
+- 依存の脆弱性: `cargo audit`
 - 配布物を作る: `bash scripts/build.sh`（`$HOME/.hondana-dist` に出力。共有フォルダ上では Trunk が書き込めないため。CSPのハッシュも自動で入れる）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
 ## 構成
-- `crates/domain`: 本・所有・名寄せ・並べ替え。外部依存なし。
+- `crates/domain`: 本・所有・名寄せ・並べ替え、ストアの公式ホスト。外部依存なし。
+- `crates/testkit`: テスト専用の本のビルダー。
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
 - `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。
-- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。
+- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

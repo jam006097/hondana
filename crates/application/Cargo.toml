@@ -12,4 +12,4 @@ workspace = true
 hondana-domain = { path = "../domain" }
 
 [dev-dependencies]
-hondana-domain = { path = "../domain", features = ["test-support"] }
+hondana-testkit = { path = "../testkit" }
