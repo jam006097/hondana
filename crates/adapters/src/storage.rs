@@ -124,6 +124,12 @@ pub struct InMemoryRepository {
     library: Library,
 }
 
+impl InMemoryRepository {
+    pub fn new(library: Library) -> Self {
+        Self { library }
+    }
+}
+
 impl LibraryRepository for InMemoryRepository {
     fn load(&self) -> Result<Library, RepositoryError> {
         Ok(self.library.clone())

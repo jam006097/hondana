@@ -1,0 +1,21 @@
+:root { color-scheme: light dark; --accent: #3b6ea5; --muted: #6b7280; --line: #d1d5db; font-family: system-ui, "Hiragino Sans", sans-serif; }
+body { margin: 0 auto; max-width: 960px; padding: 16px; line-height: 1.6; }
+.site-header h1 { margin: 0; }
+.lead, .muted, .site-footer { color: var(--muted); }
+.panel { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 16px 0; }
+.bookmarklet { display: inline-block; padding: 4px 10px; border: 2px dashed var(--accent); border-radius: 6px; text-decoration: none; font-weight: 600; }
+textarea { width: 100%; box-sizing: border-box; }
+.row, .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.controls input[type="search"] { flex: 1 1 200px; padding: 6px; }
+.danger { color: #b91c1c; }
+.notice { min-height: 1.6em; font-weight: 600; }
+.shelf { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.book { display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.cover { width: 64px; height: 96px; object-fit: cover; border-radius: 4px; flex: none; }
+.meta { min-width: 0; }
+.title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.authors { margin: 0; color: var(--muted); font-size: 0.9em; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.badge { font-size: 0.8em; padding: 2px 8px; border-radius: 999px; text-decoration: none; border: 1px solid currentColor; }
+.badge.kindle { color: #b45309; }
+.badge.kobo { color: #be123c; }

@@ -1,0 +1,18 @@
+[package]
+name = "hondana-web"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hondana-domain = { path = "../domain" }
+hondana-application = { path = "../application" }
+hondana-adapters = { path = "../adapters" }
+leptos = { version = "0.8", features = ["csr"] }
+js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Location", "Storage", "MessageEvent", "HtmlInputElement", "FileList", "File", "Blob"] }
