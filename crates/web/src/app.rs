@@ -1,6 +1,9 @@
+use hondana_adapters::presenter::{
+    BookCardModel, LinkModel, card_model, counts_text, import_message, sort_from_value, store_from_value,
+};
 use hondana_adapters::{ImportError, ImportResult, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
-use hondana_domain::{Author, Holding, Library, ShelfEntry, SortKey, Store, ViewQuery};
+use hondana_domain::{Library, SortKey, Store, ViewQuery};
 use leptos::ev;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -35,13 +38,7 @@ impl Shelf {
                     .repo
                     .try_update_value(|r| import_holdings(r, store, imported.holdings));
                 match saved {
-                    Some(Ok(count)) if skipped == 0 => format!("{}から{count}冊を取り込みました", store.label()),
-                    Some(Ok(count)) => {
-                        format!(
-                            "{}から{count}冊を取り込みました（読めなかった{skipped}件は飛ばしました）",
-                            store.label()
-                        )
-                    }
+                    Some(Ok(count)) => import_message(store, count, skipped),
                     Some(Err(error)) => error.to_string(),
                     None => "取り込めませんでした".to_owned(),
                 }
@@ -59,26 +56,6 @@ fn app_origin() -> String {
 
 fn is_import_mode() -> bool {
     window().location().hash().is_ok_and(|h| h == "#import")
-}
-
-fn authors_text(authors: &[Author]) -> String {
-    authors.iter().map(Author::as_str).collect::<Vec<_>>().join("、")
-}
-
-fn store_from_value(value: &str) -> Option<Store> {
-    match value {
-        "kindle" => Some(Store::Kindle),
-        "kobo" => Some(Store::Kobo),
-        _ => None,
-    }
-}
-
-fn sort_from_value(value: &str) -> SortKey {
-    if value == "author" {
-        SortKey::Author
-    } else {
-        SortKey::Title
-    }
 }
 
 #[component]
@@ -240,7 +217,7 @@ fn ShelfPanel(shelf: Shelf) -> impl IntoView {
             <p class="muted">
                 {move || {
                     let (kindle, kobo) = counts.get();
-                    format!("Kindle {kindle}冊・楽天Kobo {kobo}冊・表示 {}冊", entries.with(Vec::len))
+                    counts_text(kindle, kobo, entries.with(Vec::len))
                 }}
             </p>
             <div class="controls">
@@ -264,44 +241,30 @@ fn ShelfPanel(shelf: Shelf) -> impl IntoView {
                 <For
                     each=move || entries.get().into_iter().enumerate()
                     key=|(index, entry)| (*index, entry.title().as_str().to_owned())
-                    children=move |(_, entry)| view! { <BookCard entry=entry /> }
+                    children=move |(_, entry)| view! { <BookCard card=card_model(&entry) /> }
                 />
             </ul>
         </section>
     }
 }
 
-fn store_class(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "badge kindle",
-        Store::Kobo => "badge kobo",
-    }
-}
-
-fn holding_link(holding: &Holding) -> impl IntoView + use<> {
-    let label = match holding.percent_read {
-        Some(percent) => format!("{}で開く（{}%）", holding.store.label(), percent.value()),
-        None => format!("{}で開く", holding.store.label()),
-    };
+fn link_view(link: LinkModel) -> impl IntoView {
     view! {
-        <a class=store_class(holding.store) href=holding.open_url.as_str().to_owned() target="_blank" rel="noopener noreferrer">
-            {label}
+        <a class=link.css_class href=link.href target="_blank" rel="noopener noreferrer">
+            {link.label}
         </a>
     }
 }
 
 #[component]
-fn BookCard(entry: ShelfEntry) -> impl IntoView {
-    let cover = entry.cover_url().map(|url| url.as_str().to_owned());
-    let title = entry.title().as_str().to_owned();
-    let authors = authors_text(entry.authors());
-    let links = entry.holdings().iter().map(holding_link).collect_view();
+fn BookCard(card: BookCardModel) -> impl IntoView {
+    let links = card.links.into_iter().map(link_view).collect_view();
     view! {
         <li class="book">
-            {cover.map(|src| view! { <img class="cover" src=src alt="" loading="lazy" referrerpolicy="no-referrer" /> })}
+            {card.cover_src.map(|src| view! { <img class="cover" src=src alt="" loading="lazy" referrerpolicy="no-referrer" /> })}
             <div class="meta">
-                <p class="title">{title}</p>
-                <p class="authors">{authors}</p>
+                <p class="title">{card.title}</p>
+                <p class="authors">{card.authors}</p>
                 <div class="links">{links}</div>
             </div>
         </li>

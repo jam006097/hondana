@@ -1,0 +1,92 @@
+use hondana_domain::{Author, Holding, ShelfEntry, SortKey, Store};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkModel {
+    pub label: String,
+    pub href: String,
+    pub css_class: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookCardModel {
+    pub title: String,
+    pub authors: String,
+    pub cover_src: Option<String>,
+    pub links: Vec<LinkModel>,
+}
+
+fn store_class(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "badge kindle",
+        Store::Kobo => "badge kobo",
+    }
+}
+
+fn link_model(holding: &Holding) -> LinkModel {
+    let label = match holding.percent_read {
+        Some(percent) => format!("{}で開く（{}%）", holding.store.label(), percent.value()),
+        None => format!("{}で開く", holding.store.label()),
+    };
+    LinkModel {
+        label,
+        href: holding.open_url.as_str().to_owned(),
+        css_class: store_class(holding.store),
+    }
+}
+
+pub fn card_model(entry: &ShelfEntry) -> BookCardModel {
+    BookCardModel {
+        title: entry.title().as_str().to_owned(),
+        authors: entry
+            .authors()
+            .iter()
+            .map(Author::as_str)
+            .collect::<Vec<_>>()
+            .join("、"),
+        cover_src: entry.cover_url().map(|url| url.as_str().to_owned()),
+        links: entry.holdings().iter().map(link_model).collect(),
+    }
+}
+
+pub fn import_message(store: Store, count: usize, skipped: usize) -> String {
+    if skipped == 0 {
+        format!("{}から{count}冊を取り込みました", store.label())
+    } else {
+        format!(
+            "{}から{count}冊を取り込みました（読めなかった{skipped}件は飛ばしました）",
+            store.label()
+        )
+    }
+}
+
+pub fn counts_text(kindle: usize, kobo: usize, shown: usize) -> String {
+    format!("Kindle {kindle}冊・楽天Kobo {kobo}冊・表示 {shown}冊")
+}
+
+pub fn sort_from_value(value: &str) -> SortKey {
+    if value == "author" {
+        SortKey::Author
+    } else {
+        SortKey::Title
+    }
+}
+
+pub fn store_from_value(value: &str) -> Option<Store> {
+    match value {
+        "kindle" => Some(Store::Kindle),
+        "kobo" => Some(Store::Kobo),
+        _ => None,
+    }
+}
+
+fn js_string_literal(value: &str) -> String {
+    serde_json::to_string(value)
+        .unwrap_or_else(|_| String::from("\"\""))
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
+pub fn bookmarklet_program(source: &str, app_origin: &str) -> String {
+    let origin = js_string_literal(app_origin);
+    format!("(()=>{{{source}\nhondanaRunKindle({origin}, hondanaBrowserEnv());}})()")
+}

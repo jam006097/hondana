@@ -42,4 +42,7 @@ storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' crates
 allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $(git ls-files --cached --others --exclude-standard -- 'crates/*/src/*.rs' 'crates/*/src/**/*.rs') || true)
 [ -z "$allow_hits" ] || report "製品コードで lint を黙らせない。設計を直す: $allow_hits"
 
+ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstable)?\(' crates/web/src/*.rs || true)
+[ -z "$ui_logic_hits" ] || report "web はUIの結線だけ。文言・並べ替え・判定は adapters::presenter か domain に置く: $ui_logic_hits"
+
 exit $fail
