@@ -13,8 +13,8 @@ rustup target list --installed | grep -qx wasm32-unknown-unknown || {
 
 [ -z "$(git status --porcelain)" ] || { echo "コミットしていない変更があります。公開するのはコミット済みの内容だけです"; exit 1; }
 
-bash scripts/verify.sh
 HONDANA_DIST="$dist" bash scripts/build.sh
+bash scripts/verify.sh
 grep -q "sha256-" "$dist/_headers" || { echo "CSP にハッシュが入っていません"; exit 1; }
 
 npx --yes wrangler@4 pages deploy "$dist" --project-name "$project" --branch main --commit-hash "$(git rev-parse HEAD)" --commit-dirty=false
