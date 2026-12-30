@@ -5,6 +5,8 @@ pub enum DomainError {
     EmptyStoreItemId,
     NotHttpsUrl,
     PercentOutOfRange,
+    ForeignLink,
+    ForeignCover,
 }
 
 impl core::fmt::Display for DomainError {
@@ -15,6 +17,8 @@ impl core::fmt::Display for DomainError {
             Self::EmptyStoreItemId => "ストア内IDが空です",
             Self::NotHttpsUrl => "https のURLではありません",
             Self::PercentOutOfRange => "読書率は0から100の間です",
+            Self::ForeignLink => "ストアの公式ページ以外へのリンクです",
+            Self::ForeignCover => "ストアの画像サーバー以外の表紙です",
         };
         f.write_str(message)
     }

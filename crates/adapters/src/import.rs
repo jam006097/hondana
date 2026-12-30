@@ -1,4 +1,4 @@
-use hondana_domain::{Author, Holding, HttpsUrl, Percent, Store, StoreItemId, Title};
+use hondana_domain::{Author, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -9,11 +9,8 @@ const KOBO_ORIGIN: &str = "https://books.rakuten.co.jp";
 const KINDLE_PRODUCT_BASE: &str = "https://www.amazon.co.jp/dp/";
 const HALF: f64 = 0.5;
 const ASIN_LENGTH: usize = 10;
-const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
 const KINDLE_AUTHOR_SEPARATORS: [char; 1] = [':'];
 const KOBO_AUTHOR_SEPARATORS: [char; 4] = ['/', '／', '、', ','];
-const KOBO_LINK_HOST: &str = "books.rakuten.co.jp";
-const KOBO_COVER_HOSTS: [&str; 2] = ["rakuten.co.jp", "kobo.com"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportError {
@@ -140,36 +137,17 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
     })
 }
 
-const KINDLE_LINK_HOST: &str = "www.amazon.co.jp";
-
-pub(crate) fn link_allowed(store: Store, url: &HttpsUrl) -> bool {
-    match store {
-        Store::Kindle => host_allowed(url, &[KINDLE_LINK_HOST]),
-        Store::Kobo => host_allowed(url, &[KOBO_LINK_HOST]),
-    }
-}
-
-pub(crate) fn cover_allowed(store: Store, url: &HttpsUrl) -> bool {
-    match store {
-        Store::Kindle => host_allowed(url, &KINDLE_COVER_HOSTS),
-        Store::Kobo => host_allowed(url, &KOBO_COVER_HOSTS),
-    }
-}
-
-fn host_allowed(url: &HttpsUrl, suffixes: &[&str]) -> bool {
-    let host = url.host();
-    suffixes
-        .iter()
-        .any(|suffix| host == *suffix || host.ends_with(&format!(".{suffix}")))
-}
-
-fn allowed_url(raw: Option<String>, suffixes: &[&str]) -> Option<HttpsUrl> {
+fn official_cover(store: Store, raw: Option<String>) -> Option<HttpsUrl> {
     raw.and_then(|r| HttpsUrl::parse(&r).ok())
-        .filter(|url| host_allowed(url, suffixes))
+        .filter(|url| store.is_official_cover(url))
 }
 
 fn is_asin(raw: &str) -> bool {
     raw.len() == ASIN_LENGTH && raw.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+}
+
+fn is_kobo_id(raw: &str) -> bool {
+    !raw.is_empty() && raw.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
 fn to_percent(raw: f64) -> Option<Percent> {
@@ -184,7 +162,7 @@ fn kindle_holding(item: Value) -> Option<Holding> {
     if !is_asin(&item.asin) {
         return None;
     }
-    Some(Holding {
+    Holding::new(HoldingDraft {
         store: Store::Kindle,
         open_url: HttpsUrl::parse(&format!("{KINDLE_PRODUCT_BASE}{}", item.asin)).ok()?,
         item_id: StoreItemId::parse(&item.asin).ok()?,
@@ -192,25 +170,27 @@ fn kindle_holding(item: Value) -> Option<Holding> {
         authors: item
             .authors
             .map_or_else(Vec::new, |a| a.into_authors(&KINDLE_AUTHOR_SEPARATORS)),
-        cover_url: allowed_url(item.product_url, &KINDLE_COVER_HOSTS),
+        cover_url: official_cover(Store::Kindle, item.product_url),
         percent_read: item.percentage_read.and_then(to_percent),
     })
+    .ok()
 }
 
 fn kobo_holding(item: Value) -> Option<Holding> {
     let item: KoboItem = serde_json::from_value(item).ok()?;
-    if item.id.is_empty() || !item.id.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !is_kobo_id(&item.id) {
         return None;
     }
-    Some(Holding {
+    Holding::new(HoldingDraft {
         store: Store::Kobo,
-        open_url: allowed_url(Some(item.url), &[KOBO_LINK_HOST])?,
+        open_url: HttpsUrl::parse(&item.url).ok()?,
         item_id: StoreItemId::parse(&item.id).ok()?,
         title: Title::parse(&item.title).ok()?,
         authors: item
             .authors
             .map_or_else(Vec::new, |a| a.into_authors(&KOBO_AUTHOR_SEPARATORS)),
-        cover_url: allowed_url(item.cover_url, &KOBO_COVER_HOSTS),
+        cover_url: official_cover(Store::Kobo, item.cover_url),
         percent_read: None,
     })
+    .ok()
 }

@@ -30,15 +30,15 @@ impl ShelfEntry {
     }
 
     pub fn title(&self) -> &Title {
-        &self.primary.title
+        self.primary.title()
     }
 
     pub fn authors(&self) -> &[Author] {
-        &self.primary.authors
+        self.primary.authors()
     }
 
     pub fn cover_url(&self) -> Option<&HttpsUrl> {
-        self.holdings.iter().find_map(|h| h.cover_url.as_ref())
+        self.holdings.iter().find_map(Holding::cover_url)
     }
 
     pub fn holdings(&self) -> &[Holding] {
@@ -46,7 +46,7 @@ impl ShelfEntry {
     }
 
     pub fn stores(&self) -> Vec<Store> {
-        let mut stores: Vec<Store> = self.holdings.iter().map(|h| h.store).collect();
+        let mut stores: Vec<Store> = self.holdings.iter().map(Holding::store).collect();
         stores.dedup();
         stores
     }
@@ -65,7 +65,7 @@ impl ShelfEntry {
     fn matches(&self, query: &ViewQuery) -> bool {
         let in_store = query
             .store
-            .is_none_or(|store| self.holdings.iter().any(|h| h.store == store));
+            .is_none_or(|store| self.holdings.iter().any(|h| h.store() == store));
         let needle = normalize_text(&query.search);
         let found = needle.is_empty()
             || normalize_text(self.title().as_str()).contains(&needle)
@@ -84,7 +84,7 @@ pub struct Library {
 
 impl Library {
     pub fn replace_store(&mut self, store: Store, holdings: Vec<Holding>) {
-        let own: Vec<Holding> = holdings.into_iter().filter(|h| h.store == store).collect();
+        let own: Vec<Holding> = holdings.into_iter().filter(|h| h.store() == store).collect();
         if own.is_empty() {
             self.by_store.remove(&store);
         } else {

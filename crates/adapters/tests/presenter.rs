@@ -3,31 +3,23 @@
 use hondana_adapters::presenter::{
     Bookmarklet, bookmarklet_program, card_model, counts_text, import_message, sort_from_value, store_from_value,
 };
-use hondana_domain::{Author, Holding, HttpsUrl, Library, Percent, SortKey, Store, StoreItemId, Title, ViewQuery};
+use hondana_domain::fixtures::{kindle, kobo};
+use hondana_domain::{Holding, Library, SortKey, Store, ViewQuery};
 
-fn holding(store: Store, url: &str, percent: Option<u8>) -> Holding {
-    Holding {
-        store,
-        item_id: StoreItemId::parse("id").unwrap(),
-        title: Title::parse("テスト駆動開発").unwrap(),
-        authors: vec![Author::parse("Kent Beck").unwrap(), Author::parse("和田 卓人").unwrap()],
-        cover_url: Some(HttpsUrl::parse("https://m.media-amazon.com/c.jpg").unwrap()),
-        percent_read: percent.map(|p| Percent::new(p).unwrap()),
-        open_url: HttpsUrl::parse(url).unwrap(),
-    }
+fn book(store: Store, percent: Option<u8>) -> Holding {
+    let builder = match store {
+        Store::Kindle => kindle("B1", "テスト駆動開発").cover("https://m.media-amazon.com/c.jpg"),
+        Store::Kobo => kobo("x", "テスト駆動開発").cover("https://thumbnail.image.rakuten.co.jp/c.jpg"),
+    };
+    let builder = builder.authors(&["Kent Beck", "和田 卓人"]);
+    percent.map_or(builder.clone(), |p| builder.percent(p)).build().unwrap()
 }
 
 #[test]
 fn card_model_lists_one_link_per_store() {
     let mut library = Library::default();
-    library.replace_store(
-        Store::Kindle,
-        vec![holding(Store::Kindle, "https://www.amazon.co.jp/dp/B1", Some(42))],
-    );
-    library.replace_store(
-        Store::Kobo,
-        vec![holding(Store::Kobo, "https://books.rakuten.co.jp/rk/x/", None)],
-    );
+    library.replace_store(Store::Kindle, vec![book(Store::Kindle, Some(42))]);
+    library.replace_store(Store::Kobo, vec![book(Store::Kobo, None)]);
     let entry = library.view(&ViewQuery::default()).remove(0);
     let card = card_model(&entry);
     assert_eq!(card.title, "テスト駆動開発");

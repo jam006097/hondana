@@ -1,6 +1,7 @@
-use crate::import::{cover_allowed, link_allowed};
 use hondana_application::{LibraryRepository, RepositoryError};
-use hondana_domain::{Author, DomainError, Holding, HttpsUrl, Library, Percent, Store, StoreItemId, Title};
+use hondana_domain::{
+    Author, DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store, StoreItemId, Title,
+};
 use serde::{Deserialize, Serialize};
 
 const STORAGE_VERSION: u32 = 1;
@@ -27,7 +28,6 @@ pub enum StorageError {
     InvalidJson,
     UnsupportedVersion,
     UnknownStore,
-    ForeignLink,
     Domain(DomainError),
 }
 
@@ -37,7 +37,6 @@ impl core::fmt::Display for StorageError {
             Self::InvalidJson => f.write_str("保存データが壊れています"),
             Self::UnsupportedVersion => f.write_str("保存データの版が違います"),
             Self::UnknownStore => f.write_str("保存データに知らないストアがあります"),
-            Self::ForeignLink => f.write_str("保存データにストア以外へのリンクがあります"),
             Self::Domain(error) => error.fmt(f),
         }
     }
@@ -67,26 +66,19 @@ fn store_from_code(code: &str) -> Result<Store, StorageError> {
 
 fn to_stored(holding: &Holding) -> StoredHolding {
     StoredHolding {
-        store: store_code(holding.store).to_owned(),
-        item_id: holding.item_id.as_str().to_owned(),
-        title: holding.title.as_str().to_owned(),
-        authors: holding.authors.iter().map(|a| a.as_str().to_owned()).collect(),
-        cover_url: holding.cover_url.as_ref().map(|u| u.as_str().to_owned()),
-        percent_read: holding.percent_read.map(Percent::value),
-        open_url: holding.open_url.as_str().to_owned(),
+        store: store_code(holding.store()).to_owned(),
+        item_id: holding.item_id().as_str().to_owned(),
+        title: holding.title().as_str().to_owned(),
+        authors: holding.authors().iter().map(|a| a.as_str().to_owned()).collect(),
+        cover_url: holding.cover_url().map(|u| u.as_str().to_owned()),
+        percent_read: holding.percent_read().map(Percent::value),
+        open_url: holding.open_url().as_str().to_owned(),
     }
 }
 
 fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
-    let store = store_from_code(&stored.store)?;
-    let open_url = HttpsUrl::parse(&stored.open_url)?;
-    let cover_url = stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?;
-    let links_ok = link_allowed(store, &open_url) && cover_url.as_ref().is_none_or(|c| cover_allowed(store, c));
-    if !links_ok {
-        return Err(StorageError::ForeignLink);
-    }
-    Ok(Holding {
-        store,
+    Ok(Holding::new(HoldingDraft {
+        store: store_from_code(&stored.store)?,
         item_id: StoreItemId::parse(&stored.item_id)?,
         title: Title::parse(&stored.title)?,
         authors: stored
@@ -94,10 +86,10 @@ fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
             .iter()
             .map(|a| Author::parse(a))
             .collect::<Result<_, _>>()?,
-        cover_url,
+        cover_url: stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?,
         percent_read: stored.percent_read.map(Percent::new).transpose()?,
-        open_url,
-    })
+        open_url: HttpsUrl::parse(&stored.open_url)?,
+    })?)
 }
 
 pub fn library_to_json(library: &Library) -> String {
@@ -124,7 +116,7 @@ pub fn library_from_json(json: &str) -> Result<Library, StorageError> {
         .collect::<Result<Vec<_>, _>>()?;
     let mut library = Library::default();
     for store in Store::ALL {
-        library.replace_store(store, holdings.iter().filter(|h| h.store == store).cloned().collect());
+        library.replace_store(store, holdings.iter().filter(|h| h.store() == store).cloned().collect());
     }
     Ok(library)
 }

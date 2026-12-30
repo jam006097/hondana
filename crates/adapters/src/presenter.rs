@@ -23,14 +23,15 @@ fn store_class(store: Store) -> &'static str {
 }
 
 fn link_model(holding: &Holding) -> LinkModel {
-    let label = match holding.percent_read {
-        Some(percent) => format!("{}で開く（{}%）", holding.store.label(), percent.value()),
-        None => format!("{}で開く", holding.store.label()),
+    let store = holding.store();
+    let label = match holding.percent_read() {
+        Some(percent) => format!("{}で開く（{}%）", store.label(), percent.value()),
+        None => format!("{}で開く", store.label()),
     };
     LinkModel {
         label,
-        href: holding.open_url.as_str().to_owned(),
-        css_class: store_class(holding.store),
+        href: holding.open_url().as_str().to_owned(),
+        css_class: store_class(store),
     }
 }
 

@@ -20,18 +20,21 @@ fn kindle_item_becomes_holding() {
     assert_eq!(result.store, Store::Kindle);
     assert_eq!(result.skipped, 0);
     let h = &result.holdings[0];
-    assert_eq!(h.item_id.as_str(), "B07ABCDEF1");
-    assert_eq!(h.title.as_str(), "テスト駆動開発");
+    assert_eq!(h.item_id().as_str(), "B07ABCDEF1");
+    assert_eq!(h.title().as_str(), "テスト駆動開発");
     assert_eq!(
-        h.authors.iter().map(hondana_domain::Author::as_str).collect::<Vec<_>>(),
+        h.authors()
+            .iter()
+            .map(hondana_domain::Author::as_str)
+            .collect::<Vec<_>>(),
         vec!["Kent Beck", "和田 卓人"]
     );
-    assert_eq!(h.open_url.as_str(), "https://www.amazon.co.jp/dp/B07ABCDEF1");
+    assert_eq!(h.open_url().as_str(), "https://www.amazon.co.jp/dp/B07ABCDEF1");
     assert_eq!(
-        h.cover_url.as_ref().unwrap().as_str(),
+        h.cover_url().unwrap().as_str(),
         "https://m.media-amazon.com/images/I/x.jpg"
     );
-    assert_eq!(h.percent_read.unwrap().value(), 42);
+    assert_eq!(h.percent_read().unwrap().value(), 42);
 }
 
 #[test]
@@ -39,7 +42,10 @@ fn kindle_authors_may_be_an_array() {
     let json = kindle_payload(r#"{"asin":"B07ABCDEF1","title":"本","authors":["A","  ","B"]}"#);
     let h = &parse_import(&json).unwrap().holdings[0];
     assert_eq!(
-        h.authors.iter().map(hondana_domain::Author::as_str).collect::<Vec<_>>(),
+        h.authors()
+            .iter()
+            .map(hondana_domain::Author::as_str)
+            .collect::<Vec<_>>(),
         vec!["A", "B"]
     );
 }
@@ -57,13 +63,13 @@ fn kindle_item_with_bad_asin_or_blank_title_is_skipped() {
 #[test]
 fn kindle_cover_from_unknown_host_is_dropped() {
     let json = kindle_payload(r#"{"asin":"B07ABCDEF1","title":"本","productUrl":"https://evil.example/x.jpg"}"#);
-    assert_eq!(parse_import(&json).unwrap().holdings[0].cover_url, None);
+    assert_eq!(parse_import(&json).unwrap().holdings[0].cover_url(), None);
 }
 
 #[test]
 fn kindle_out_of_range_progress_is_dropped() {
     let json = kindle_payload(r#"{"asin":"B07ABCDEF1","title":"本","percentageRead":150}"#);
-    assert_eq!(parse_import(&json).unwrap().holdings[0].percent_read, None);
+    assert_eq!(parse_import(&json).unwrap().holdings[0].percent_read(), None);
 }
 
 #[test]
@@ -74,8 +80,8 @@ fn kobo_item_becomes_holding() {
     let result = parse_import(&json).unwrap();
     assert_eq!(result.store, Store::Kobo);
     let h = &result.holdings[0];
-    assert_eq!(h.open_url.as_str(), "https://books.rakuten.co.jp/rk/abc123/");
-    assert_eq!(h.cover_url.as_ref().unwrap().host(), "thumbnail.image.rakuten.co.jp");
+    assert_eq!(h.open_url().as_str(), "https://books.rakuten.co.jp/rk/abc123/");
+    assert_eq!(h.cover_url().unwrap().host(), "thumbnail.image.rakuten.co.jp");
 }
 
 #[test]
@@ -139,7 +145,10 @@ fn kobo_contributors_text_is_split_on_slashes_and_commas() {
     );
     let h = &parse_import(&json).unwrap().holdings[0];
     assert_eq!(
-        h.authors.iter().map(hondana_domain::Author::as_str).collect::<Vec<_>>(),
+        h.authors()
+            .iter()
+            .map(hondana_domain::Author::as_str)
+            .collect::<Vec<_>>(),
         vec!["山田 太郎", "佐藤 花子", "鈴木", "田中"]
     );
 }

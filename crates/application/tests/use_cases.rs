@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_application::{LibraryRepository, RepositoryError, clear_library, import_holdings, view_shelf};
-use hondana_domain::{Holding, HttpsUrl, Library, Store, StoreItemId, Title, ViewQuery};
+use hondana_domain::fixtures::{kindle, kobo};
+use hondana_domain::{Holding, Library, Store, ViewQuery};
 
 #[derive(Default)]
 struct FakeRepository {
@@ -24,15 +25,12 @@ impl LibraryRepository for FakeRepository {
 }
 
 fn holding(store: Store, id: &str, title: &str) -> Holding {
-    Holding {
-        store,
-        item_id: StoreItemId::parse(id).unwrap(),
-        title: Title::parse(title).unwrap(),
-        authors: vec![],
-        cover_url: None,
-        percent_read: None,
-        open_url: HttpsUrl::parse("https://example.com/x").unwrap(),
+    match store {
+        Store::Kindle => kindle(id, title),
+        Store::Kobo => kobo(id, title),
     }
+    .build()
+    .unwrap()
 }
 
 #[test]

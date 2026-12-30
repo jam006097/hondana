@@ -1,20 +1,14 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_domain::{
-    Author, Holding, HttpsUrl, Library, Percent, SortKey, Store, StoreItemId, Title, ViewQuery, dedupe_key,
-    normalize_text,
-};
+use hondana_domain::fixtures::{kindle, kobo};
+use hondana_domain::{Holding, Library, Percent, SortKey, Store, ViewQuery, dedupe_key, normalize_text};
 
 fn holding(store: Store, id: &str, title: &str, authors: &[&str]) -> Holding {
-    Holding {
-        store,
-        item_id: StoreItemId::parse(id).unwrap(),
-        title: Title::parse(title).unwrap(),
-        authors: authors.iter().map(|a| Author::parse(a).unwrap()).collect(),
-        cover_url: None,
-        percent_read: None,
-        open_url: HttpsUrl::parse("https://example.com/item").unwrap(),
-    }
+    let builder = match store {
+        Store::Kindle => kindle(id, title),
+        Store::Kobo => kobo(id, title),
+    };
+    builder.authors(authors).build().unwrap()
 }
 
 #[test]
@@ -158,14 +152,12 @@ fn searches_title_or_author_after_normalizing() {
 #[test]
 fn entry_keeps_reading_progress_and_open_links_per_store() {
     let mut library = Library::default();
-    let mut kindle = holding(Store::Kindle, "B1", "本", &[]);
-    kindle.percent_read = Some(Percent::new(42).unwrap());
-    library.replace_store(Store::Kindle, vec![kindle]);
+    library.replace_store(Store::Kindle, vec![kindle("B1", "本").percent(42).build().unwrap()]);
     let shelf = library.view(&ViewQuery::default());
     let held = shelf[0].holdings();
     assert_eq!(held.len(), 1);
-    assert_eq!(held[0].percent_read.map(Percent::value), Some(42));
-    assert_eq!(held[0].open_url.as_str(), "https://example.com/item");
+    assert_eq!(held[0].percent_read().map(Percent::value), Some(42));
+    assert_eq!(held[0].open_url().as_str(), "https://www.amazon.co.jp/dp/B1");
 }
 
 #[test]

@@ -1,0 +1,73 @@
+use crate::{Author, DomainError, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
+
+#[derive(Debug, Clone)]
+pub struct HoldingBuilder {
+    store: Store,
+    id: String,
+    title: String,
+    authors: Vec<String>,
+    cover: Option<String>,
+    percent: Option<u8>,
+    open_url: String,
+}
+
+pub fn kindle(asin: &str, title: &str) -> HoldingBuilder {
+    HoldingBuilder::new(
+        Store::Kindle,
+        asin,
+        title,
+        format!("https://www.amazon.co.jp/dp/{asin}"),
+    )
+}
+
+pub fn kobo(id: &str, title: &str) -> HoldingBuilder {
+    HoldingBuilder::new(Store::Kobo, id, title, format!("https://books.rakuten.co.jp/rk/{id}/"))
+}
+
+impl HoldingBuilder {
+    fn new(store: Store, id: &str, title: &str, open_url: String) -> Self {
+        Self {
+            store,
+            id: id.to_owned(),
+            title: title.to_owned(),
+            authors: Vec::new(),
+            cover: None,
+            percent: None,
+            open_url,
+        }
+    }
+
+    #[must_use]
+    pub fn authors(mut self, names: &[&str]) -> Self {
+        self.authors = names.iter().map(|name| (*name).to_owned()).collect();
+        self
+    }
+
+    #[must_use]
+    pub fn cover(mut self, url: &str) -> Self {
+        self.cover = Some(url.to_owned());
+        self
+    }
+
+    #[must_use]
+    pub fn percent(mut self, value: u8) -> Self {
+        self.percent = Some(value);
+        self
+    }
+
+    pub fn build(self) -> Result<Holding, DomainError> {
+        Holding::new(HoldingDraft {
+            store: self.store,
+            item_id: StoreItemId::parse(&self.id)?,
+            title: Title::parse(&self.title)?,
+            authors: self
+                .authors
+                .iter()
+                .map(|name| Author::parse(name))
+                .collect::<Result<_, _>>()?,
+            cover_url: self.cover.as_deref().map(HttpsUrl::parse).transpose()?,
+            percent_read: self.percent.map(Percent::new).transpose()?,
+            open_url: HttpsUrl::parse(&self.open_url)?,
+        })
+    }
+}

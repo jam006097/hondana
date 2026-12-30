@@ -2,22 +2,18 @@
 
 use hondana_adapters::{InMemoryRepository, library_from_json, library_to_json};
 use hondana_application::{LibraryRepository, import_holdings};
-use hondana_domain::{Author, Holding, HttpsUrl, Library, Percent, Store, StoreItemId, Title, ViewQuery};
+use hondana_domain::fixtures::kindle;
+use hondana_domain::{Library, Store, ViewQuery};
 
 fn sample() -> Library {
     let mut library = Library::default();
-    library.replace_store(
-        Store::Kindle,
-        vec![Holding {
-            store: Store::Kindle,
-            item_id: StoreItemId::parse("B07ABCDEF1").unwrap(),
-            title: Title::parse("本").unwrap(),
-            authors: vec![Author::parse("著者").unwrap()],
-            cover_url: Some(HttpsUrl::parse("https://m.media-amazon.com/x.jpg").unwrap()),
-            percent_read: Some(Percent::new(10).unwrap()),
-            open_url: HttpsUrl::parse("https://www.amazon.co.jp/dp/B07ABCDEF1").unwrap(),
-        }],
-    );
+    let book = kindle("B07ABCDEF1", "架空の本")
+        .authors(&["山田 太郎"])
+        .cover("https://m.media-amazon.com/x.jpg")
+        .percent(10)
+        .build()
+        .unwrap();
+    library.replace_store(Store::Kindle, vec![book]);
     library
 }
 

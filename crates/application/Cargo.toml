@@ -10,3 +10,6 @@ workspace = true
 
 [dependencies]
 hondana-domain = { path = "../domain" }
+
+[dev-dependencies]
+hondana-domain = { path = "../domain", features = ["test-support"] }
