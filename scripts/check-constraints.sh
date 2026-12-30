@@ -57,4 +57,10 @@ remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Func
 target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js crates/*/src/*.rs 2>/dev/null || true)
 [ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
 
+write_sql_hits=$(grep -niE '\b(insert|update|delete|drop|alter|attach|replace into|create|vacuum|pragma)\b' crates/local-sources/src/*.rs 2>/dev/null | grep -viE '^\S+:\s*use ' || true)
+[ -z "$write_sql_hits" ] || report "公式アプリの手元データは読むだけ。書き込み・変更のSQLは書かない: $write_sql_hits"
+
+sqlite_hits=$(grep -lE '^rusqlite' crates/*/Cargo.toml | grep -v 'crates/local-sources/' || true)
+[ -z "$sqlite_hits" ] || report "SQLite を開くのは crates/local-sources だけ: $sqlite_hits"
+
 exit $fail
