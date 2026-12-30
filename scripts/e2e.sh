@@ -9,7 +9,7 @@ cp e2e/package.json "$work/package.json"
 cargo build -p hondana-web --release --target wasm32-unknown-unknown --quiet
 version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | grep version | head -1 | cut -d'"' -f2)
 bindgen=""
-for cache in "$HOME/.cache/trunk" "$HOME/Library/Caches/trunk" "${XDG_CACHE_HOME:-$HOME/.cache}/trunk"; do
+for cache in "$HOME/.cache/trunk" "$HOME/Library/Caches/dev.trunkrs.trunk" "$HOME/Library/Caches/trunk" "${XDG_CACHE_HOME:-$HOME/.cache}/trunk"; do
   [ -x "$cache/wasm-bindgen-$version/wasm-bindgen" ] && bindgen="$cache/wasm-bindgen-$version/wasm-bindgen" && break
 done
 [ -n "$bindgen" ] || { echo "wasm-bindgen $version がありません。一度 scripts/build.sh を実行してください"; exit 1; }

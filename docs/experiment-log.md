@@ -11,3 +11,6 @@
 | 2026-12-30 | 人の手が必要 | 実際の本棚での動作確認（Kindle の本棚ページでブックマークレットを押す）は Ki のログインが要る |
 | 2026-12-30 21:00 | 調査 | Kobo の一覧JSONの場所は公開記事で分かった。Ki のログインなしで実装まで進めた（実物での確認は残る） |
 | 2026-12-30 21:50 | 人の手が必要 | Cloudflare への公開は Ki の Mac で行う（Ki が選択）。Mac の Claude Code が Remote Control で接続されていなかったため、クラウドから渡せず Ki の操作待ち。初回の Cloudflare ログインも Ki |
+| 2026-12-30 22:00 | 公開 | Mac の Claude Code が Cloudflare Pages に初回公開（https://hondana-efk.pages.dev）。wrangler はログイン済みで、Ki の操作は作業フォルダの信頼の確認だけ |
+| 2026-12-30 22:00 | 環境 | Mac の Trunk のキャッシュは `~/Library/Caches/dev.trunkrs.trunk` で、`e2e.sh` の探す場所と違い画面テストの前で止まった。探す場所を足して解決 |
+| 2026-12-30 22:00 | 環境 | wrangler はプロジェクトを自動で作らず、AIからの新規作成は Workers に振り替えて失敗した。最初の作成だけ `--force` で従来の Pages に作った |
