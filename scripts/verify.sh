@@ -15,4 +15,9 @@ if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
 fi
 echo "== e2e"; bash scripts/e2e.sh
 echo "== desktop"; bash scripts/desktop-smoke.sh
+if command -v cargo-audit >/dev/null 2>&1; then
+  echo "== audit"; cargo-audit audit --quiet
+else
+  echo "== audit: cargo-audit がないので飛ばします（cargo install --locked cargo-audit）"
+fi
 echo "すべて緑"

@@ -136,7 +136,7 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
         .collect();
     Ok(ImportResult {
         store,
-        skipped: total - holdings.len(),
+        skipped: total.saturating_sub(holdings.len()),
         holdings,
     })
 }
@@ -161,8 +161,8 @@ fn to_percent(raw: f64) -> Option<Percent> {
         .and_then(|v| Percent::new(v).ok())
 }
 
-fn kindle_holding(item: Value) -> Option<Holding> {
-    let item: KindleItem = serde_json::from_value(item).ok()?;
+fn kindle_holding(raw: Value) -> Option<Holding> {
+    let item: KindleItem = serde_json::from_value(raw).ok()?;
     if !is_asin(&item.asin) {
         return None;
     }
@@ -180,8 +180,8 @@ fn kindle_holding(item: Value) -> Option<Holding> {
     .ok()
 }
 
-fn kobo_holding(item: Value) -> Option<Holding> {
-    let item: KoboItem = serde_json::from_value(item).ok()?;
+fn kobo_holding(raw: Value) -> Option<Holding> {
+    let item: KoboItem = serde_json::from_value(raw).ok()?;
     if !is_kobo_id(&item.id) {
         return None;
     }

@@ -107,3 +107,60 @@ fn the_saving_switch_says_when_the_shelf_disappears() {
         "このパソコンに保存する（オフならアプリを閉じると消えます）"
     );
 }
+
+#[test]
+fn an_empty_shelf_says_how_to_fill_it() {
+    use hondana_adapters::presenter::empty_shelf_message;
+    assert_eq!(
+        empty_shelf_message(true, false),
+        "まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。"
+    );
+    assert_eq!(
+        empty_shelf_message(false, false),
+        "まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。"
+    );
+}
+
+#[test]
+fn a_search_with_no_match_says_so() {
+    use hondana_adapters::presenter::empty_shelf_message;
+    assert_eq!(
+        empty_shelf_message(true, true),
+        "条件に合う本がありません。検索語や絞り込みを変えてください。"
+    );
+    assert_eq!(empty_shelf_message(false, true), empty_shelf_message(true, true));
+}
+
+#[test]
+fn notices_look_different_when_something_went_wrong() {
+    use hondana_adapters::presenter::Notice;
+    let fine = Notice::info("取り込みました");
+    let broken = Notice::error("読めませんでした");
+    assert_eq!((fine.text(), fine.css_class()), ("取り込みました", "notice"));
+    assert_eq!(
+        (broken.text(), broken.css_class()),
+        ("読めませんでした", "notice notice-error")
+    );
+    assert_eq!(Notice::default().text(), "");
+    assert_eq!(Notice::default().css_class(), "notice");
+}
+
+#[test]
+fn clearing_the_shelf_asks_for_a_second_press() {
+    use hondana_adapters::presenter::clear_button_label;
+    assert_eq!(clear_button_label(false), "本棚を空にする");
+    assert_eq!(clear_button_label(true), "もう一度押すと空にします");
+}
+
+#[test]
+fn the_privacy_line_names_where_the_list_stays() {
+    use hondana_adapters::presenter::privacy_line;
+    assert_eq!(
+        privacy_line(false),
+        "ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"
+    );
+    assert_eq!(
+        privacy_line(true),
+        "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。"
+    );
+}

@@ -155,3 +155,69 @@ pub fn persist_label(desktop: bool) -> &'static str {
         "この端末に保存する（オフならタブを閉じると消えます）"
     }
 }
+
+pub fn empty_shelf_message(desktop: bool, filtered: bool) -> &'static str {
+    match (filtered, desktop) {
+        (true, true | false) => "条件に合う本がありません。検索語や絞り込みを変えてください。",
+        (false, true) => {
+            "まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。"
+        }
+        (false, false) => "まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。",
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Tone {
+    #[default]
+    Info,
+    Error,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Notice {
+    text: String,
+    tone: Tone,
+}
+
+impl Notice {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn info(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            tone: Tone::Info,
+        }
+    }
+
+    pub fn error(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            tone: Tone::Error,
+        }
+    }
+
+    pub fn css_class(&self) -> &'static str {
+        match self.tone {
+            Tone::Info => "notice",
+            Tone::Error => "notice notice-error",
+        }
+    }
+}
+
+pub fn clear_button_label(armed: bool) -> &'static str {
+    if armed {
+        "もう一度押すと空にします"
+    } else {
+        "本棚を空にする"
+    }
+}
+
+pub fn privacy_line(desktop: bool) -> &'static str {
+    if desktop {
+        "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。"
+    } else {
+        "ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"
+    }
+}

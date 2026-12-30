@@ -14,10 +14,6 @@ function fakeTauri(calls, replies = {}) {
   });
 }
 
-async function pause(app) {
-  await new Promise((r) => app.window.setTimeout(r, 20));
-}
-
 const kindleBook = kindlePayload([{ asin: 'B000000001', title: '架空の本', authors: ['山田 太郎'] }]);
 
 test('the web version shows bookmarklets and no login windows', async () => {
@@ -37,7 +33,7 @@ test('the login button asks the app to open that store in its own window', async
   const calls = [];
   const app = await openApp({ tauri: fakeTauri(calls) });
   await app.click('button.store-login[data-store="kobo"]');
-  await pause(app);
+  await app.pause();
   assert.deepEqual(calls, [{ command: 'open_store_window', args: { store: 'kobo' } }]);
   assert.equal(app.text('.notice'), '開いた窓で楽天Koboにログインし、本棚が出たら「楽天Koboから読み込む」を押してください');
 });
@@ -46,7 +42,7 @@ test('the read button puts the list from that store window on the shelf', async 
   const calls = [];
   const app = await openApp({ tauri: fakeTauri(calls, { collect_from_store: kindleBook }) });
   await app.click('button.store-collect[data-store="kindle"]');
-  await pause(app);
+  await app.pause();
   assert.deepEqual(calls, [{ command: 'collect_from_store', args: { store: 'kindle' } }]);
   assert.deepEqual(app.titles(), ['架空の本']);
   assert.equal(app.text('.notice'), 'Kindleから1冊を取り込みました');
@@ -57,7 +53,7 @@ test('a list that belongs to the other store is refused', async () => {
     tauri: fakeTauri([], { collect_from_store: koboPayload([{ id: 'abc', title: '別の本', url: 'https://books.rakuten.co.jp/rk/abc/' }]) }),
   });
   await app.click('button.store-collect[data-store="kindle"]');
-  await pause(app);
+  await app.pause();
   assert.equal(app.all('.book').length, 0);
   assert.equal(app.text('.notice'), '送り元のページとデータのストアが一致しません');
 });
@@ -67,7 +63,7 @@ test('a refusal from the app side is shown as it is', async () => {
     tauri: () => ({ core: { invoke: async () => Promise.reject('先に「Kindleにログイン」で窓を開いてください') } }),
   });
   await app.click('button.store-collect[data-store="kindle"]');
-  await pause(app);
+  await app.pause();
   assert.equal(app.text('.notice'), '先に「Kindleにログイン」で窓を開いてください');
 });
 
@@ -75,11 +71,11 @@ test('the desktop version opens store pages through the app, not inside the wind
   const calls = [];
   const app = await openApp({ tauri: fakeTauri(calls, { collect_from_store: kindleBook }) });
   await app.click('button.store-collect[data-store="kindle"]');
-  await pause(app);
+  await app.pause();
   const link = app.doc.querySelector('.book .links a');
   const event = new app.window.MouseEvent('click', { bubbles: true, cancelable: true });
   link.dispatchEvent(event);
-  await pause(app);
+  await app.pause();
   assert.equal(event.defaultPrevented, true);
   assert.deepEqual(calls[1], { command: 'open_store_page', args: { url: 'https://www.amazon.co.jp/dp/B000000001' } });
 });
@@ -88,7 +84,7 @@ test('the desktop version keeps the shelf on this computer by default', async ()
   const first = await openApp({ tauri: fakeTauri([], { collect_from_store: kindleBook }) });
   assert.equal(first.doc.querySelector('input.persist').checked, true);
   await first.click('button.store-collect[data-store="kindle"]');
-  await pause(first);
+  await first.pause();
   const saved = { 'hondana.library.v1': first.window.localStorage.getItem('hondana.library.v1') };
   assert.match(saved['hondana.library.v1'], /B000000001/);
   const second = await openApp({ tauri: fakeTauri([]), storage: saved });
@@ -98,14 +94,94 @@ test('the desktop version keeps the shelf on this computer by default', async ()
 test('turning saving off in the desktop version deletes the shelf and stays off', async () => {
   const first = await openApp({ tauri: fakeTauri([], { collect_from_store: kindleBook }) });
   await first.click('button.store-collect[data-store="kindle"]');
-  await pause(first);
-  const box = first.doc.querySelector('input.persist');
-  box.checked = false;
-  box.dispatchEvent(new first.window.Event('change', { bubbles: true }));
-  await pause(first);
+  await first.pause();
+  await first.check('input.persist', false);
   assert.equal(first.window.localStorage.getItem('hondana.library.v1'), null);
   assert.equal(first.window.localStorage.getItem('hondana.persist'), '0');
   const second = await openApp({ tauri: fakeTauri([]), storage: { 'hondana.persist': '0' } });
   assert.equal(second.doc.querySelector('input.persist').checked, false);
   assert.equal(second.all('.book').length, 0);
+});
+
+test('a refusal to open the login window is shown as it is', async () => {
+  const app = await openApp({
+    tauri: () => ({ core: { invoke: async () => Promise.reject('窓を開けませんでした: テスト') } }),
+  });
+  await app.click('button.store-login[data-store="kindle"]');
+  await app.pause();
+  assert.equal(app.text('.notice'), '窓を開けませんでした: テスト');
+});
+
+test('while a store is being read the screen says so', async () => {
+  let release;
+  const app = await openApp({
+    tauri: fakeTauri([], { collect_from_store: () => new Promise((resolve) => (release = resolve)) }),
+  });
+  await app.click('button.store-collect[data-store="kobo"]');
+  assert.equal(app.text('.notice'), '楽天Koboの本棚を読み込んでいます…');
+  release(koboPayload([]));
+  await app.pause();
+  assert.equal(app.text('.notice'), '楽天Koboから0冊を取り込みました');
+});
+
+test('reading again replaces that store and keeps the other', async () => {
+  const replies = { collect_from_store: (args) => (args.store === 'kindle' ? kindleBook : koboPayload([{ id: 'abc', title: 'Koboの本', url: 'https://books.rakuten.co.jp/rk/abc/' }])) };
+  const app = await openApp({ tauri: fakeTauri([], replies) });
+  await app.click('button.store-collect[data-store="kindle"]');
+  await app.pause();
+  await app.click('button.store-collect[data-store="kobo"]');
+  await app.pause();
+  await app.click('button.store-collect[data-store="kindle"]');
+  await app.pause();
+  assert.deepEqual(app.titles(), ['Koboの本', '架空の本']);
+  assert.equal(app.text('.counts'), 'Kindle 1冊・楽天Kobo 1冊・表示 2冊');
+});
+
+test('the desktop version says the saved shelf lives on this computer', async () => {
+  const app = await openApp({ tauri: fakeTauri([]) });
+  assert.equal(app.text('label:has(input.persist)'), 'このパソコンに保存する（オフならアプリを閉じると消えます）');
+});
+
+test('the desktop version explains that login stays on this computer and is never read', async () => {
+  const app = await openApp({ tauri: fakeTauri([]) });
+  const panel = app.doc.body.textContent;
+  assert.match(panel, /ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります/);
+  assert.match(panel, /入力した内容をこのアプリが見たり保存したりすることはありません/);
+});
+
+test('while a store is being read, the read buttons cannot be pressed again', async () => {
+  let release;
+  const calls = [];
+  const app = await openApp({
+    tauri: fakeTauri(calls, { collect_from_store: () => new Promise((resolve) => (release = resolve)) }),
+  });
+  await app.click('button.store-collect[data-store="kindle"]');
+  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [true, true]);
+  await app.click('button.store-collect[data-store="kobo"]');
+  assert.equal(calls.filter((c) => c.command === 'collect_from_store').length, 1);
+  release(kindleBook);
+  await app.pause();
+  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [false, false]);
+});
+
+test('a failed read is shown as an error and frees the buttons', async () => {
+  const app = await openApp({
+    tauri: () => ({ core: { invoke: async () => Promise.reject('開いた窓でKindleにログインしてから、もう一度「Kindleから読み込む」を押してください') } }),
+  });
+  await app.click('button.store-collect[data-store="kindle"]');
+  await app.pause();
+  assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
+  assert.equal(app.doc.querySelector('button.store-collect').disabled, false);
+});
+
+test('the desktop version points to the read buttons when the shelf is empty', async () => {
+  const app = await openApp({ tauri: fakeTauri([]) });
+  assert.equal(app.text('.empty'), 'まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。');
+  assert.match(app.text('.site-footer'), /本の一覧はこのパソコンの外へ送りません/);
+});
+
+test('reading is the main action and the login window is the secondary one', async () => {
+  const app = await openApp({ tauri: fakeTauri([]) });
+  assert.ok(app.all('button.store-collect').every((b) => b.classList.contains('primary')));
+  assert.ok(app.all('button.store-login').every((b) => b.classList.contains('secondary')));
 });

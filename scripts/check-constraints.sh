@@ -73,4 +73,11 @@ fi
 init_script_hits=$(grep -nE 'initialization_script|on_page_load|on_navigation' crates/desktop/src/*.rs 2>/dev/null || true)
 [ -z "$init_script_hits" ] || report "ストアの窓に常駐のスクリプトを入れない。JS は「読み込む」を押した時に本棚のオリジンでだけ動かす（ログインページで動かさない）: $init_script_hits"
 
+for workflow in .github/workflows/*.yml; do
+  [ -f "$workflow" ] || continue
+  grep -q '^permissions:' "$workflow" || report "GitHub Actions は権限を最小に絞る（permissions を書く）: $workflow"
+  grep -q 'timeout-minutes:' "$workflow" || report "GitHub Actions の無料枠を守るため、ジョブに timeout-minutes を付ける: $workflow"
+  ! grep -q 'secrets\.' "$workflow" || report "GitHub Actions で秘密情報を使わない（ADR-0002）: $workflow"
+done
+
 exit $fail

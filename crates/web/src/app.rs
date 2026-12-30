@@ -1,7 +1,7 @@
 use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
-    BookCardModel, Bookmarklet, LinkModel, StoreWindow, card_model, counts_text, import_message, persist_label,
-    sort_from_value, store_from_value,
+    BookCardModel, Bookmarklet, LinkModel, Notice, StoreWindow, card_model, clear_button_label, counts_text,
+    empty_shelf_message, import_message, persist_label, privacy_line, sort_from_value, store_from_value,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
@@ -20,7 +20,8 @@ use hondana_application::LibraryRepository;
 struct AppState {
     repo: StoredValue<BrowserRepository, LocalStorage>,
     revision: RwSignal<u32>,
-    notice: RwSignal<String>,
+    notice: RwSignal<Notice>,
+    reading: RwSignal<bool>,
 }
 
 impl AppState {
@@ -32,7 +33,13 @@ impl AppState {
         self.repo.with_value(|r| r.load().unwrap_or_default())
     }
 
-    fn import(self, result: Result<ImportResult, ImportError>) -> String {
+    fn has_books(self) -> bool {
+        self.revision.track();
+        let library = self.library();
+        Store::ALL.into_iter().any(|store| library.count(store) > 0)
+    }
+
+    fn import(self, result: Result<ImportResult, ImportError>) -> Notice {
         let message = match result {
             Ok(imported) => {
                 let store = imported.store;
@@ -41,12 +48,12 @@ impl AppState {
                     .repo
                     .try_update_value(|r| import_holdings(r, store, imported.holdings));
                 match saved {
-                    Some(Ok(count)) => import_message(store, count, skipped),
-                    Some(Err(error)) => error.to_string(),
-                    None => "取り込めませんでした".to_owned(),
+                    Some(Ok(count)) => Notice::info(import_message(store, count, skipped)),
+                    Some(Err(error)) => Notice::error(error.to_string()),
+                    None => Notice::error("取り込めませんでした"),
                 }
             }
-            Err(error) => error.to_string(),
+            Err(error) => Notice::error(error.to_string()),
         };
         self.refresh();
         message
@@ -60,23 +67,28 @@ impl AppState {
     fn apply_store_reply(self, store: Store, reply: Result<String, String>) {
         let message = match reply {
             Ok(payload) => self.import(parse_from_store(store, &payload)),
-            Err(reason) => reason,
+            Err(reason) => Notice::error(reason),
         };
         self.notice.set(message);
+        self.reading.set(false);
     }
 
     fn open_store_window(self, store: Store) {
         spawn_local(async move {
             let message = match desktop_bridge::open_store_window(store_code(store)).await {
-                Ok(()) => StoreWindow::opened_notice(store),
-                Err(reason) => reason,
+                Ok(()) => Notice::info(StoreWindow::opened_notice(store)),
+                Err(reason) => Notice::error(reason),
             };
             self.notice.set(message);
         });
     }
 
     fn collect_from_store(self, store: Store) {
-        self.notice.set(StoreWindow::collecting_notice(store));
+        if self.reading.get_untracked() {
+            return;
+        }
+        self.reading.set(true);
+        self.notice.set(Notice::info(StoreWindow::collecting_notice(store)));
         spawn_local(async move {
             self.apply_store_reply(store, desktop_bridge::collect_from_store(store_code(store)).await);
         });
@@ -97,19 +109,22 @@ pub fn App() -> impl IntoView {
         repo: StoredValue::new_local(BrowserRepository::open()),
         revision: RwSignal::new(0),
         notice: RwSignal::new(if is_import_mode() {
-            "ストアのページから一覧が届くのを待っています…".to_owned()
+            Notice::info("ストアのページから一覧が届くのを待っています…")
         } else {
-            String::new()
+            Notice::default()
         }),
+        reading: RwSignal::new(false),
     };
-    let last_message = StoredValue::new_local(String::new());
+    let last_message = StoredValue::new_local((String::new(), String::new()));
     let handle = window_event_listener(ev::message, move |event| {
         let Some(text) = event.data().as_string() else { return };
-        if last_message.with_value(|last| *last == text) {
+        let received = (event.origin(), text);
+        if last_message.with_value(|last| *last == received) {
             return;
         }
-        last_message.set_value(text.clone());
-        shelf.apply(parse_message(&event.origin(), &text));
+        last_message.set_value(received.clone());
+        let (origin, payload) = received;
+        shelf.apply(parse_message(&origin, &payload));
     });
     on_cleanup(move || handle.remove());
 
@@ -123,7 +138,7 @@ pub fn App() -> impl IntoView {
             <ShelfPanel shelf=shelf />
         </main>
         <footer class="site-footer">
-            <p>"ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"</p>
+            <p>{privacy_line(desktop_bridge::is_desktop())}</p>
             <p>"KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。"</p>
         </footer>
     }
@@ -143,33 +158,45 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         .map(|store| {
             view! {
                 <div class="store-row">
-                    <button class="store-login" data-store=store_code(store) on:click=move |_| shelf.open_store_window(store)>
-                        {StoreWindow::login_label(store)}
+                    <button
+                        class="store-collect primary"
+                        data-store=store_code(store)
+                        prop:disabled=move || shelf.reading.get()
+                        on:click=move |_| shelf.collect_from_store(store)
+                    >
+                        {StoreWindow::collect_label(store)}
                     </button>
                     " "
-                    <button class="store-collect" data-store=store_code(store) on:click=move |_| shelf.collect_from_store(store)>
-                        {StoreWindow::collect_label(store)}
+                    <button class="store-login secondary" data-store=store_code(store) on:click=move |_| shelf.open_store_window(store)>
+                        {StoreWindow::login_label(store)}
                     </button>
                 </div>
             }
         })
         .collect_view();
+    let fold_open = move || !shelf.has_books();
     let source_steps = if desktop_bridge::is_desktop() {
         view! {
-            <p>"「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。"</p>
             {store_rows}
+            <details class="how-to" prop:open=fold_open>
+                <summary>"使い方"</summary>
+                <p>"「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。"</p>
+            </details>
         }
         .into_any()
     } else {
         view! {
-            <ol class="steps">
+            <details class="how-to" prop:open=fold_open>
+                <summary>"取り込み方"</summary>
+                <ol class="steps">
                 <li>
                     "使うストアのボタンを、ブックマークバーへドラッグして登録します: "
                     {bookmarklets}
                 </li>
                 <li>"Kindleの本棚ページ（read.amazon.co.jp）か、楽天Koboのライブラリページにいつも通りログインして開きます。"</li>
                 <li>"登録したブックマークを押すと、このアプリのタブに一覧が届きます。"</li>
-            </ol>
+                </ol>
+            </details>
         }
         .into_any()
     };
@@ -192,7 +219,7 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
                 .and_then(|v| v.as_string());
             match text {
                 Some(json) => shelf.apply(parse_import(&json)),
-                None => shelf.notice.set("ファイルを読めませんでした".to_owned()),
+                None => shelf.notice.set(Notice::error("ファイルを読めませんでした")),
             }
         });
     };
@@ -203,26 +230,29 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         match result {
             Some(Ok(())) => {
                 persist.set(on);
-                shelf.notice.set(
-                    if on {
-                        "この端末に保存します"
-                    } else {
-                        "この端末の保存データを消しました"
-                    }
-                    .to_owned(),
-                );
+                shelf.notice.set(Notice::info(if on {
+                    "この端末に保存します"
+                } else {
+                    "この端末の保存データを消しました"
+                }));
             }
-            Some(Err(error)) => shelf.notice.set(error.to_string()),
-            None => shelf.notice.set("設定を変えられませんでした".to_owned()),
+            Some(Err(error)) => shelf.notice.set(Notice::error(error.to_string())),
+            None => shelf.notice.set(Notice::error("設定を変えられませんでした")),
         }
     };
 
+    let clear_armed = RwSignal::new(false);
     let clear_all = move |_| {
+        if !clear_armed.get_untracked() {
+            clear_armed.set(true);
+            return;
+        }
+        clear_armed.set(false);
         let result = shelf.repo.try_update_value(clear_library);
         shelf.notice.set(match result {
-            Some(Ok(())) => "本棚を空にしました".to_owned(),
-            Some(Err(error)) => error.to_string(),
-            None => "消せませんでした".to_owned(),
+            Some(Ok(())) => Notice::info("本棚を空にしました"),
+            Some(Err(error)) => Notice::error(error.to_string()),
+            None => Notice::error("消せませんでした"),
         });
         shelf.refresh();
     };
@@ -247,9 +277,11 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
                     <input class="persist" type="checkbox" prop:checked=move || persist.get() on:change=toggle_persist />
                     {persist_label(desktop_bridge::is_desktop())}
                 </label>
-                <button class="danger" on:click=clear_all>"本棚を空にする"</button>
+                <button class="danger" on:click=clear_all>{move || clear_button_label(clear_armed.get())}</button>
             </div>
-            <p class="notice" role="status">{move || shelf.notice.get()}</p>
+            <p class=move || shelf.notice.with(Notice::css_class) role="status">
+                {move || shelf.notice.with(|n| n.text().to_owned())}
+            </p>
         </section>
     }
 }
@@ -287,20 +319,24 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
             <div class="controls">
                 <input
                     type="search"
+                    aria-label="書名・著者で探す"
                     placeholder="書名・著者で探す"
                     prop:value=move || search.get()
                     on:input=move |event| search.set(event_target_value(&event))
                 />
-                <select class="sort" on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
+                <select class="sort" aria-label="並べ替え" on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
                     <option value="title">"書名順"</option>
                     <option value="author">"著者順"</option>
                 </select>
-                <select class="store" on:change=move |event| store_filter.set(store_from_value(&event_target_value(&event)))>
+                <select class="store" aria-label="ストアで絞り込む" on:change=move |event| store_filter.set(store_from_value(&event_target_value(&event)))>
                     <option value="all">"すべてのストア"</option>
                     <option value="kindle">"Kindleだけ"</option>
                     <option value="kobo">"楽天Koboだけ"</option>
                 </select>
             </div>
+            <Show when=move || entries.with(Vec::is_empty)>
+                <p class="empty muted">{move || empty_shelf_message(desktop_bridge::is_desktop(), shelf.has_books())}</p>
+            </Show>
             <ul class="shelf">
                 <For
                     each=move || entries.with(|list| list.iter().map(card_model).collect::<Vec<_>>())

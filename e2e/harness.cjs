@@ -13,6 +13,11 @@ async function settle(window) {
   }
 }
 
+async function pause(window) {
+  await new Promise((resolve) => window.setTimeout(resolve, 20));
+  await settle(window);
+}
+
 async function openApp(options = {}) {
   const dom = new JSDOM('<!DOCTYPE html><html lang="ja"><head></head><body></body></html>', {
     url: APP_ORIGIN + (options.hash || '/'),
@@ -59,6 +64,20 @@ async function openApp(options = {}) {
       doc.querySelector(selector).click();
       await settle(window);
     },
+    async check(selector, on) {
+      const el = doc.querySelector(selector);
+      el.checked = on;
+      el.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await settle(window);
+    },
+    async chooseFile(selector, name, text) {
+      const el = doc.querySelector(selector);
+      const file = new window.File([text], name, { type: 'application/json' });
+      Object.defineProperty(el, 'files', { value: [file], configurable: true });
+      el.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await pause(window);
+    },
+    pause: () => pause(window),
     titles: () => [...doc.querySelectorAll('.book .title')].map((el) => el.textContent.trim()),
   };
   return app;

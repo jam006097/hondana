@@ -37,11 +37,17 @@
 - ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない。`postMessage` の送り先に `*` を使わない（検出）。
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
 
+## セキュリティの更新（ADR-0009）
+- Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する（無料枠を守るため、Actions で全テストは回さない）。
+- Dependabot のプルリクエストを取り込む時は、ブランチを取ってきて `bash scripts/verify.sh` が「すべて緑」になってからマージする。赤なら直すか、理由を書いて閉じる。
+- 取り込んだら、Web版は Mac から `scripts/deploy.sh` で公開し直す（公開は Ki の確認を取ってから）。
+- ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない（検出）。
+
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
-- 依存の脆弱性: `cargo audit`（脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
+- 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
 - 配布物を作る: `bash scripts/build.sh`（`$HOME/.hondana-dist` に出力。共有フォルダ上では Trunk が書き込めないため。CSPのハッシュも自動で入れる）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。

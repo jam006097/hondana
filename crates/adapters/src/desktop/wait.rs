@@ -1,0 +1,113 @@
+use hondana_domain::Store;
+
+use super::{PageState, Probe};
+use crate::presenter::{StoreWindow, store_from_value};
+use crate::store_for_origin;
+
+pub const MAX_PAGE_CHECKS: u32 = 40;
+pub const MAX_PROBES: u32 = 600;
+const CHECKS_BEFORE_ASKING_TO_LOG_IN: u32 = 10;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CollectError {
+    UnknownStore,
+    NotAStorePage,
+    WindowGone,
+    NotOnStore,
+    LoginNeeded(Store),
+    PageTooSlow,
+    TooSlow,
+    OnPage(String),
+    Window(String),
+}
+
+impl core::fmt::Display for CollectError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::UnknownStore => f.write_str("対応していないストアです"),
+            Self::NotAStorePage => f.write_str("ストアの公式ページ以外は開きません"),
+            Self::WindowGone => f.write_str("ログインの窓が閉じられました"),
+            Self::NotOnStore => f.write_str(
+                "ログインの窓がストアのページを表示していません。ログインして本棚を開いてから読み込んでください",
+            ),
+            Self::LoginNeeded(store) => f.write_str(&StoreWindow::login_needed_notice(*store)),
+            Self::PageTooSlow => f.write_str("ストアのページが時間内に開きませんでした。もう一度押してください"),
+            Self::TooSlow => f.write_str("本棚の読み込みが時間内に終わりませんでした。もう一度押してください"),
+            Self::OnPage(message) => f.write_str(message),
+            Self::Window(reason) => write!(f, "窓を開けませんでした: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for CollectError {}
+
+impl serde::Serialize for CollectError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Step<T> {
+    Proceed(T),
+    KeepWaiting,
+    Stop(CollectError),
+}
+
+pub fn parse_store_code(code: &str) -> Result<Store, CollectError> {
+    store_from_value(code).ok_or(CollectError::UnknownStore)
+}
+
+pub fn store_origin_matches(store: Store, origin: &str) -> bool {
+    store_for_origin(origin) == Some(store)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryWait {
+    store: Store,
+    checks: u32,
+    elsewhere_in_a_row: u32,
+}
+
+impl LibraryWait {
+    pub fn new(store: Store) -> Self {
+        Self {
+            store,
+            checks: 0,
+            elsewhere_in_a_row: 0,
+        }
+    }
+
+    pub fn observe(&mut self, state: PageState) -> Step<()> {
+        self.checks = self.checks.saturating_add(1);
+        match state {
+            PageState::Ready => return Step::Proceed(()),
+            PageState::Loading => self.elsewhere_in_a_row = 0,
+            PageState::Elsewhere => self.elsewhere_in_a_row = self.elsewhere_in_a_row.saturating_add(1),
+        }
+        if self.elsewhere_in_a_row >= CHECKS_BEFORE_ASKING_TO_LOG_IN {
+            Step::Stop(CollectError::LoginNeeded(self.store))
+        } else if self.checks >= MAX_PAGE_CHECKS {
+            Step::Stop(CollectError::PageTooSlow)
+        } else {
+            Step::KeepWaiting
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CollectWait {
+    probes: u32,
+}
+
+impl CollectWait {
+    pub fn observe(&mut self, probe: Probe) -> Step<String> {
+        self.probes = self.probes.saturating_add(1);
+        match probe {
+            Probe::Done(payload) => Step::Proceed(payload),
+            Probe::Failed(message) => Step::Stop(CollectError::OnPage(message)),
+            Probe::Waiting if self.probes >= MAX_PROBES => Step::Stop(CollectError::TooSlow),
+            Probe::Waiting => Step::KeepWaiting,
+        }
+    }
+}

@@ -106,24 +106,17 @@ test('stores nothing on the device until the user opts in', async () => {
   const app = await openApp();
   await app.post(KINDLE, twoKindleBooks);
   assert.equal(app.window.localStorage.length, 0);
-  const box = app.doc.querySelector('input.persist');
-  box.checked = true;
-  box.dispatchEvent(new app.window.Event('change', { bubbles: true }));
-  await new Promise((r) => app.window.setTimeout(r, 0));
+  await app.check('input.persist', true);
   assert.equal(app.window.localStorage.getItem('hondana.persist'), '1');
   assert.match(app.window.localStorage.getItem('hondana.library.v1'), /B000000001/);
-  box.checked = false;
-  box.dispatchEvent(new app.window.Event('change', { bubbles: true }));
-  await new Promise((r) => app.window.setTimeout(r, 0));
+  await app.check('input.persist', false);
   assert.equal(app.window.localStorage.length, 0);
 });
 
 test('restores the shelf saved on the device', async () => {
   const first = await openApp();
   await first.post(KINDLE, twoKindleBooks);
-  const box = first.doc.querySelector('input.persist');
-  box.checked = true;
-  box.dispatchEvent(new first.window.Event('change', { bubbles: true }));
+  await first.check('input.persist', true);
   const saved = {
     'hondana.persist': first.window.localStorage.getItem('hondana.persist'),
     'hondana.library.v1': first.window.localStorage.getItem('hondana.library.v1'),
@@ -137,8 +130,12 @@ test('clears the shelf', async () => {
   const app = await openApp();
   await app.post(KINDLE, twoKindleBooks);
   await app.click('button.danger');
+  assert.equal(app.all('.book').length, 2);
+  assert.equal(app.text('button.danger'), 'もう一度押すと空にします');
+  await app.click('button.danger');
   assert.equal(app.all('.book').length, 0);
   assert.equal(app.text('.notice'), '本棚を空にしました');
+  assert.equal(app.text('button.danger'), '本棚を空にする');
 });
 
 test('each store has a bookmarklet that carries this app origin and touches no secrets', async () => {
@@ -156,4 +153,103 @@ test('each store has a bookmarklet that carries this app origin and touches no s
 test('no longer says Kobo is not ready', async () => {
   const app = await openApp();
   assert.doesNotMatch(app.doc.body.textContent, /準備中/);
+});
+
+test('the web version says the saved shelf lives in this browser', async () => {
+  const app = await openApp();
+  assert.equal(app.text('label:has(input.persist)'), 'この端末に保存する（オフならタブを閉じると消えます）');
+  assert.equal(app.doc.querySelector('input.persist').checked, false);
+});
+
+test('imports a list from a file', async () => {
+  const app = await openApp();
+  await app.chooseFile('input[type=file]', 'kindle.json', twoKindleBooks);
+  assert.equal(app.text('.notice'), 'Kindleから2冊を取り込みました');
+  assert.equal(app.all('.book').length, 2);
+});
+
+test('a saved shelf that was changed to point elsewhere is not shown', async () => {
+  const first = await openApp();
+  await first.post(KINDLE, twoKindleBooks);
+  await first.check('input.persist', true);
+  const original = first.window.localStorage.getItem('hondana.library.v1');
+  const untouched = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': original } });
+  assert.equal(untouched.all('.book').length, 2);
+  const saved = original.replaceAll('https://www.amazon.co.jp/dp/', 'https://evil.example/dp/');
+  assert.notEqual(saved, original);
+  const second = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': saved } });
+  assert.equal(second.all('.book').length, 0);
+  assert.equal(second.all('a[href^="https://evil.example"]').length, 0);
+});
+
+test('a broken saved shelf starts empty instead of failing', async () => {
+  const app = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': '{broken' } });
+  assert.equal(app.text('h1'), 'まとめ本棚');
+  assert.equal(app.all('.book').length, 0);
+});
+
+test('clearing the shelf also clears the saved copy', async () => {
+  const first = await openApp();
+  await first.post(KINDLE, twoKindleBooks);
+  await first.check('input.persist', true);
+  const before = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': first.window.localStorage.getItem('hondana.library.v1') } });
+  assert.equal(before.all('.book').length, 2);
+  await first.click('button.danger');
+  await first.click('button.danger');
+  const second = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': first.window.localStorage.getItem('hondana.library.v1') } });
+  assert.equal(second.all('.book').length, 0);
+});
+
+test('an empty shelf shows the steps and says how to fill it', async () => {
+  const app = await openApp();
+  assert.equal(app.text('.empty'), 'まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。');
+  assert.equal(app.doc.querySelector('ol.steps').closest('details.how-to').open, true);
+});
+
+test('once books are on the shelf the steps fold away', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, twoKindleBooks);
+  assert.equal(app.all('.empty').length, 0);
+  const howTo = app.doc.querySelector('ol.steps').closest('details.how-to');
+  assert.ok(howTo);
+  assert.equal(howTo.open, false);
+  assert.equal(app.text('details.how-to summary'), '取り込み方');
+});
+
+test('a search with no match says so', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, twoKindleBooks);
+  await app.input('input[type=search]', '存在しない本');
+  assert.equal(app.text('.empty'), '条件に合う本がありません。検索語や絞り込みを変えてください。');
+});
+
+test('errors are shown differently from good news', async () => {
+  const app = await openApp();
+  await app.post('https://evil.example', twoKindleBooks);
+  assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
+  await app.post(KINDLE, twoKindleBooks);
+  assert.equal(app.doc.querySelector('.notice').classList.contains('notice-error'), false);
+});
+
+test('the search and the two menus are named for screen readers', async () => {
+  const app = await openApp();
+  assert.equal(app.doc.querySelector('input[type=search]').getAttribute('aria-label'), '書名・著者で探す');
+  assert.equal(app.doc.querySelector('select.sort').getAttribute('aria-label'), '並べ替え');
+  assert.equal(app.doc.querySelector('select.store').getAttribute('aria-label'), 'ストアで絞り込む');
+});
+
+test('a list refused from another site is still accepted when the store sends the same list', async () => {
+  const app = await openApp();
+  await app.post('https://evil.example', twoKindleBooks);
+  await app.post(KINDLE, twoKindleBooks);
+  assert.equal(app.all('.book').length, 2);
+});
+
+test('the same list sent again by the bookmarklet is imported once', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, twoKindleBooks);
+  await app.click('button.danger');
+  await app.click('button.danger');
+  await app.post(KINDLE, twoKindleBooks);
+  assert.equal(app.all('.book').length, 0);
 });

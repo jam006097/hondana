@@ -3,6 +3,12 @@ use serde::Deserialize;
 
 use crate::store_for_origin;
 
+mod wait;
+
+pub use wait::{
+    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, Step, parse_store_code, store_origin_matches,
+};
+
 pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
 
 pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";

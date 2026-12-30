@@ -5,7 +5,7 @@ const FULLWIDTH_OFFSET: u32 = 0xFEE0;
 fn to_halfwidth(c: char) -> char {
     let code = u32::from(c);
     if (FULLWIDTH_START..=FULLWIDTH_END).contains(&code) {
-        char::from_u32(code - FULLWIDTH_OFFSET).unwrap_or(c)
+        code.checked_sub(FULLWIDTH_OFFSET).and_then(char::from_u32).unwrap_or(c)
     } else {
         c
     }
