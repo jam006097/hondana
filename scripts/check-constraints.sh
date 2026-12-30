@@ -63,4 +63,11 @@ write_sql_hits=$(grep -niE '\b(insert|update|delete|drop|alter|attach|replace in
 sqlite_hits=$(grep -lE '^rusqlite' crates/*/Cargo.toml | grep -v 'crates/local-sources/' || true)
 [ -z "$sqlite_hits" ] || report "SQLite を開くのは crates/local-sources だけ: $sqlite_hits"
 
+plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|updater|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
+[ -z "$plugin_hits" ] || report "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない: $plugin_hits"
+
+if grep -q 'open_url' crates/desktop/src/*.rs 2>/dev/null && ! grep -q 'official_store_link' crates/desktop/src/*.rs; then
+  report "デスクトップ版で外部リンクを開く前に official_store_link で公式ページか確かめる"
+fi
+
 exit $fail

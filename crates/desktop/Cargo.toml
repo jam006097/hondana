@@ -1,0 +1,19 @@
+[package]
+name = "hondana-desktop"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+hondana-domain = { path = "../domain" }
+hondana-adapters = { path = "../adapters" }
+hondana-local-sources = { path = "../local-sources" }
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"

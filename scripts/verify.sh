@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 echo "== fmt"; cargo fmt --all --check
 echo "== constraints"; bash scripts/check-constraints.sh
+[ -d crates/desktop/frontend-dist ] || bash scripts/build-desktop-frontend.sh
 echo "== clippy"; cargo clippy --workspace --all-targets -- -D warnings
 echo "== test"; cargo test --workspace --quiet
 if [ -d crates/web ] && grep -q crates/web Cargo.toml; then
@@ -13,4 +14,5 @@ if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
   echo "== bookmarklet"; NODE_PATH="$HOME/.hondana-e2e/node_modules" node --test bookmarklet/*.test.cjs
 fi
 echo "== e2e"; bash scripts/e2e.sh
+echo "== desktop"; bash scripts/desktop-smoke.sh
 echo "すべて緑"

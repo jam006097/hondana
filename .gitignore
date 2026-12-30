@@ -2,3 +2,5 @@
 /dist
 node_modules/
 .wrangler/
+crates/desktop/frontend-dist/
+crates/desktop/gen/
