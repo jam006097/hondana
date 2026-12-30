@@ -93,3 +93,53 @@ fn each_store_collector_carries_the_shared_page_code() {
     assert!(kobo.contains("const HONDANA_KOBO_SPEC"));
     assert!(kobo.ends_with("HONDANA_KOBO_SPEC);})()"));
 }
+
+fn page(origin: &str, ready: &str) -> String {
+    serde_json::to_string(&serde_json::json!({ "origin": origin, "ready": ready }).to_string()).unwrap()
+}
+
+#[test]
+fn the_store_page_is_ready_once_loaded_on_the_store_origin() {
+    use hondana_adapters::desktop::{PageState, read_page_state};
+    assert_eq!(
+        read_page_state(Store::Kindle, &page("https://read.amazon.co.jp", "complete")),
+        PageState::Ready
+    );
+    assert_eq!(
+        read_page_state(Store::Kobo, &page("https://books.rakuten.co.jp", "complete")),
+        PageState::Ready
+    );
+}
+
+#[test]
+fn a_store_page_still_loading_is_not_ready() {
+    use hondana_adapters::desktop::{PageState, read_page_state};
+    assert_eq!(
+        read_page_state(Store::Kindle, &page("https://read.amazon.co.jp", "interactive")),
+        PageState::Loading
+    );
+    assert_eq!(read_page_state(Store::Kindle, "not json"), PageState::Loading);
+    assert_eq!(read_page_state(Store::Kindle, ""), PageState::Loading);
+}
+
+#[test]
+fn a_sign_in_page_or_another_store_means_the_page_is_elsewhere() {
+    use hondana_adapters::desktop::{PageState, read_page_state};
+    assert_eq!(
+        read_page_state(Store::Kindle, &page("https://www.amazon.co.jp", "complete")),
+        PageState::Elsewhere
+    );
+    assert_eq!(
+        read_page_state(Store::Kindle, &page("https://books.rakuten.co.jp", "complete")),
+        PageState::Elsewhere
+    );
+}
+
+#[test]
+fn the_page_reports_its_own_origin_and_loading_state() {
+    use hondana_adapters::desktop::PAGE_STATE_SCRIPT;
+    assert_eq!(
+        PAGE_STATE_SCRIPT,
+        "JSON.stringify({origin:location.origin,ready:document.readyState})"
+    );
+}

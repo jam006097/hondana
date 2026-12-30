@@ -9,5 +9,6 @@
 | [0005](0005-constraints-over-rules.md) | 文章のルールより仕組みで制約する |
 | [0006](0006-desktop-local-libraries.md) | （置き換え済み）デスクトップ版は公式アプリの手元データを読む |
 | [0007](0007-desktop-login-windows.md) | デスクトップ版は、アプリ内のログイン窓で開いた公式の本棚ページから読む |
+| [0008](0008-desktop-keep-login-and-shelf.md) | デスクトップ版は、ログイン状態と本棚の一覧をこのパソコンに残す |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

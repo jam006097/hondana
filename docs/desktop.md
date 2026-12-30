@@ -1,16 +1,17 @@
 # デスクトップ版（Tauri）
 
-方式は [ADR-0007](adr/0007-desktop-login-windows.md)（手元データを読む [ADR-0006](adr/0006-desktop-local-libraries.md) は置き換え済み）。Web版（ブックマークレット）はそのまま残す。Mac に Kindle や Kobo のアプリを入れる必要はない。
+方式は [ADR-0007](adr/0007-desktop-login-windows.md) と [ADR-0008](adr/0008-desktop-keep-login-and-shelf.md)（手元データを読む [ADR-0006](adr/0006-desktop-local-libraries.md) は置き換え済み）。Web版（ブックマークレット）はそのまま残す。Mac に Kindle や Kobo のアプリを入れる必要はない。
 
 ## 使い方
-1. 「Kindleにログイン」を押すと、アプリ内に Kindle の本棚ページの窓が開く。その窓で Amazon に自分でログインする。
-2. 窓に本棚が出たら、元の画面で「Kindleから読み込む」を押す。一覧が本棚に並ぶ。
-3. 楽天Koboも同じ（「楽天Koboにログイン」→「楽天Koboから読み込む」）。
-4. ログインの窓は記録を残さない（incognito）。アプリを閉じるとログインは消え、次回はまたログインする。
+1. 「Kindleから読み込む」を押す。初めてのときは Kindle の本棚ページの窓が開き、ログインを頼まれるので、その窓で Amazon に自分でログインする（「ログインしたままにする」を選ぶと切れにくい）。
+2. もう一度「Kindleから読み込む」を押すと、一覧が本棚に並ぶ。
+3. 楽天Koboも同じ。
+4. ログイン状態は普通のブラウザと同じくこのパソコンに残るので、次からは「読み込む」だけ。読み込んだ本棚もパソコンに保存され、起動するとすぐ出る（「このパソコンに保存する」をオフにすると消える）。
+5. ログイン状態を消したいときは、ストアの窓（「ログイン」ボタンで開く）でログアウトする。
 
 ## 仕組み
-- `open_store_window`: ストアごとの窓（`store-kindle` / `store-kobo`）を incognito で開く。開いていれば前に出す。
-- `collect_from_store`: 窓が本棚のオリジン（`https://read.amazon.co.jp` / `https://books.rakuten.co.jp`）を表示している時だけ、固定の JS（`adapters::desktop::store_collector`）を実行し、0.5秒ごとに結果を取りに行く（最大5分）。ログインページでは何もしない。
+- `open_store_window`: ストアごとの窓（`store-kindle` / `store-kobo`）を開く。開いていれば前に出す。ログイン状態は WebView 自身がこのパソコンに残す。
+- `collect_from_store`: 窓がなければ開き、ページが本棚のオリジンで読み込み終わるまで待つ（ログインページが5秒続いたら窓を前に出してログインを頼む）。その後、窓が本棚のオリジン（`https://read.amazon.co.jp` / `https://books.rakuten.co.jp`）を表示している時だけ、固定の JS（`adapters::desktop::store_collector`）を実行し、0.5秒ごとに結果を取りに行く（最大5分）。ログインページでは何もしない。
 - `open_store_page`: 本の「Kindleで開く」などを、公式ページか確かめてから既定のブラウザで開く。
 - 3つのコマンドは `main` の窓だけが呼べる。ストアの窓にはどの権限もない。
 
@@ -25,13 +26,14 @@ cd crates/desktop && cargo tauri dev      # 起動
 ```
 
 ## Mac で確かめること（クラウドではできない）
-人の手が要るのは 3 と 6 のログインだけ。
+人の手が要るのは 3 と 7 のログインだけ。
 1. `cargo tauri dev` で画面が開く。
-2. 「Kindleにログイン」で窓が開き、Amazon のログイン画面か本棚が出る。
+2. 「Kindleから読み込む」で窓が開き、ログインを頼む案内が出る。
 3. その窓で Amazon にログインできる（WebKit の窓でログインを止められないか）。
-4. 本棚が出た状態で「Kindleから読み込む」を押すと本が並ぶ。冊数が本棚とだいたい合う。
-5. 本の「Kindleで開く」で既定のブラウザに商品ページが開く。
-6〜8. 楽天Koboで 2〜4 と同じ。
+4. もう一度「Kindleから読み込む」で本が並ぶ。冊数が本棚とだいたい合う。
+5. アプリを閉じて開き直すと、本棚がすぐ出る。「Kindleから読み込む」がログインなしで通る。
+6. 本の「Kindleで開く」で既定のブラウザに商品ページが開く。
+7〜9. 楽天Koboで 2〜5 と同じ。
 
 ## 配布について
 - `cargo tauri build` でできる .dmg は Apple の署名・公証がないため、ほかの人のMacでは警告が出る。署名には Apple Developer Program（有料）が要る。配布するかどうか、署名するかどうかは Ki が決める。

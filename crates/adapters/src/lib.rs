@@ -4,4 +4,7 @@ pub mod presenter;
 mod storage;
 
 pub use import::{ImportError, ImportResult, parse_from_store, parse_import, parse_message, store_for_origin};
-pub use storage::{InMemoryRepository, StorageError, library_from_json, library_to_json};
+pub use storage::{
+    InMemoryRepository, PERSIST_ON, StorageError, library_from_json, library_to_json, opt_out_marker,
+    persists_by_choice,
+};

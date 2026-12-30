@@ -82,11 +82,28 @@ fn login_window_wording_names_the_store() {
     assert_eq!(StoreWindow::collect_label(Store::Kobo), "楽天Koboから読み込む");
     assert_eq!(StoreWindow::title(Store::Kindle), "Kindleにログイン（まとめ本棚）");
     assert_eq!(
+        StoreWindow::login_needed_notice(Store::Kindle),
+        "開いた窓でKindleにログインしてから、もう一度「Kindleから読み込む」を押してください"
+    );
+    assert_eq!(
         StoreWindow::collecting_notice(Store::Kobo),
         "楽天Koboの本棚を読み込んでいます…"
     );
     assert_eq!(
         StoreWindow::opened_notice(Store::Kindle),
         "開いた窓でKindleにログインし、本棚が出たら「Kindleから読み込む」を押してください"
+    );
+}
+
+#[test]
+fn the_saving_switch_says_when_the_shelf_disappears() {
+    use hondana_adapters::presenter::persist_label;
+    assert_eq!(
+        persist_label(false),
+        "この端末に保存する（オフならタブを閉じると消えます）"
+    );
+    assert_eq!(
+        persist_label(true),
+        "このパソコンに保存する（オフならアプリを閉じると消えます）"
     );
 }

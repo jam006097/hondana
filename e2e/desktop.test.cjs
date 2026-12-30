@@ -83,3 +83,29 @@ test('the desktop version opens store pages through the app, not inside the wind
   assert.equal(event.defaultPrevented, true);
   assert.deepEqual(calls[1], { command: 'open_store_page', args: { url: 'https://www.amazon.co.jp/dp/B000000001' } });
 });
+
+test('the desktop version keeps the shelf on this computer by default', async () => {
+  const first = await openApp({ tauri: fakeTauri([], { collect_from_store: kindleBook }) });
+  assert.equal(first.doc.querySelector('input.persist').checked, true);
+  await first.click('button.store-collect[data-store="kindle"]');
+  await pause(first);
+  const saved = { 'hondana.library.v1': first.window.localStorage.getItem('hondana.library.v1') };
+  assert.match(saved['hondana.library.v1'], /B000000001/);
+  const second = await openApp({ tauri: fakeTauri([]), storage: saved });
+  assert.deepEqual(second.titles(), ['架空の本']);
+});
+
+test('turning saving off in the desktop version deletes the shelf and stays off', async () => {
+  const first = await openApp({ tauri: fakeTauri([], { collect_from_store: kindleBook }) });
+  await first.click('button.store-collect[data-store="kindle"]');
+  await pause(first);
+  const box = first.doc.querySelector('input.persist');
+  box.checked = false;
+  box.dispatchEvent(new first.window.Event('change', { bubbles: true }));
+  await pause(first);
+  assert.equal(first.window.localStorage.getItem('hondana.library.v1'), null);
+  assert.equal(first.window.localStorage.getItem('hondana.persist'), '0');
+  const second = await openApp({ tauri: fakeTauri([]), storage: { 'hondana.persist': '0' } });
+  assert.equal(second.doc.querySelector('input.persist').checked, false);
+  assert.equal(second.all('.book').length, 0);
+});

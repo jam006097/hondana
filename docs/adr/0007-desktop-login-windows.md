@@ -1,6 +1,6 @@
 # ADR-0007 デスクトップ版は、アプリ内のログイン窓で開いた公式の本棚ページから読む
 
-- 状態: 採用（2026-12-31）。ADR-0006 を置き換える。
+- 状態: 採用（2026-12-31）。ADR-0006 を置き換える。incognito でログインを残さない点は [ADR-0008](0008-desktop-keep-login-and-shelf.md) で変更。
 - 背景: ADR-0006 の方式（パソコンの Kindle・Kobo アプリの手元データを読む）は、Mac に両ストアのアプリを入れる必要がある。Ki は入れたくないと判断し、「ブラウザでログインして読み込む」形への作り替えを指示した。Web版（ADR-0003）は残す。
 - 決定:
   - 画面のボタン「Kindleにログイン」「楽天Koboにログイン」で、アプリ内に**ストアごとの窓**（`store-kindle` / `store-kobo`）を開き、公式の本棚ページ（`https://read.amazon.co.jp/kindle-library`、`https://books.rakuten.co.jp/e-book/kobo/library/`）を表示する。ログインは Ki がその窓で公式ページに直接行う。

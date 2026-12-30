@@ -1,7 +1,7 @@
 use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
-    BookCardModel, Bookmarklet, LinkModel, StoreWindow, card_model, counts_text, import_message, sort_from_value,
-    store_from_value,
+    BookCardModel, Bookmarklet, LinkModel, StoreWindow, card_model, counts_text, import_message, persist_label,
+    sort_from_value, store_from_value,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
@@ -156,7 +156,7 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         .collect_view();
     let source_steps = if desktop_bridge::is_desktop() {
         view! {
-            <p>"アプリの中の窓で各ストアにご自分でログインし、本棚の一覧を読み込みます。ログインはストアの公式ページで直接行い、入力した内容をこのアプリは見ません。アプリを閉じるとログインは残りません。"</p>
+            <p>"「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。"</p>
             {store_rows}
         }
         .into_any()
@@ -245,7 +245,7 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
             <div class="row">
                 <label>
                     <input class="persist" type="checkbox" prop:checked=move || persist.get() on:change=toggle_persist />
-                    "この端末に保存する（オフならタブを閉じると消えます）"
+                    {persist_label(desktop_bridge::is_desktop())}
                 </label>
                 <button class="danger" on:click=clear_all>"本棚を空にする"</button>
             </div>

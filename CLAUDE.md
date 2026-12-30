@@ -14,7 +14,8 @@
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
 - Web版の取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
-- デスクトップ版はストアごとの窓（保存しない incognito）で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限を与えない。ログイン情報に触れず、残さない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
+- デスクトップ版はストアごとの窓で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限も常駐のスクリプトも与えない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
+- デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。Web版の保存は初期値オフのまま（ADR-0004）。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 
 ## 開発の進め方（毎回これで進める）
@@ -51,7 +52,7 @@
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
 - `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。デスクトップで動く時だけ `desktop_bridge.rs` が Tauri を呼ぶ。
-- `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓は incognito。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
+- `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
 - `crates/adapters/src/desktop.rs`: ストアの窓で動かす JS の組み立てと、結果の読み取り（`read_probe`）。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.cjs` が jsdom で実行して確かめる。
 - `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方、`desktop.js` がデスクトップ版の窓で結果を置く部分。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

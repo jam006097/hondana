@@ -142,3 +142,18 @@ impl LibraryRepository for InMemoryRepository {
         Ok(())
     }
 }
+
+pub const PERSIST_ON: &str = "1";
+const PERSIST_OFF: &str = "0";
+
+pub fn persists_by_choice(stored: Option<&str>, desktop: bool) -> bool {
+    match stored {
+        Some(PERSIST_ON) => true,
+        Some(PERSIST_OFF) => false,
+        Some(_) | None => desktop,
+    }
+}
+
+pub fn opt_out_marker(desktop: bool) -> Option<&'static str> {
+    desktop.then_some(PERSIST_OFF)
+}

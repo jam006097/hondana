@@ -137,8 +137,21 @@ impl StoreWindow {
         format!("{}の本棚を読み込んでいます…", store.label())
     }
 
+    pub fn login_needed_notice(store: Store) -> String {
+        let label = store.label();
+        format!("開いた窓で{label}にログインしてから、もう一度「{label}から読み込む」を押してください")
+    }
+
     pub fn opened_notice(store: Store) -> String {
         let label = store.label();
         format!("開いた窓で{label}にログインし、本棚が出たら「{label}から読み込む」を押してください")
+    }
+}
+
+pub fn persist_label(desktop: bool) -> &'static str {
+    if desktop {
+        "このパソコンに保存する（オフならアプリを閉じると消えます）"
+    } else {
+        "この端末に保存する（オフならタブを閉じると消えます）"
     }
 }

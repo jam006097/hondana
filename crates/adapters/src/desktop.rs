@@ -1,7 +1,41 @@
 use hondana_domain::Store;
 use serde::Deserialize;
 
+use crate::store_for_origin;
+
 pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
+
+pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";
+const PAGE_LOADED: &str = "complete";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageState {
+    Ready,
+    Loading,
+    Elsewhere,
+}
+
+#[derive(Deserialize)]
+struct PageStateDto {
+    origin: String,
+    ready: String,
+}
+
+pub fn read_page_state(store: Store, raw: &str) -> PageState {
+    let Ok(Some(text)) = serde_json::from_str::<Option<String>>(raw) else {
+        return PageState::Loading;
+    };
+    let Ok(page) = serde_json::from_str::<PageStateDto>(&text) else {
+        return PageState::Loading;
+    };
+    if store_for_origin(&page.origin) != Some(store) {
+        PageState::Elsewhere
+    } else if page.ready == PAGE_LOADED {
+        PageState::Ready
+    } else {
+        PageState::Loading
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Probe {

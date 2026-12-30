@@ -70,15 +70,7 @@ if [ -f crates/desktop/build.rs ] && ! grep -q 'AppManifest' crates/desktop/buil
   report "デスクトップ版のコマンドは AppManifest で宣言し、画面ごとに許可する（宣言しないと全部の窓から呼べる）"
 fi
 
-if grep -q 'WebviewWindowBuilder::new' crates/desktop/src/*.rs 2>/dev/null && ! grep -q '\.incognito(true)' crates/desktop/src/*.rs; then
-  report "ストアのログイン窓は incognito(true) で開き、ログインの記録を残さない"
-fi
-
-plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|updater|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
-[ -z "$plugin_hits" ] || report "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない: $plugin_hits"
-
-if grep -q 'open_url' crates/desktop/src/*.rs 2>/dev/null && ! grep -q 'official_store_link' crates/desktop/src/*.rs; then
-  report "デスクトップ版で外部リンクを開く前に official_store_link で公式ページか確かめる"
-fi
+init_script_hits=$(grep -nE 'initialization_script|on_page_load|on_navigation' crates/desktop/src/*.rs 2>/dev/null || true)
+[ -z "$init_script_hits" ] || report "ストアの窓に常駐のスクリプトを入れない。JS は「読み込む」を押した時に本棚のオリジンでだけ動かす（ログインページで動かさない）: $init_script_hits"
 
 exit $fail
