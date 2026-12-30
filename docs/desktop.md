@@ -25,6 +25,12 @@ bash scripts/verify.sh                    # 全部のテスト（Mac では起�
 cd crates/desktop && cargo tauri dev      # 起動
 ```
 
+## 自動更新（ADR-0009）
+- 初回だけ: `bash scripts/updater-keygen.sh` で署名の鍵を作る（秘密鍵は `~/.tauri/hondana-updater.key`、このMacの外に出さない）。できた `crates/desktop/updater.pub` をコミットする。
+- 新しい版を出す: `tauri.conf.json` の version を上げてコミット → `bash scripts/release-desktop.sh` → Ki の確認を取って `bash scripts/deploy.sh`。
+- 署名の鍵がないと `cargo tauri build` は止まる（更新ファイルの署名が要る設定のため）。版を作る時は `release-desktop.sh` を使う。
+- 入っているアプリは、起動時に新しい版を見つけると「更新して再起動」を出す。
+
 ## Mac で確かめること（クラウドではできない）
 人の手が要るのは 3 と 7 のログインだけ。
 1. `cargo tauri dev` で画面が開く。
@@ -36,4 +42,5 @@ cd crates/desktop && cargo tauri dev      # 起動
 7〜9. 楽天Koboで 2〜5 と同じ。
 
 ## 配布について
+- 更新ファイルは Web版と同じ Cloudflare Pages に置く。アドレスを知っていれば誰でも取得できるので、最初の公開の前に Ki に確認する。
 - `cargo tauri build` でできる .dmg は Apple の署名・公証がないため、ほかの人のMacでは警告が出る。署名には Apple Developer Program（有料）が要る。配布するかどうか、署名するかどうかは Ki が決める。

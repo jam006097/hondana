@@ -221,3 +221,15 @@ pub fn privacy_line(desktop: bool) -> &'static str {
         "ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UpdateNotice;
+
+impl UpdateNotice {
+    pub const BUTTON: &'static str = "更新して再起動";
+    pub const INSTALLING: &'static str = "更新しています。終わるとアプリが再起動します…";
+
+    pub fn available(version: &str) -> String {
+        format!("新しい版（{version}）があります")
+    }
+}

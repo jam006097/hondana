@@ -63,7 +63,7 @@ store_data_hits=$(grep -nE '^(rusqlite|sqlx|diesel)\b' crates/*/Cargo.toml || tr
 remote_ipc_hits=$(grep -lE '"remote"' crates/desktop/capabilities/*.json 2>/dev/null || true)
 [ -z "$remote_ipc_hits" ] || report "ストアのページ（外部のサイト）からアプリのコマンドを呼べるようにしない: $remote_ipc_hits"
 
-store_window_grants=$(grep -nE '"windows".*(store-|"\*")' crates/desktop/capabilities/*.json 2>/dev/null || true)
+store_window_grants=$(node -e 'const fs=require("fs");for(const f of process.argv.slice(1)){const w=(JSON.parse(fs.readFileSync(f,"utf8")).windows||[]);w.filter((n)=>n.startsWith("store-")||n.includes("*")).forEach((n)=>console.log(f+": "+n));}' crates/desktop/capabilities/*.json 2>/dev/null || true)
 [ -z "$store_window_grants" ] || report "ストアのログイン窓に権限を与えない: $store_window_grants"
 
 if [ -f crates/desktop/build.rs ] && ! grep -q 'AppManifest' crates/desktop/build.rs; then
@@ -79,5 +79,21 @@ for workflow in .github/workflows/*.yml; do
   grep -q 'timeout-minutes:' "$workflow" || report "GitHub Actions の無料枠を守るため、ジョブに timeout-minutes を付ける: $workflow"
   ! grep -q 'secrets\.' "$workflow" || report "GitHub Actions で秘密情報を使わない（ADR-0002）: $workflow"
 done
+
+plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
+[ -z "$plugin_hits" ] || report "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）: $plugin_hits"
+
+if grep -q 'open_url' crates/desktop/src/*.rs 2>/dev/null && ! grep -q 'official_store_link' crates/desktop/src/*.rs; then
+  report "デスクトップ版で外部リンクを開く前に official_store_link で公式ページか確かめる"
+fi
+
+secret_key_hits=$(git grep --untracked -lE 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBz|TAURI_SIGNING_PRIVATE_KEY=[^"$]' -- ':!scripts/check-constraints.sh' ':!scripts/check-constraints-selftest.sh' 2>/dev/null || true)
+[ -z "$secret_key_hits" ] || report "更新の署名用の秘密鍵をリポジトリに置かない（Ki の Mac の ~/.tauri だけ）: $secret_key_hits"
+
+key_file_hits=$(git ls-files --cached --others --exclude-standard | grep -E '\.key$' || true)
+[ -z "$key_file_hits" ] || report "鍵のファイルをリポジトリに置かない: $key_file_hits"
+
+updater_dangerous=$(grep -nE '"(dangerous[A-Za-z]*|allowDowngrades)"' crates/desktop/tauri.conf.json 2>/dev/null || true)
+[ -z "$updater_dangerous" ] || report "更新の安全確認を外さない: $updater_dangerous"
 
 exit $fail

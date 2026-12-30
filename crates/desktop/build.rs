@@ -1,6 +1,12 @@
 use std::io::Write;
 
-const APP_COMMANDS: &[&str] = &["open_store_page", "open_store_window", "collect_from_store"];
+const APP_COMMANDS: &[&str] = &[
+    "open_store_page",
+    "open_store_window",
+    "collect_from_store",
+    "check_for_update",
+    "install_update",
+];
 
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(APP_COMMANDS);

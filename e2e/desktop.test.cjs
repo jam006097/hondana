@@ -6,7 +6,9 @@ function fakeTauri(calls, replies = {}) {
   return () => ({
     core: {
       invoke: async (command, args) => {
-        calls.push(JSON.parse(JSON.stringify({ command, args })));
+        if (command !== 'check_for_update') {
+          calls.push(JSON.parse(JSON.stringify({ command, args })));
+        }
         const reply = replies[command];
         return typeof reply === 'function' ? reply(args) : reply ?? null;
       },
@@ -184,4 +186,48 @@ test('reading is the main action and the login window is the secondary one', asy
   const app = await openApp({ tauri: fakeTauri([]) });
   assert.ok(app.all('button.store-collect').every((b) => b.classList.contains('primary')));
   assert.ok(app.all('button.store-login').every((b) => b.classList.contains('secondary')));
+});
+
+test('the desktop version checks for a new version once when it starts', async () => {
+  const commands = [];
+  const app = await openApp({ tauri: () => ({ core: { invoke: async (command) => (commands.push(command), null) } }) });
+  await app.pause();
+  assert.deepEqual(commands, ['check_for_update']);
+  assert.equal(app.all('.update').length, 0);
+});
+
+test('a new version is offered with one button', async () => {
+  const app = await openApp({ tauri: fakeTauri([], { check_for_update: '0.2.0' }) });
+  await app.pause();
+  assert.equal(app.text('.update p'), '新しい版（0.2.0）があります');
+  assert.equal(app.text('button.install-update'), '更新して再起動');
+});
+
+test('a failed update check stays quiet', async () => {
+  const app = await openApp({ tauri: fakeTauri([], { check_for_update: () => Promise.reject('新しい版を確かめられませんでした') }) });
+  await app.pause();
+  assert.equal(app.all('.update').length, 0);
+  assert.equal(app.text('.notice'), '');
+});
+
+test('pressing the update button installs and says the app will restart', async () => {
+  const calls = [];
+  const app = await openApp({ tauri: fakeTauri(calls, { check_for_update: '0.2.0', install_update: () => new Promise(() => {}) }) });
+  await app.pause();
+  await app.click('button.install-update');
+  assert.deepEqual(calls, [{ command: 'install_update' }]);
+  assert.equal(app.text('.notice'), '更新しています。終わるとアプリが再起動します…');
+  assert.equal(app.doc.querySelector('button.install-update').disabled, true);
+});
+
+test('a failed update is shown as an error and can be tried again', async () => {
+  const app = await openApp({
+    tauri: fakeTauri([], { check_for_update: '0.2.0', install_update: () => Promise.reject('更新できませんでした。時間をおいてもう一度試してください') }),
+  });
+  await app.pause();
+  await app.click('button.install-update');
+  await app.pause();
+  assert.equal(app.text('.notice'), '更新できませんでした。時間をおいてもう一度試してください');
+  assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
+  assert.equal(app.doc.querySelector('button.install-update').disabled, false);
 });

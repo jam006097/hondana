@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 echo "== fmt"; cargo fmt --all --check
 echo "== constraints"; bash scripts/check-constraints.sh
+echo "== constraints selftest"; bash scripts/check-constraints-selftest.sh | { grep -v "^ok" || true; }
 [ -d crates/desktop/frontend-dist ] || bash scripts/build-desktop-frontend.sh
 echo "== clippy"; cargo clippy --workspace --all-targets -- -D warnings
 echo "== test"; cargo test --workspace --quiet

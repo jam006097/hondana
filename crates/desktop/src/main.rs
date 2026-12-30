@@ -3,17 +3,20 @@
 use std::time::Duration;
 
 use hondana_adapters::desktop::{
-    CollectError, CollectWait, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT, Step, library_page_url, parse_store_code,
-    read_page_state, read_probe, store_collector, store_origin_matches, store_window_label,
+    CollectError, CollectWait, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT, Step, UpdateError, library_page_url,
+    parse_store_code, read_page_state, read_probe, store_collector, store_origin_matches, store_window_label,
+    updater_pubkey,
 };
 use hondana_adapters::presenter::StoreWindow;
 use hondana_domain::{Store, official_store_link};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const PAGE_REPLY_LIMIT: Duration = Duration::from_secs(5);
 const LOGIN_WINDOW_SIZE: (f64, f64) = (1000.0, 800.0);
 const FAILED_TO_START: i32 = 1;
+const UPDATER_PUBKEY: &str = include_str!("../updater.pub");
 
 fn window_failure(error: impl std::fmt::Display) -> CollectError {
     CollectError::Window(error.to_string())
@@ -102,12 +105,39 @@ async fn collect_from_store(app: AppHandle, store: String) -> Result<String, Col
     }
 }
 
+async fn find_update(app: &AppHandle) -> Result<Option<Update>, UpdateError> {
+    if updater_pubkey(UPDATER_PUBKEY).is_none() {
+        return Ok(None);
+    }
+    let updater = app.updater().map_err(|_| UpdateError::CheckFailed)?;
+    updater.check().await.map_err(|_| UpdateError::CheckFailed)
+}
+
+#[tauri::command]
+async fn check_for_update(app: AppHandle) -> Result<Option<String>, UpdateError> {
+    Ok(find_update(&app).await?.map(|update| update.version))
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), UpdateError> {
+    let update = find_update(&app).await?.ok_or(UpdateError::NoUpdate)?;
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|_| UpdateError::InstallFailed)?;
+    app.restart()
+}
+
 fn main() {
+    let updater = tauri_plugin_updater::Builder::new().pubkey(updater_pubkey(UPDATER_PUBKEY).unwrap_or_default());
     let started = tauri::Builder::default()
+        .plugin(updater.build())
         .invoke_handler(tauri::generate_handler![
             open_store_page,
             open_store_window,
-            collect_from_store
+            collect_from_store,
+            check_for_update,
+            install_update
         ])
         .run(tauri::generate_context!());
     if started.is_err() {

@@ -1,7 +1,7 @@
 use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
-    BookCardModel, Bookmarklet, LinkModel, Notice, StoreWindow, card_model, clear_button_label, counts_text,
-    empty_shelf_message, import_message, persist_label, privacy_line, sort_from_value, store_from_value,
+    BookCardModel, Bookmarklet, LinkModel, Notice, StoreWindow, UpdateNotice, card_model, clear_button_label,
+    counts_text, empty_shelf_message, import_message, persist_label, privacy_line, sort_from_value, store_from_value,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
@@ -134,6 +134,7 @@ pub fn App() -> impl IntoView {
             <p class="lead">"KindleとKoboの本を1か所に並べます。読むときは各ストアのアプリやリーダーで開きます。"</p>
         </header>
         <main>
+            <UpdateBanner shelf=shelf />
             <ImportPanel shelf=shelf />
             <ShelfPanel shelf=shelf />
         </main>
@@ -141,6 +142,37 @@ pub fn App() -> impl IntoView {
             <p>{privacy_line(desktop_bridge::is_desktop())}</p>
             <p>"KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。"</p>
         </footer>
+    }
+}
+
+#[component]
+fn UpdateBanner(shelf: AppState) -> impl IntoView {
+    let available = RwSignal::new(None::<String>);
+    let installing = RwSignal::new(false);
+    if desktop_bridge::is_desktop() {
+        spawn_local(async move { available.set(desktop_bridge::check_for_update().await) });
+    }
+    let install = move |_| {
+        installing.set(true);
+        shelf.notice.set(Notice::info(UpdateNotice::INSTALLING));
+        spawn_local(async move {
+            if let Err(reason) = desktop_bridge::install_update().await {
+                shelf.notice.set(Notice::error(reason));
+                installing.set(false);
+            }
+        });
+    };
+    move || {
+        available.get().map(|version| {
+            view! {
+                <section class="update" role="status">
+                    <p>{UpdateNotice::available(&version)}</p>
+                    <button class="install-update primary" prop:disabled=move || installing.get() on:click=install>
+                        {UpdateNotice::BUTTON}
+                    </button>
+                </section>
+            }
+        })
     }
 }
 

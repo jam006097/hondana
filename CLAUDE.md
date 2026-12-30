@@ -32,7 +32,7 @@
 - 製品コードで `#[allow]` / `#[expect]` を書かない（検出）。テストの補助関数の `unwrap` だけ許可。
 - clippy pedantic と unwrap/expect/panic/indexing 禁止を deny（Cargo.toml の workspace.lints）。
 - 不正な状態は型で作れなくする（Title, HttpsUrl, Percent などの newtype、空にならない ShelfEntry）。
-- 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ブックマークレットは同じオリジンへの取得だけ。
+- 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ブックマークレットは同じオリジンへの取得だけ。 例外はデスクトップ版の更新確認1か所だけ（ADR-0009、Tauri の updater 経由）。
 - 外から来たURLは https とホストの許可リストで検証してから画面に出す。許可リストは domain の `Store` にあり、`Holding` は公式ページ以外へのリンクでは作れない。
 - ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない。`postMessage` の送り先に `*` を使わない（検出）。
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
@@ -42,10 +42,12 @@
 - Dependabot のプルリクエストを取り込む時は、ブランチを取ってきて `bash scripts/verify.sh` が「すべて緑」になってからマージする。赤なら直すか、理由を書いて閉じる。
 - 取り込んだら、Web版は Mac から `scripts/deploy.sh` で公開し直す（公開は Ki の確認を取ってから）。
 - ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない（検出）。
+- デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → Ki の確認を取って `scripts/deploy.sh`。
+- 更新の署名の秘密鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけ。リポジトリ・共有フォルダ・会話に出さない（検出）。公開鍵は `crates/desktop/updater.pub`。
 
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
-- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
+- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ブックマークレット, 画面テスト, 起動確認, cargo-audit）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）

@@ -1,7 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "まとめ本棚の画面だけに許すこと。ストアのログイン窓（store-kindle / store-kobo）にはどの権限も与えない。",
-  "windows": ["main"],
-  "permissions": ["core:default", "allow-open-store-page", "allow-open-store-window", "allow-collect-from-store"]
+  "description": "まとめ本棚の画面だけに許すこと。ストアのログイン窓（store-kindle / store-kobo）にはどの権限も与えない。更新は Rust 側だけで行い、画面に updater の権限は渡さない。",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-open-store-page",
+    "allow-open-store-window",
+    "allow-collect-from-store",
+    "allow-check-for-update",
+    "allow-install-update"
+  ]
 }

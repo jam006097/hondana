@@ -3,7 +3,12 @@ use serde::Deserialize;
 
 use crate::store_for_origin;
 
+mod update;
 mod wait;
+
+pub use update::{
+    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease, update_manifest, update_platform, updater_pubkey,
+};
 
 pub use wait::{
     CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, Step, parse_store_code, store_origin_matches,

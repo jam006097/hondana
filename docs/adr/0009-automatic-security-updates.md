@@ -1,4 +1,4 @@
-# ADR-0009 セキュリティの更新は Dependabot と週1回の cargo-audit で自動で届ける
+# ADR-0009 セキュリティの更新は Dependabot と週1回の cargo-audit で自動で届け、デスクトップ版は署名つきの自動更新にする
 
 - 状態: 採用（2026-12-31）
 - 背景: Ki が「セキュリティの更新が自動で入る仕組み」を求めた。同じ GitHub アカウントの別リポジトリで Actions の無料枠が上限に来たことがあるため、無料枠をほとんど使わない形にする。
@@ -11,7 +11,17 @@
 - Ki に1回だけ頼むこと: リポジトリの Settings → Code security（Advanced Security）で「Dependabot alerts」と「Dependabot security updates」をオンにする。このセッションの GitHub の権限では設定を変えられない。オンにしなくても、週1回の版の更新と cargo-audit は動く。
 - 無料枠が尽きた時: `security-audit` だけが動かなくなる（Dependabot は止まらない）。その間も `verify.sh` で照合される。
 - 守り方: ワークフローに `permissions` と `timeout-minutes` がない、または `secrets.` を使うと check-constraints が止める。
-- 未決（Ki が決める）: デスクトップ版のアプリ自体の自動更新。
-  - A. 自動更新なし。Mac の Claude Code に「作り直して」と頼むと `git pull` と `cargo tauri build` で更新する。無料。今の方針（アプリから通信しない）のまま。
-  - B. Tauri の更新機能（updater）。更新の置き場を Cloudflare Pages（無料）に置き、アプリが起動時に1か所だけ確かめる。更新に付ける署名の鍵（無料）を Ki が持つ必要があり、「アプリから通信しない」の例外を作ることになる。
-  - C. B に加えて Apple の署名・公証（年額有料）。ほかの人に配るなら要る。
+- デスクトップ版のアプリ自体の更新（2026-12-31、Ki が B を選択）:
+  - Tauri 公式の更新機能（`tauri-plugin-updater`）を使う。起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を1回だけ確かめ、新しい版があれば画面に「更新して再起動」を出す。押した時だけダウンロードして入れ替え、再起動する。アプリが通信するのはこの1か所だけ（ADR-0002 の例外。本の一覧やログイン情報は送らない）。
+  - 置き場は Web版と同じ Cloudflare Pages（無料）。`scripts/release-desktop.sh` が Mac で署名つきの更新ファイルと `latest.json` を `~/.hondana-releases/desktop` に作り、`scripts/deploy.sh` が Web版と一緒に公開する。GitHub Releases は非公開リポジトリだとアプリから取りに行くのに鍵が要るため使わない。
+  - 署名: 更新ファイルは Tauri の署名鍵で署名し、アプリは埋め込んだ公開鍵で確かめてから入れる。署名の鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけに置く（`scripts/updater-keygen.sh` が作る。パスワードなし、権限 600）。公開鍵だけを `crates/desktop/updater.pub` にコミットする。
+  - 古い版に戻す攻撃を防ぐため `requireSignedVersion` をオンにする。`dangerous...` と `allowDowngrades` は使わない。
+  - 画面には updater の権限を渡さない。確認と入れ替えは Rust のコマンド（`check_for_update`・`install_update`）だけが行い、`main` の窓だけが呼べる。
+  - 公開鍵が入っていない間は確認しない（何も出ない）。
+- 公開について: 更新ファイルを Cloudflare Pages に置くと、アドレスを知っていれば誰でもアプリを取得できる（中身はアプリだけで、Ki の情報や鍵は入っていない）。最初の公開の前に Ki に確認する。
+- 守り方（check-constraints が検出し、`scripts/check-constraints-selftest.sh` がそのチェック自体を確かめる）:
+  - 秘密鍵の中身（`TAURI_SIGNING_PRIVATE_KEY` に渡す値）や `.key` ファイルをリポジトリに置かない。
+  - `tauri.conf.json` に `dangerous...` や `allowDowngrades` を書かない。
+  - 更新の行き先・`requireSignedVersion`・`createUpdaterArtifacts`・公開鍵の形はテスト（`crates/desktop/tests/updater_config.rs`）で固定。
+- リスク: 秘密鍵を失くすと、入っているアプリへ次の版を届けられない（入れ直しが要る）。控えはパスワード管理アプリなどに。Apple の署名はないので、初めて入れる時は macOS の警告を右クリック→開くで越える（自動更新で入れ替わった版はそのまま開ける見込み、Mac で要確認）。
+- 採らなかった案: A（自動更新なし）、C（Apple の署名つき、年額有料）。ほかの人に配る時は C を考え直す。

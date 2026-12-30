@@ -30,3 +30,5 @@ textarea { width: 100%; box-sizing: border-box; }
 .how-to summary { cursor: pointer; color: var(--muted); }
 .notice-error { color: #b91c1c; }
 .empty { padding: 24px 0; text-align: center; }
+.update { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; margin: 16px 0; }
+.update p { margin: 0; font-weight: 600; }

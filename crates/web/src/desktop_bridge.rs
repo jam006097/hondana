@@ -5,6 +5,8 @@ use wasm_bindgen_futures::JsFuture;
 const OPEN_STORE_WINDOW: &str = "open_store_window";
 const COLLECT_FROM_STORE: &str = "collect_from_store";
 const OPEN_STORE_PAGE: &str = "open_store_page";
+const CHECK_FOR_UPDATE: &str = "check_for_update";
+const INSTALL_UPDATE: &str = "install_update";
 const NO_REPLY: &str = "アプリから返事がありませんでした";
 
 fn property(target: &JsValue, name: &str) -> Option<JsValue> {
@@ -30,14 +32,29 @@ fn one_argument(name: &str, value: &str) -> Object {
     args
 }
 
-async fn call(command: &str, name: &str, value: &str) -> Result<JsValue, String> {
-    let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
-    let reply = invoke
-        .call2(&JsValue::NULL, &JsValue::from_str(command), &one_argument(name, value))
-        .map_err(|_| NO_REPLY.to_owned())?;
-    JsFuture::from(Promise::resolve(&reply))
+async fn settle(reply: Result<JsValue, JsValue>) -> Result<JsValue, String> {
+    let promise = Promise::resolve(&reply.map_err(|_| NO_REPLY.to_owned())?);
+    JsFuture::from(promise)
         .await
         .map_err(|error| error.as_string().unwrap_or_else(|| NO_REPLY.to_owned()))
+}
+
+async fn call(command: &str, name: &str, value: &str) -> Result<JsValue, String> {
+    let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
+    settle(invoke.call2(&JsValue::NULL, &JsValue::from_str(command), &one_argument(name, value))).await
+}
+
+async fn call_without_arguments(command: &str) -> Result<JsValue, String> {
+    let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
+    settle(invoke.call1(&JsValue::NULL, &JsValue::from_str(command))).await
+}
+
+pub async fn check_for_update() -> Option<String> {
+    call_without_arguments(CHECK_FOR_UPDATE).await.ok()?.as_string()
+}
+
+pub async fn install_update() -> Result<(), String> {
+    call_without_arguments(INSTALL_UPDATE).await.map(|_| ())
 }
 
 pub async fn open_store_window(store_code: &str) -> Result<(), String> {

@@ -14,6 +14,11 @@ rustup target list --installed | grep -qx wasm32-unknown-unknown || {
 [ -z "$(git status --porcelain)" ] || { echo "コミットしていない変更があります。公開するのはコミット済みの内容だけです"; exit 1; }
 
 HONDANA_DIST="$dist" bash scripts/build.sh
+releases="${HONDANA_RELEASES:-$HOME/.hondana-releases/desktop}"
+if [ -f "$releases/latest.json" ]; then
+  cp -R "$releases" "$dist/desktop"
+  echo "デスクトップ版の更新ファイルも一緒に公開します: $(cat "$releases/latest.json")"
+fi
 bash scripts/verify.sh
 grep -q "sha256-" "$dist/_headers" || { echo "CSP にハッシュが入っていません"; exit 1; }
 

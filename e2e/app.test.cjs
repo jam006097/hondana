@@ -253,3 +253,8 @@ test('the same list sent again by the bookmarklet is imported once', async () =>
   await app.post(KINDLE, twoKindleBooks);
   assert.equal(app.all('.book').length, 0);
 });
+
+test('the web version never asks about app updates', async () => {
+  const app = await openApp();
+  assert.equal(app.all('.update').length, 0);
+});
