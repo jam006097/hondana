@@ -96,4 +96,7 @@ key_file_hits=$(git ls-files --cached --others --exclude-standard | grep -E '\.k
 updater_dangerous=$(grep -nE '"(dangerous[A-Za-z]*|allowDowngrades)"' crates/desktop/tauri.conf.json 2>/dev/null || true)
 [ -z "$updater_dangerous" ] || report "更新の安全確認を外さない: $updater_dangerous"
 
+gnu_only_hits=$(grep -nE 'cp --parents|sed -i|readlink -f|grep -[a-zA-Z]*P' scripts/*.sh | grep -vE '^scripts/check-constraints(-selftest)?\.sh:' || true)
+[ -z "$gnu_only_hits" ] || report "スクリプトは Mac でも動く書き方にする（Linux 専用の cp --parents・sed -i・readlink -f・grep -P を使わない）: $gnu_only_hits"
+
 exit $fail

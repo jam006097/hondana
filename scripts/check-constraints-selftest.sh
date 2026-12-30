@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-git ls-files -co --exclude-standard -z | xargs -0 -I{} cp --parents {} "$work"
+git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$work"
 (cd "$work" && git init -q && git add -A >/dev/null)
 failed=0
 
@@ -28,16 +28,18 @@ expect "通信のクレート" "通信・解析のクレート" "echo 'reqwest =
 expect "パスワードの語" "パスワードや認証情報" "echo 'fn password() {}' >> crates/adapters/src/import.rs"
 expect "web に文言組み立て" "web はUIの結線だけ" "echo 'fn f() -> String { format!(\"x\") }' >> crates/web/src/app.rs"
 expect "シェルのプラグイン" "Tauri プラグインを入れない" "echo 'tauri-plugin-shell = \"2\"' >> crates/desktop/Cargo.toml"
-expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "sed -i 's/official_store_link/any_link/g' crates/desktop/src/main.rs"
-expect "外部ページの権限" "ストアのページ（外部のサイト）から" "sed -i 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
+expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/main.rs"
+expect "外部ページの権限" "ストアのページ（外部のサイト）から" "perl -pi -e 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
 expect "ストアの窓に権限" "ストアのログイン窓に権限を与えない" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"store-kindle\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
-expect "AppManifest なし" "AppManifest で宣言し" "sed -i 's/AppManifest/Manifest/g' crates/desktop/build.rs"
+expect "AppManifest なし" "AppManifest で宣言し" "perl -pi -e 's/AppManifest/Manifest/g' crates/desktop/build.rs"
 expect "常駐スクリプト" "常駐のスクリプトを入れない" "echo 'fn f() { initialization_script(); }' >> crates/desktop/src/main.rs"
-expect "ワークフローの時間上限" "timeout-minutes を付ける" "sed -i '/timeout-minutes/d' .github/workflows/security-audit.yml"
+expect "ワークフローの時間上限" "timeout-minutes を付ける" "perl -ni -e 'print unless /timeout-minutes/' .github/workflows/security-audit.yml"
 expect "ワークフローの秘密情報" "秘密情報を使わない" "echo '      - run: echo \${{ secrets.X }}' >> .github/workflows/security-audit.yml"
 expect "秘密鍵" "秘密鍵をリポジトリに置かない" "echo 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5' > crates/desktop/updater.pub"
-expect "更新の安全確認を外す" "更新の安全確認を外さない" "sed -i 's/\"requireSignedVersion\"/\"dangerousAcceptInvalidCerts\": true, \"requireSignedVersion\"/' crates/desktop/tauri.conf.json"
+expect "更新の安全確認を外す" "更新の安全確認を外さない" "perl -pi -e 's/\"requireSignedVersion\"/\"dangerousAcceptInvalidCerts\": true, \"requireSignedVersion\"/' crates/desktop/tauri.conf.json"
 expect "DBの依存" "公式アプリの手元データは読まない" "echo 'rusqlite = \"0.44\"' >> crates/adapters/Cargo.toml"
+
+expect "Linux専用の書き方" "Mac でも動く書き方にする" "echo 'cp --parents a b' >> scripts/e2e.sh"
 
 [ "$failed" -eq 0 ] && echo "制約のチェックはすべて働いています"
 exit "$failed"
