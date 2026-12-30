@@ -43,6 +43,12 @@ impl Store {
     }
 }
 
+pub fn official_store_link(raw: &str) -> Option<HttpsUrl> {
+    HttpsUrl::parse(raw)
+        .ok()
+        .filter(|url| Store::ALL.iter().any(|store| store.is_official_link(url)))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldingDraft {
     pub store: Store,

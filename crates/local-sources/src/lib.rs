@@ -25,6 +25,24 @@ pub fn mac_paths(home: &Path) -> LocalPaths {
 
 pub use error::LocalSourceError;
 
+use hondana_adapters::desktop::LocalScanResult;
+use hondana_domain::Store;
+
+pub fn scan(paths: &LocalPaths) -> Vec<LocalScanResult> {
+    let kindle = read_kindle_mac(&paths.kindle).map_err(|e| e.to_string());
+    let kobo = read_kobo_desktop(&paths.kobo).map_err(|e| e.to_string());
+    vec![
+        LocalScanResult {
+            store: Store::Kindle,
+            outcome: kindle,
+        },
+        LocalScanResult {
+            store: Store::Kobo,
+            outcome: kobo,
+        },
+    ]
+}
+
 mod error {
     use hondana_domain::Store;
 

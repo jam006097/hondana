@@ -10,10 +10,9 @@ workspace = true
 
 [dependencies]
 hondana-domain = { path = "../domain" }
+hondana-adapters = { path = "../adapters" }
 rusqlite = { version = "0.37", features = ["bundled"] }
 plist = "1"
 serde_json = "1"
 tempfile = "3"
 
-[dev-dependencies]
-hondana-adapters = { path = "../adapters" }

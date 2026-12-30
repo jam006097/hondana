@@ -20,6 +20,9 @@ async function openApp(options = {}) {
     pretendToBeVisual: true,
   });
   const { window } = dom;
+  if (options.tauri) {
+    window.__TAURI__ = options.tauri(window);
+  }
   if (options.storage) {
     Object.entries(options.storage).forEach(([key, value]) => window.localStorage.setItem(key, value));
   }

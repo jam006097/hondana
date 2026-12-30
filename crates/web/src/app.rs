@@ -1,5 +1,7 @@
+use hondana_adapters::desktop::scan_results_from_json;
 use hondana_adapters::presenter::{
-    BookCardModel, Bookmarklet, LinkModel, card_model, counts_text, import_message, sort_from_value, store_from_value,
+    BookCardModel, Bookmarklet, LinkModel, card_model, counts_text, import_message, join_notices, sort_from_value,
+    store_from_value,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
@@ -10,6 +12,7 @@ use leptos::task::spawn_local;
 use web_sys::HtmlInputElement;
 
 use crate::bookmarklet;
+use crate::desktop_bridge;
 use crate::device_storage::BrowserRepository;
 use hondana_application::LibraryRepository;
 
@@ -29,7 +32,7 @@ impl AppState {
         self.repo.with_value(|r| r.load().unwrap_or_default())
     }
 
-    fn apply(self, result: Result<ImportResult, ImportError>) {
+    fn import(self, result: Result<ImportResult, ImportError>) -> String {
         let message = match result {
             Ok(imported) => {
                 let store = imported.store;
@@ -45,8 +48,31 @@ impl AppState {
             }
             Err(error) => error.to_string(),
         };
-        self.notice.set(message);
         self.refresh();
+        message
+    }
+
+    fn apply(self, result: Result<ImportResult, ImportError>) {
+        let message = self.import(result);
+        self.notice.set(message);
+    }
+
+    fn apply_local_scan(self, reply: Option<&str>) {
+        let message = match reply.map(scan_results_from_json) {
+            Some(Ok(results)) => {
+                let notices: Vec<String> = results
+                    .into_iter()
+                    .map(|scan| match scan.outcome {
+                        Ok(payload) => self.import(parse_import(&payload)),
+                        Err(reason) => reason,
+                    })
+                    .collect();
+                join_notices(&notices)
+            }
+            Some(Err(error)) => error.to_string(),
+            None => "このパソコンのアプリから読み込めませんでした".to_owned(),
+        };
+        self.notice.set(message);
     }
 }
 
@@ -105,6 +131,29 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         .into_iter()
         .map(|kind| view! { <a class="bookmarklet" href=bookmarklet::href(kind, &origin)>{kind.label()}</a> " " })
         .collect_view();
+    let read_local = move |_| {
+        shelf.notice.set("このパソコンのアプリから読み込んでいます…".to_owned());
+        spawn_local(async move { shelf.apply_local_scan(desktop_bridge::read_local_libraries().await.as_deref()) });
+    };
+    let source_steps = if desktop_bridge::is_desktop() {
+        view! {
+            <p>"パソコンに入っているKindleアプリと楽天Koboアプリの本棚データを、読むだけで取り込みます。"</p>
+            <button class="local-import" on:click=read_local>"このパソコンのアプリから読み込む"</button>
+        }
+        .into_any()
+    } else {
+        view! {
+            <ol class="steps">
+                <li>
+                    "使うストアのボタンを、ブックマークバーへドラッグして登録します: "
+                    {bookmarklets}
+                </li>
+                <li>"Kindleの本棚ページ（read.amazon.co.jp）か、楽天Koboのライブラリページにいつも通りログインして開きます。"</li>
+                <li>"登録したブックマークを押すと、このアプリのタブに一覧が届きます。"</li>
+            </ol>
+        }
+        .into_any()
+    };
 
     let import_pasted = move |_| {
         let text = pasted.get_untracked();
@@ -162,14 +211,7 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
     view! {
         <section class="panel">
             <h2>"取り込む"</h2>
-            <ol class="steps">
-                <li>
-                    "使うストアのボタンを、ブックマークバーへドラッグして登録します: "
-                    {bookmarklets}
-                </li>
-                <li>"Kindleの本棚ページ（read.amazon.co.jp）か、楽天Koboのライブラリページにいつも通りログインして開きます。"</li>
-                <li>"登録したブックマークを押すと、このアプリのタブに一覧が届きます。"</li>
-            </ol>
+            {source_steps}
             <details>
                 <summary>"一覧を貼り付けて取り込む"</summary>
                 <textarea
@@ -252,8 +294,15 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
 }
 
 fn link_view(link: LinkModel) -> impl IntoView {
+    let href = link.href.clone();
+    let open_in_app = move |event: ev::MouseEvent| {
+        if desktop_bridge::is_desktop() {
+            event.prevent_default();
+            desktop_bridge::open_store_page(&href);
+        }
+    };
     view! {
-        <a class=link.css_class href=link.href target="_blank" rel="noopener noreferrer">
+        <a class=link.css_class href=link.href target="_blank" rel="noopener noreferrer" on:click=open_in_app>
             {link.label}
         </a>
     }

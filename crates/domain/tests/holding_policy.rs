@@ -94,3 +94,16 @@ fn fixtures_build_valid_holdings_for_each_store() {
         Some("https://thumbnail.image.rakuten.co.jp/c.jpg")
     );
 }
+
+#[test]
+fn official_store_link_accepts_only_store_pages() {
+    use hondana_domain::official_store_link;
+    assert_eq!(
+        official_store_link("https://www.amazon.co.jp/dp/B000000001").map(|u| u.as_str().to_owned()),
+        Some("https://www.amazon.co.jp/dp/B000000001".to_owned())
+    );
+    assert!(official_store_link("https://books.rakuten.co.jp/rk/abc/").is_some());
+    assert!(official_store_link("https://evil.example/").is_none());
+    assert!(official_store_link("file:///etc/passwd").is_none());
+    assert!(official_store_link("https://m.media-amazon.com/c.jpg").is_none());
+}

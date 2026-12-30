@@ -188,3 +188,28 @@ fn errors_explain_themselves() {
         "楽天Koboアプリの本棚データを読めませんでした。アプリの更新で形が変わった可能性があります"
     );
 }
+
+#[test]
+fn scan_reports_each_store_separately() {
+    let dir = tempfile::tempdir().unwrap();
+    let kobo = kobo_db(dir.path(), &[("aaaa1111", "架空の物語", "山田 太郎", 6, 1, "user")]);
+    let paths = hondana_local_sources::LocalPaths {
+        kindle: dir.path().join("none.sqlite"),
+        kobo,
+    };
+    let results = hondana_local_sources::scan(&paths);
+    assert_eq!(results.len(), 2);
+    assert_eq!(results[0].store, Store::Kindle);
+    assert_eq!(
+        results[0].outcome,
+        Err("このパソコンにKindleアプリの本棚データが見つかりませんでした".to_owned())
+    );
+    assert_eq!(results[1].store, Store::Kobo);
+    assert_eq!(
+        parse_import(results[1].outcome.as_ref().unwrap())
+            .unwrap()
+            .holdings
+            .len(),
+        1
+    );
+}

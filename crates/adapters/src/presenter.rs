@@ -116,3 +116,9 @@ pub fn bookmarklet_program(kind: Bookmarklet, source: &str, app_origin: &str) ->
     let runner = kind.runner();
     format!("(()=>{{{source}\n{runner}({origin}, hondanaBrowserEnv());}})()")
 }
+
+const NOTICE_SEPARATOR: &str = "。";
+
+pub fn join_notices(notices: &[String]) -> String {
+    notices.join(NOTICE_SEPARATOR)
+}
