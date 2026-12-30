@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-store-window"
+description = "Enables the open_store_window command without any pre-configured scope."
+commands.allow = ["open_store_window"]
+
+[[permission]]
+identifier = "deny-open-store-window"
+description = "Denies the open_store_window command without any pre-configured scope."
+commands.deny = ["open_store_window"]

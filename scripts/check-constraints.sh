@@ -57,11 +57,22 @@ remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Func
 target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js crates/*/src/*.rs 2>/dev/null || true)
 [ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
 
-write_sql_hits=$(grep -niE '\b(insert|update|delete|drop|alter|attach|replace into|create|vacuum|pragma)\b' crates/local-sources/src/*.rs 2>/dev/null | grep -viE '^\S+:\s*use ' || true)
-[ -z "$write_sql_hits" ] || report "公式アプリの手元データは読むだけ。書き込み・変更のSQLは書かない: $write_sql_hits"
+store_data_hits=$(grep -nE '^(rusqlite|sqlx|diesel)\b' crates/*/Cargo.toml || true)
+[ -z "$store_data_hits" ] || report "公式アプリの手元データは読まない（ADR-0007）。本棚はストアの公式ページから読む: $store_data_hits"
 
-sqlite_hits=$(grep -lE '^rusqlite' crates/*/Cargo.toml | grep -v 'crates/local-sources/' || true)
-[ -z "$sqlite_hits" ] || report "SQLite を開くのは crates/local-sources だけ: $sqlite_hits"
+remote_ipc_hits=$(grep -lE '"remote"' crates/desktop/capabilities/*.json 2>/dev/null || true)
+[ -z "$remote_ipc_hits" ] || report "ストアのページ（外部のサイト）からアプリのコマンドを呼べるようにしない: $remote_ipc_hits"
+
+store_window_grants=$(grep -nE '"windows".*(store-|"\*")' crates/desktop/capabilities/*.json 2>/dev/null || true)
+[ -z "$store_window_grants" ] || report "ストアのログイン窓に権限を与えない: $store_window_grants"
+
+if [ -f crates/desktop/build.rs ] && ! grep -q 'AppManifest' crates/desktop/build.rs; then
+  report "デスクトップ版のコマンドは AppManifest で宣言し、画面ごとに許可する（宣言しないと全部の窓から呼べる）"
+fi
+
+if grep -q 'WebviewWindowBuilder::new' crates/desktop/src/*.rs 2>/dev/null && ! grep -q '\.incognito(true)' crates/desktop/src/*.rs; then
+  report "ストアのログイン窓は incognito(true) で開き、ログインの記録を残さない"
+fi
 
 plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|updater|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
 [ -z "$plugin_hits" ] || report "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない: $plugin_hits"

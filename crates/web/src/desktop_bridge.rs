@@ -2,8 +2,10 @@ use js_sys::{Function, Object, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
-const READ_LOCAL_LIBRARIES: &str = "read_local_libraries";
+const OPEN_STORE_WINDOW: &str = "open_store_window";
+const COLLECT_FROM_STORE: &str = "collect_from_store";
 const OPEN_STORE_PAGE: &str = "open_store_page";
+const NO_REPLY: &str = "アプリから返事がありませんでした";
 
 fn property(target: &JsValue, name: &str) -> Option<JsValue> {
     Reflect::get(target, &JsValue::from_str(name))
@@ -22,19 +24,38 @@ pub fn is_desktop() -> bool {
     invoke_function().is_some()
 }
 
-pub async fn read_local_libraries() -> Option<String> {
-    let invoke = invoke_function()?;
+fn one_argument(name: &str, value: &str) -> Object {
+    let args = Object::new();
+    let _set = Reflect::set(&args, &JsValue::from_str(name), &JsValue::from_str(value));
+    args
+}
+
+async fn call(command: &str, name: &str, value: &str) -> Result<JsValue, String> {
+    let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
     let reply = invoke
-        .call1(&JsValue::NULL, &JsValue::from_str(READ_LOCAL_LIBRARIES))
-        .ok()?;
-    let promise = Promise::resolve(&reply);
-    JsFuture::from(promise).await.ok()?.as_string()
+        .call2(&JsValue::NULL, &JsValue::from_str(command), &one_argument(name, value))
+        .map_err(|_| NO_REPLY.to_owned())?;
+    JsFuture::from(Promise::resolve(&reply))
+        .await
+        .map_err(|error| error.as_string().unwrap_or_else(|| NO_REPLY.to_owned()))
+}
+
+pub async fn open_store_window(store_code: &str) -> Result<(), String> {
+    call(OPEN_STORE_WINDOW, "store", store_code).await.map(|_| ())
+}
+
+pub async fn collect_from_store(store_code: &str) -> Result<String, String> {
+    call(COLLECT_FROM_STORE, "store", store_code)
+        .await?
+        .as_string()
+        .ok_or_else(|| NO_REPLY.to_owned())
 }
 
 pub fn open_store_page(url: &str) {
     let Some(invoke) = invoke_function() else { return };
-    let args = Object::new();
-    if Reflect::set(&args, &JsValue::from_str("url"), &JsValue::from_str(url)).is_ok() {
-        let _pending = invoke.call2(&JsValue::NULL, &JsValue::from_str(OPEN_STORE_PAGE), &args);
-    }
+    let _pending = invoke.call2(
+        &JsValue::NULL,
+        &JsValue::from_str(OPEN_STORE_PAGE),
+        &one_argument("url", url),
+    );
 }

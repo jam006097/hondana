@@ -100,8 +100,12 @@ pub fn store_for_origin(origin: &str) -> Option<Store> {
 
 pub fn parse_message(origin: &str, json: &str) -> Result<ImportResult, ImportError> {
     let sender = store_for_origin(origin).ok_or(ImportError::UntrustedOrigin)?;
+    parse_from_store(sender, json)
+}
+
+pub fn parse_from_store(store: Store, json: &str) -> Result<ImportResult, ImportError> {
     let result = parse_import(json)?;
-    if result.store == sender {
+    if result.store == store {
         Ok(result)
     } else {
         Err(ImportError::OriginMismatch)

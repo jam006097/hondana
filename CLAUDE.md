@@ -4,7 +4,7 @@
 
 ## 目的
 - KindleとKoboに分かれた電子書籍を、1つの本棚に整列して表示し直す**ビューアプリ**。データ収集アプリではない。読むのは各ストアの公式アプリ・リーダー。
-- 形は2つ。Web版（ブックマークレット、https://hondana-efk.pages.dev）と、デスクトップ版（Tauri、パソコンの公式アプリの手元データを読む。`docs/desktop.md`）。Web版は消さない。
+- 形は2つ。Web版（ブックマークレット、https://hondana-efk.pages.dev）と、デスクトップ版（Tauri、アプリ内の窓でストアにログインして公式の本棚ページから読む。`docs/desktop.md`）。Web版は消さない。
 - この開発は「AIがクラウド中心で、人の手をできるだけ介さずに開発するとどうなるか」の実験でもある。人の手が要った場面・詰まった点は `docs/experiment-log.md` に1行ずつ残す。
 
 ## 変えない方針（ADRで決定済み）
@@ -14,7 +14,7 @@
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
 - Web版の取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
-- デスクトップ版は公式アプリの手元データを写してから読むだけ。元のファイルに書き込まない。アプリ内でストアにログインさせない（ADR-0006）。
+- デスクトップ版はストアごとの窓（保存しない incognito）で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限を与えない。ログイン情報に触れず、残さない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 
 ## 開発の進め方（毎回これで進める）
@@ -51,7 +51,7 @@
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
 - `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。デスクトップで動く時だけ `desktop_bridge.rs` が Tauri を呼ぶ。
-- `crates/local-sources`: Kindle（Mac）と Kobo Desktop の手元データを読み取り専用で読む。SQLite を開くのはここだけ（検出）。
-- `crates/desktop`: Tauri の殻。コマンドは `read_local_libraries` と `open_store_page` だけ。ファイル操作・通信・シェルのプラグインは入れない（検出）。
-- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方。
+- `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓は incognito。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
+- `crates/adapters/src/desktop.rs`: ストアの窓で動かす JS の組み立てと、結果の読み取り（`read_probe`）。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.cjs` が jsdom で実行して確かめる。
+- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方、`desktop.js` がデスクトップ版の窓で結果を置く部分。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

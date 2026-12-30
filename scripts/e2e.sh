@@ -14,4 +14,5 @@ for cache in "$HOME/.cache/trunk" "$HOME/Library/Caches/dev.trunkrs.trunk" "$HOM
 done
 [ -n "$bindgen" ] || { echo "wasm-bindgen $version がありません。一度 scripts/build.sh を実行してください"; exit 1; }
 "$bindgen" --target no-modules --no-typescript --out-dir "$work/bundle" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/hondana-web.wasm"
-HONDANA_BUNDLE="$work/bundle" NODE_PATH="$work/node_modules" node --test e2e/*.test.cjs
+cargo run -q -p hondana-adapters --example write_collectors -- "$work/collectors"
+HONDANA_COLLECTORS="$work/collectors" HONDANA_BUNDLE="$work/bundle" NODE_PATH="$work/node_modules" node --test e2e/*.test.cjs

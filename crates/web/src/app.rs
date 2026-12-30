@@ -1,9 +1,9 @@
-use hondana_adapters::desktop::scan_results_from_json;
+use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
-    BookCardModel, Bookmarklet, LinkModel, card_model, counts_text, import_message, join_notices, sort_from_value,
+    BookCardModel, Bookmarklet, LinkModel, StoreWindow, card_model, counts_text, import_message, sort_from_value,
     store_from_value,
 };
-use hondana_adapters::{ImportError, ImportResult, parse_import, parse_message};
+use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
 use hondana_application::{clear_library, import_holdings, view_shelf};
 use hondana_domain::{Library, SortKey, Store, ViewQuery};
 use leptos::ev;
@@ -57,22 +57,29 @@ impl AppState {
         self.notice.set(message);
     }
 
-    fn apply_local_scan(self, reply: Option<&str>) {
-        let message = match reply.map(scan_results_from_json) {
-            Some(Ok(results)) => {
-                let notices: Vec<String> = results
-                    .into_iter()
-                    .map(|scan| match scan.outcome {
-                        Ok(payload) => self.import(parse_import(&payload)),
-                        Err(reason) => reason,
-                    })
-                    .collect();
-                join_notices(&notices)
-            }
-            Some(Err(error)) => error.to_string(),
-            None => "このパソコンのアプリから読み込めませんでした".to_owned(),
+    fn apply_store_reply(self, store: Store, reply: Result<String, String>) {
+        let message = match reply {
+            Ok(payload) => self.import(parse_from_store(store, &payload)),
+            Err(reason) => reason,
         };
         self.notice.set(message);
+    }
+
+    fn open_store_window(self, store: Store) {
+        spawn_local(async move {
+            let message = match desktop_bridge::open_store_window(store_code(store)).await {
+                Ok(()) => StoreWindow::opened_notice(store),
+                Err(reason) => reason,
+            };
+            self.notice.set(message);
+        });
+    }
+
+    fn collect_from_store(self, store: Store) {
+        self.notice.set(StoreWindow::collecting_notice(store));
+        spawn_local(async move {
+            self.apply_store_reply(store, desktop_bridge::collect_from_store(store_code(store)).await);
+        });
     }
 }
 
@@ -131,14 +138,26 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         .into_iter()
         .map(|kind| view! { <a class="bookmarklet" href=bookmarklet::href(kind, &origin)>{kind.label()}</a> " " })
         .collect_view();
-    let read_local = move |_| {
-        shelf.notice.set("このパソコンのアプリから読み込んでいます…".to_owned());
-        spawn_local(async move { shelf.apply_local_scan(desktop_bridge::read_local_libraries().await.as_deref()) });
-    };
+    let store_rows = Store::ALL
+        .into_iter()
+        .map(|store| {
+            view! {
+                <div class="store-row">
+                    <button class="store-login" data-store=store_code(store) on:click=move |_| shelf.open_store_window(store)>
+                        {StoreWindow::login_label(store)}
+                    </button>
+                    " "
+                    <button class="store-collect" data-store=store_code(store) on:click=move |_| shelf.collect_from_store(store)>
+                        {StoreWindow::collect_label(store)}
+                    </button>
+                </div>
+            }
+        })
+        .collect_view();
     let source_steps = if desktop_bridge::is_desktop() {
         view! {
-            <p>"パソコンに入っているKindleアプリと楽天Koboアプリの本棚データを、読むだけで取り込みます。"</p>
-            <button class="local-import" on:click=read_local>"このパソコンのアプリから読み込む"</button>
+            <p>"アプリの中の窓で各ストアにご自分でログインし、本棚の一覧を読み込みます。ログインはストアの公式ページで直接行い、入力した内容をこのアプリは見ません。アプリを閉じるとログインは残りません。"</p>
+            {store_rows}
         }
         .into_any()
     } else {

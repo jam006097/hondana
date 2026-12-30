@@ -19,3 +19,7 @@ textarea { width: 100%; box-sizing: border-box; }
 .badge { font-size: 0.8em; padding: 2px 8px; border-radius: 999px; text-decoration: none; border: 1px solid currentColor; }
 .badge.kindle { color: #b45309; }
 .badge.kobo { color: #be123c; }
+
+.store-row {
+  margin: 0.5rem 0;
+}

@@ -20,3 +20,6 @@
 | 2026-12-31 | 手元データの写しで WAL を写す処理がテストされていなかった（ミューテーションテストで発見） | WAL にだけある本を読むテストを追加 |
 | 2026-12-31 | rusqlite 0.37 が同梱する SQLite に脆弱性（RUSTSEC-2026-0459） | rusqlite 0.44 に上げて解消。quality-gate で毎回 `cargo audit` |
 | 2026-12-31 | 別の窓から作った Promise を Tauri の返事として受け取れなかった（e2e で発見） | `Promise::resolve` で包んで、どこで作られた Promise でも受け取る |
+| 2026-12-31 | デスクトップ版が Mac に両ストアのアプリを入れる前提で、Ki の使い方に合わなかった（方式の見込み違い） | ADR-0007 でログイン窓の方式へ。手元データの依存（rusqlite など）を入れたら check-constraints が検出 |
+| 2026-12-31 | ストアの窓からアプリを呼べる設定にすると、ストアのページの他のスクリプトからも呼べてしまう（設計時に検討） | capability の `remote`・ストアの窓への許可・AppManifest なしを check-constraints が検出。結果はアプリから取りに行く |
+| 2026-12-31 | ログイン窓に記録が残ると、ログイン情報をアプリの領域に残すことになる（設計時に検討） | `WebviewWindowBuilder` に `.incognito(true)` がなければ check-constraints が検出 |

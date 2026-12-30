@@ -1,58 +1,80 @@
 use hondana_domain::Store;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
-use crate::ImportError;
+pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LocalScanResult {
-    pub store: Store,
-    pub outcome: Result<String, String>,
+pub enum Probe {
+    Waiting,
+    Done(String),
+    Failed(String),
 }
 
-#[derive(Serialize, Deserialize)]
-struct ScanDto {
-    store: String,
+#[derive(Deserialize)]
+struct ProbeDto {
+    state: String,
     payload: Option<String>,
-    error: Option<String>,
+    message: Option<String>,
 }
 
-fn store_code(store: Store) -> &'static str {
+pub fn store_code(store: Store) -> &'static str {
     match store {
         Store::Kindle => "kindle",
         Store::Kobo => "kobo",
     }
 }
 
-fn to_dto(result: &LocalScanResult) -> ScanDto {
-    let (payload, error) = match &result.outcome {
-        Ok(payload) => (Some(payload.clone()), None),
-        Err(message) => (None, Some(message.clone())),
-    };
-    ScanDto {
-        store: store_code(result.store).to_owned(),
-        payload,
-        error,
+pub fn store_window_label(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "store-kindle",
+        Store::Kobo => "store-kobo",
     }
 }
 
-fn from_dto(dto: ScanDto) -> Result<LocalScanResult, ImportError> {
-    let store = Store::ALL
-        .into_iter()
-        .find(|s| store_code(*s) == dto.store)
-        .ok_or(ImportError::UnknownStore)?;
-    let outcome = match (dto.payload, dto.error) {
-        (Some(payload), None) => Ok(payload),
-        (None, Some(message)) => Err(message),
-        (Some(_) | None, Some(_) | None) => return Err(ImportError::InvalidJson),
+pub fn library_page_url(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "https://read.amazon.co.jp/kindle-library",
+        Store::Kobo => "https://books.rakuten.co.jp/e-book/kobo/library/",
+    }
+}
+
+fn spec_name(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "HONDANA_KINDLE_SPEC",
+        Store::Kobo => "HONDANA_KOBO_SPEC",
+    }
+}
+
+pub fn collector_program(store: Store, sources: &str) -> String {
+    let spec = spec_name(store);
+    format!(
+        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);hondanaCollectForDesktop(window,hondanaBrowserEnv(),{spec});}})()"
+    )
+}
+
+pub fn read_probe(raw: &str) -> Probe {
+    let Ok(Some(text)) = serde_json::from_str::<Option<String>>(raw) else {
+        return Probe::Waiting;
     };
-    Ok(LocalScanResult { store, outcome })
+    let Ok(dto) = serde_json::from_str::<ProbeDto>(&text) else {
+        return Probe::Waiting;
+    };
+    match (dto.state.as_str(), dto.payload, dto.message) {
+        ("done", Some(payload), _) => Probe::Done(payload),
+        ("failed", _, Some(message)) => Probe::Failed(message),
+        _ => Probe::Waiting,
+    }
 }
 
-pub fn scan_results_to_json(results: &[LocalScanResult]) -> String {
-    serde_json::to_string(&results.iter().map(to_dto).collect::<Vec<_>>()).unwrap_or_else(|_| String::from("[]"))
-}
+const COMMON_SOURCE: &str = include_str!("../../../bookmarklet/common.js");
+const KINDLE_SOURCE: &str = include_str!("../../../bookmarklet/kindle.js");
+const KOBO_SOURCE: &str = include_str!("../../../bookmarklet/kobo.js");
+const DESKTOP_SOURCE: &str = include_str!("../../../bookmarklet/desktop.js");
 
-pub fn scan_results_from_json(json: &str) -> Result<Vec<LocalScanResult>, ImportError> {
-    let dtos: Vec<ScanDto> = serde_json::from_str(json).map_err(|_| ImportError::InvalidJson)?;
-    dtos.into_iter().map(from_dto).collect()
+pub fn store_collector(store: Store) -> String {
+    let store_source = match store {
+        Store::Kindle => KINDLE_SOURCE,
+        Store::Kobo => KOBO_SOURCE,
+    };
+    collector_program(store, &[COMMON_SOURCE, store_source, DESKTOP_SOURCE].concat())
 }

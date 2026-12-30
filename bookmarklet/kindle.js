@@ -51,5 +51,5 @@ function hondanaRunKindle(appOrigin, env) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { hondanaRunKindle, hondanaCollectKindle };
+  module.exports = { hondanaRunKindle, hondanaCollectKindle, HONDANA_KINDLE_SPEC };
 }

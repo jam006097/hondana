@@ -77,5 +77,5 @@ function hondanaRunKobo(appOrigin, env) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { hondanaRunKobo, hondanaCollectKobo, hondanaShape };
+  module.exports = { hondanaRunKobo, hondanaCollectKobo, hondanaShape, HONDANA_KOBO_SPEC };
 }

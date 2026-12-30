@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::presenter::{
-    Bookmarklet, bookmarklet_program, card_model, counts_text, import_message, sort_from_value, store_from_value,
+    Bookmarklet, StoreWindow, bookmarklet_program, card_model, counts_text, import_message, sort_from_value,
+    store_from_value,
 };
 use hondana_domain::{Holding, Library, SortKey, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
@@ -71,4 +72,21 @@ fn kobo_bookmarklet_calls_the_kobo_runner() {
 fn bookmarklet_labels_name_the_store() {
     assert_eq!(Bookmarklet::Kindle.label(), "Kindleの本棚を取り込む");
     assert_eq!(Bookmarklet::Kobo.label(), "楽天Koboの本棚を取り込む");
+}
+
+#[test]
+fn login_window_wording_names_the_store() {
+    assert_eq!(StoreWindow::login_label(Store::Kindle), "Kindleにログイン");
+    assert_eq!(StoreWindow::login_label(Store::Kobo), "楽天Koboにログイン");
+    assert_eq!(StoreWindow::collect_label(Store::Kindle), "Kindleから読み込む");
+    assert_eq!(StoreWindow::collect_label(Store::Kobo), "楽天Koboから読み込む");
+    assert_eq!(StoreWindow::title(Store::Kindle), "Kindleにログイン（まとめ本棚）");
+    assert_eq!(
+        StoreWindow::collecting_notice(Store::Kobo),
+        "楽天Koboの本棚を読み込んでいます…"
+    );
+    assert_eq!(
+        StoreWindow::opened_notice(Store::Kindle),
+        "開いた窓でKindleにログインし、本棚が出たら「Kindleから読み込む」を押してください"
+    );
 }

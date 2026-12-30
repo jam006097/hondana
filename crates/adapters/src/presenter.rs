@@ -117,8 +117,28 @@ pub fn bookmarklet_program(kind: Bookmarklet, source: &str, app_origin: &str) ->
     format!("(()=>{{{source}\n{runner}({origin}, hondanaBrowserEnv());}})()")
 }
 
-const NOTICE_SEPARATOR: &str = "。";
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreWindow;
 
-pub fn join_notices(notices: &[String]) -> String {
-    notices.join(NOTICE_SEPARATOR)
+impl StoreWindow {
+    pub fn login_label(store: Store) -> String {
+        format!("{}にログイン", store.label())
+    }
+
+    pub fn collect_label(store: Store) -> String {
+        format!("{}から読み込む", store.label())
+    }
+
+    pub fn title(store: Store) -> String {
+        format!("{}にログイン（まとめ本棚）", store.label())
+    }
+
+    pub fn collecting_notice(store: Store) -> String {
+        format!("{}の本棚を読み込んでいます…", store.label())
+    }
+
+    pub fn opened_notice(store: Store) -> String {
+        let label = store.label();
+        format!("開いた窓で{label}にログインし、本棚が出たら「{label}から読み込む」を押してください")
+    }
 }

@@ -7,6 +7,7 @@
 | [0003](0003-bookmarklet-viewer-import.md) | ブックマークレットで自分の本棚を自分のブラウザに渡す |
 | [0004](0004-device-storage-opt-in.md) | 端末内保存はオプトインで localStorage |
 | [0005](0005-constraints-over-rules.md) | 文章のルールより仕組みで制約する |
-| [0006](0006-desktop-local-libraries.md) | デスクトップ版は Tauri で、パソコンの公式アプリの手元データを読む |
+| [0006](0006-desktop-local-libraries.md) | （置き換え済み）デスクトップ版は公式アプリの手元データを読む |
+| [0007](0007-desktop-login-windows.md) | デスクトップ版は、アプリ内のログイン窓で開いた公式の本棚ページから読む |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

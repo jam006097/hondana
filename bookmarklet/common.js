@@ -67,5 +67,5 @@ function hondanaBrowserEnv() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { hondanaRunWith, hondanaBrowserEnv };
+  module.exports = { hondanaRunWith, hondanaBrowserEnv, hondanaErrorText };
 }
