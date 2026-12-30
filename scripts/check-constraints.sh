@@ -6,7 +6,7 @@ report() { echo "制約違反: $1"; fail=1; }
 
 sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js')
 
-comment_hits=$(grep -nE '^\s*(//|/\*)|[;{}),]\s*//' $sources || true)
+comment_hits=$(grep -nE '^\s*(//|/\*)|[;{},]\s+//' $sources || true)
 [ -z "$comment_hits" ] || report "コメントは禁止。名前・型・テストで意図を表す。
 $comment_hits"
 

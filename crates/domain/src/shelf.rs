@@ -85,7 +85,11 @@ pub struct Library {
 impl Library {
     pub fn replace_store(&mut self, store: Store, holdings: Vec<Holding>) {
         let own: Vec<Holding> = holdings.into_iter().filter(|h| h.store == store).collect();
-        self.by_store.insert(store, own);
+        if own.is_empty() {
+            self.by_store.remove(&store);
+        } else {
+            self.by_store.insert(store, own);
+        }
     }
 
     pub fn count(&self, store: Store) -> usize {
