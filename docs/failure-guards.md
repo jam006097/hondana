@@ -16,3 +16,4 @@
 | 2026-12-30 | cargo-mutants を共有のビルド先で並列実行し、検出済みの変更を「見逃し」と誤報告 | `scripts/mutants.sh` は CARGO_TARGET_DIR を外して実行 |
 | 2026-12-30 | 同じクレートを自分自身の dev-dependency にする方式で、ミュータントテストの結果が不安定 | テスト用ビルダーを `crates/testkit` に分離。testkit を通常の依存に入れたら check-constraints が検出 |
 | 2026-12-30 | ミューテーションテストで、URLの危険文字・エラーメッセージ・保存形式のストア名がテストされていないと分かった | テストを追加。`scripts/mutants.sh` が生き残りを検出したら失敗 |
+| 2026-12-31 | verify が赤のままコミットしてプッシュした（コマンドを `;` でつないでいた） | `scripts/install-hooks.sh` の pre-commit フックで、fmt・制約・clippy・テストが通らないとコミットできない |

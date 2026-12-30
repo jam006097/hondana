@@ -35,6 +35,7 @@
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
 
 ## コマンド
+- 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
 - 依存の脆弱性: `cargo audit`

@@ -18,32 +18,33 @@ fn asin_from_book_id(book_id: &str) -> Option<&str> {
 }
 
 fn names_in(value: &plist::Value) -> Vec<String> {
-    match value {
-        plist::Value::String(name) => vec![name.clone()],
-        plist::Value::Array(items) => items.iter().flat_map(names_in).collect(),
-        _ => Vec::new(),
+    if let Some(name) = value.as_string() {
+        return vec![name.to_owned()];
     }
+    value
+        .as_array()
+        .map_or_else(Vec::new, |items| items.iter().flat_map(names_in).collect())
 }
 
 fn find_authors(value: &plist::Value) -> Vec<String> {
-    match value {
-        plist::Value::Dictionary(dict) => dict
+    if let Some(dict) = value.as_dictionary() {
+        return dict
             .iter()
             .find(|(key, _)| key.to_lowercase().contains(AUTHOR_KEY_PART))
             .map_or_else(
                 || dict.values().flat_map(find_authors).collect(),
                 |(_, found)| names_in(found),
-            ),
-        plist::Value::Array(items) => items.iter().flat_map(find_authors).collect(),
-        _ => Vec::new(),
+            );
     }
+    value
+        .as_array()
+        .map_or_else(Vec::new, |items| items.iter().flat_map(find_authors).collect())
 }
 
 fn authors_from_attributes(attributes: Option<&[u8]>) -> Vec<String> {
     attributes
         .and_then(|bytes| plist::Value::from_reader(Cursor::new(bytes)).ok())
-        .map(|value| find_authors(&value))
-        .unwrap_or_default()
+        .map_or_else(Vec::new, |value| find_authors(&value))
 }
 
 pub fn read_kindle_mac(path: &Path) -> Result<String, LocalSourceError> {
