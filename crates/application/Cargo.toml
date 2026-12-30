@@ -1,0 +1,12 @@
+[package]
+name = "hondana-application"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hondana-domain = { path = "../domain" }

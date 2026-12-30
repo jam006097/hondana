@@ -1,0 +1,15 @@
+[package]
+name = "hondana-adapters"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hondana-domain = { path = "../domain" }
+hondana-application = { path = "../application" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

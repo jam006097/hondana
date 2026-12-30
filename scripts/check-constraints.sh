@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+fail=0
+report() { echo "制約違反: $1"; fail=1; }
+
+sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js')
+
+comment_hits=$(grep -nE '^\s*(//|/\*)|[;{}),]\s*//' $sources || true)
+[ -z "$comment_hits" ] || report "コメントは禁止。名前・型・テストで意図を表す。
+$comment_hits"
+
+domain_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/domain/Cargo.toml | grep -vE '^\[|^\s*$' || true)
+[ -z "$domain_deps" ] || report "domain は外部クレートに依存できない: $domain_deps"
+
+app_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/application/Cargo.toml | grep -vE '^\[|^\s*$|^hondana-domain' || true)
+[ -z "$app_deps" ] || report "application は domain 以外に依存できない: $app_deps"
+
+for crate in domain application; do
+  upward=$(grep -nE 'hondana-(adapters|web)' crates/$crate/Cargo.toml || true)
+  [ -z "$upward" ] || report "$crate から外側の層へ依存している: $upward"
+done
+upward=$(grep -nE 'hondana-web' crates/adapters/Cargo.toml || true)
+[ -z "$upward" ] || report "adapters から web へ依存している: $upward"
+
+banned_crates='reqwest|hyper|ureq|surf|gloo-net|isahc|attohttpc|sentry|posthog|segment|analytics'
+crate_hits=$(grep -nE "^($banned_crates)\b" crates/*/Cargo.toml || true)
+[ -z "$crate_hits" ] || report "通信・解析のクレートは使わない（情報を外へ送らない）: $crate_hits"
+
+network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null || true)
+[ -z "$network_hits" ] || report "アプリから通信しない: $network_hits"
+
+secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' crates/*/src/*.rs crates/*/src/**/*.rs bookmarklet/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
+[ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
+
+cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookmarklet/*.js 2>/dev/null || true)
+[ -z "$cookie_hits" ] || report "ブックマークレットはCookieや保存領域に触れない: $cookie_hits"
+
+storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
+[ -z "$storage_hits" ] || report "端末への保存は crates/web/src/device_storage.rs だけで行う: $storage_hits"
+
+exit $fail
