@@ -213,3 +213,20 @@ fn scan_reports_each_store_separately() {
         1
     );
 }
+
+#[test]
+fn books_still_in_the_write_ahead_log_are_read_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("Kobo.sqlite");
+    let live = Connection::open(&path).unwrap();
+    live.execute_batch(
+        "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;
+         CREATE TABLE content (ContentID TEXT, ContentType INTEGER, Accessibility INTEGER, ___UserID TEXT, Title TEXT, Attribution TEXT, CrossRevisionId TEXT);
+         INSERT INTO content VALUES ('w1', 6, 1, 'user', '書きかけの記録にある本', '山田 太郎', 'wwww1111');",
+    )
+    .unwrap();
+    assert!(dir.path().join("Kobo.sqlite-wal").is_file());
+    let result = parse_import(&read_kobo_desktop(&path).unwrap()).unwrap();
+    assert_eq!(result.holdings.len(), 1);
+    drop(live);
+}

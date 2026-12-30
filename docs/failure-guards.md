@@ -17,3 +17,6 @@
 | 2026-12-30 | 同じクレートを自分自身の dev-dependency にする方式で、ミュータントテストの結果が不安定 | テスト用ビルダーを `crates/testkit` に分離。testkit を通常の依存に入れたら check-constraints が検出 |
 | 2026-12-30 | ミューテーションテストで、URLの危険文字・エラーメッセージ・保存形式のストア名がテストされていないと分かった | テストを追加。`scripts/mutants.sh` が生き残りを検出したら失敗 |
 | 2026-12-31 | verify が赤のままコミットしてプッシュした（コマンドを `;` でつないでいた） | `scripts/install-hooks.sh` の pre-commit フックで、fmt・制約・clippy・テストが通らないとコミットできない |
+| 2026-12-31 | 手元データの写しで WAL を写す処理がテストされていなかった（ミューテーションテストで発見） | WAL にだけある本を読むテストを追加 |
+| 2026-12-31 | rusqlite 0.37 が同梱する SQLite に脆弱性（RUSTSEC-2026-0459） | rusqlite 0.44 に上げて解消。quality-gate で毎回 `cargo audit` |
+| 2026-12-31 | 別の窓から作った Promise を Tauri の返事として受け取れなかった（e2e で発見） | `Promise::resolve` で包んで、どこで作られた Promise でも受け取る |

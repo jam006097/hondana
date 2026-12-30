@@ -4,6 +4,7 @@
 
 ## 目的
 - KindleとKoboに分かれた電子書籍を、1つの本棚に整列して表示し直す**ビューアプリ**。データ収集アプリではない。読むのは各ストアの公式アプリ・リーダー。
+- 形は2つ。Web版（ブックマークレット、https://hondana-efk.pages.dev）と、デスクトップ版（Tauri、パソコンの公式アプリの手元データを読む。`docs/desktop.md`）。Web版は消さない。
 - この開発は「AIがクラウド中心で、人の手をできるだけ介さずに開発するとどうなるか」の実験でもある。人の手が要った場面・詰まった点は `docs/experiment-log.md` に1行ずつ残す。
 
 ## 変えない方針（ADRで決定済み）
@@ -12,7 +13,8 @@
 - 本の一覧はブラウザの外へ送らない。端末内保存は利用者がオンにした時だけ（ADR-0004）。
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
-- 取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
+- Web版の取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
+- デスクトップ版は公式アプリの手元データを写してから読むだけ。元のファイルに書き込まない。アプリ内でストアにログインさせない（ADR-0006）。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 
 ## 開発の進め方（毎回これで進める）
@@ -38,7 +40,8 @@
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
-- 依存の脆弱性: `cargo audit`
+- 依存の脆弱性: `cargo audit`（脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
+- デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
 - 配布物を作る: `bash scripts/build.sh`（`$HOME/.hondana-dist` に出力。共有フォルダ上では Trunk が書き込めないため。CSPのハッシュも自動で入れる）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
@@ -47,6 +50,8 @@
 - `crates/testkit`: テスト専用の本のビルダー。
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
-- `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。
+- `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。デスクトップで動く時だけ `desktop_bridge.rs` が Tauri を呼ぶ。
+- `crates/local-sources`: Kindle（Mac）と Kobo Desktop の手元データを読み取り専用で読む。SQLite を開くのはここだけ（検出）。
+- `crates/desktop`: Tauri の殻。コマンドは `read_local_libraries` と `open_store_page` だけ。ファイル操作・通信・シェルのプラグインは入れない（検出）。
 - `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。
