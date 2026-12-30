@@ -13,4 +13,5 @@ if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
   echo "== bookmarklet"; NODE_PATH="$HOME/.hondana-e2e/node_modules" node --test bookmarklet/*.test.cjs
 fi
 echo "== e2e"; bash scripts/e2e.sh
+echo "== extension"; NODE_PATH="$HOME/.hondana-e2e/node_modules" node --test extension/*.test.cjs
 echo "すべて緑"

@@ -12,7 +12,7 @@
 - 本の一覧はブラウザの外へ送らない。端末内保存は利用者がオンにした時だけ（ADR-0004）。
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
-- 取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
+- 取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。自動で渡す拡張機能を試用中（ADR-0006）。拡張機能は橋渡しだけで、権限と動くページを広げない。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 
 ## 開発の進め方（毎回これで進める）
@@ -48,4 +48,5 @@
 - `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
 - `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。
 - `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方。
+- `extension/`: 取り込みを自動にする Chrome 拡張機能（Node のテスト付き）。`bash scripts/extension.sh` で `dist/extension` に作る。試し方は `docs/extension.md`。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

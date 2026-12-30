@@ -1,0 +1,6 @@
+[data-hondana-extension] .steps { list-style: none; padding: 0; }
+[data-hondana-extension] .steps li { font-size: 0; }
+[data-hondana-extension] .steps li:not(:has(.bookmarklet)) { display: none; }
+[data-hondana-extension] .steps .bookmarklet { font-size: 1rem; border-style: solid; padding: 10px 18px; margin: 0 10px 8px 0; }
+.hondana-extension-status { font-weight: 600; }
+.hondana-extension-status:empty { display: none; }

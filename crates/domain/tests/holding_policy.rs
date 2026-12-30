@@ -94,3 +94,12 @@ fn fixtures_build_valid_holdings_for_each_store() {
         Some("https://thumbnail.image.rakuten.co.jp/c.jpg")
     );
 }
+
+#[test]
+fn kobo_covers_come_from_the_shop_image_host_only() {
+    let official = HttpsUrl::parse("https://tshop.r10s.jp/c.jpg").unwrap();
+    let sibling = HttpsUrl::parse("https://other.r10s.jp/c.jpg").unwrap();
+    assert!(Store::Kobo.is_official_cover(&official));
+    assert!(!Store::Kobo.is_official_cover(&sibling));
+    assert!(!Store::Kindle.is_official_cover(&official));
+}

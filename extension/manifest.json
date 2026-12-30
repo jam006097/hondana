@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "まとめ本棚の取り込み",
+  "version": "0.1.0",
+  "description": "まとめ本棚のボタンから開いた自分の本棚ページの一覧を、まとめ本棚に渡します。",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://hondana-efk.pages.dev/*"],
+      "js": ["app-page.js"],
+      "css": ["app-page.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://read.amazon.co.jp/kindle-library*"],
+      "js": ["common.js", "kindle.js", "store-page.js"]
+    },
+    {
+      "matches": ["https://books.rakuten.co.jp/e-book/kobo/library*"],
+      "js": ["common.js", "kobo.js", "store-page.js"]
+    }
+  ]
+}

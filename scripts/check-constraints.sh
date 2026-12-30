@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 fail=0
 report() { echo "制約違反: $1"; fail=1; }
 
-sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js')
+sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js' 'extension/*.js')
 
 comment_hits=$(grep -nE '^\s*(//|/\*)|[;{},]\s+//' $sources || true)
 [ -z "$comment_hits" ] || report "コメントは禁止。名前・型・テストで意図を表す。
@@ -33,10 +33,10 @@ crate_hits=$(grep -nE "^($banned_crates)\b" crates/*/Cargo.toml || true)
 network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null || true)
 [ -z "$network_hits" ] || report "アプリから通信しない: $network_hits"
 
-secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' crates/*/src/*.rs crates/*/src/**/*.rs bookmarklet/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
+secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' crates/*/src/*.rs crates/*/src/**/*.rs bookmarklet/*.js extension/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
 [ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
 
-cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookmarklet/*.js 2>/dev/null || true)
+cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookmarklet/*.js extension/*.js 2>/dev/null || true)
 [ -z "$cookie_hits" ] || report "ブックマークレットはCookieや保存領域に触れない: $cookie_hits"
 
 storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
@@ -51,10 +51,18 @@ ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstab
 for_key_hits=$(grep -nE 'enumerate\(\)' crates/web/src/*.rs || true)
 [ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
 
-remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"]https?:|XMLHttpRequest|sendBeacon|WebSocket" bookmarklet/*.js 2>/dev/null || true)
+remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"]https?:|XMLHttpRequest|sendBeacon|WebSocket" bookmarklet/*.js extension/*.js 2>/dev/null || true)
 [ -z "$remote_code_hits" ] || report "ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（ストアのログイン状態で動くため）: $remote_code_hits"
 
-target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js crates/*/src/*.rs 2>/dev/null || true)
+target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js extension/*.js crates/*/src/*.rs 2>/dev/null || true)
 [ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
+
+extension_reach=$(node -e '
+const manifest = require("./extension/manifest.json");
+const reach = [...manifest.permissions, ...(manifest.host_permissions || []), ...(manifest.optional_permissions || []), ...(manifest.optional_host_permissions || []), ...manifest.content_scripts.flatMap((script) => script.matches)];
+const allowed = ["storage", "https://hondana-efk.pages.dev/*", "https://read.amazon.co.jp/kindle-library*", "https://books.rakuten.co.jp/e-book/kobo/library*"];
+console.log(reach.filter((entry) => !allowed.includes(entry)).join(" "));
+')
+[ -z "$extension_reach" ] || report "拡張機能の権限と動くページを広げない。必要なら ADR-0006 を見直す: $extension_reach"
 
 exit $fail

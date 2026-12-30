@@ -3,7 +3,7 @@ use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title, normaliz
 const KINDLE_LINK_HOSTS: [&str; 1] = ["www.amazon.co.jp"];
 const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
 const KOBO_LINK_HOSTS: [&str; 1] = ["books.rakuten.co.jp"];
-const KOBO_COVER_HOSTS: [&str; 2] = ["rakuten.co.jp", "kobo.com"];
+const KOBO_COVER_HOSTS: [&str; 3] = ["rakuten.co.jp", "kobo.com", "tshop.r10s.jp"];
 
 fn host_within(url: &HttpsUrl, domains: &[&str]) -> bool {
     let host = url.host();
