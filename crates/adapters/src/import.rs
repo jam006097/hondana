@@ -138,6 +138,22 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
     })
 }
 
+const KINDLE_LINK_HOST: &str = "www.amazon.co.jp";
+
+pub(crate) fn link_allowed(store: Store, url: &HttpsUrl) -> bool {
+    match store {
+        Store::Kindle => host_allowed(url, &[KINDLE_LINK_HOST]),
+        Store::Kobo => host_allowed(url, &[KOBO_LINK_HOST]),
+    }
+}
+
+pub(crate) fn cover_allowed(store: Store, url: &HttpsUrl) -> bool {
+    match store {
+        Store::Kindle => host_allowed(url, &KINDLE_COVER_HOSTS),
+        Store::Kobo => host_allowed(url, &KOBO_COVER_HOSTS),
+    }
+}
+
 fn host_allowed(url: &HttpsUrl, suffixes: &[&str]) -> bool {
     let host = url.host();
     suffixes

@@ -39,3 +39,15 @@ fn in_memory_repository_round_trips() {
     import_holdings(&mut repo, Store::Kindle, sample().holdings(Store::Kindle).to_vec()).unwrap();
     assert_eq!(repo.load().unwrap().view(&ViewQuery::default()).len(), 1);
 }
+
+#[test]
+fn saved_links_must_still_point_to_the_store() {
+    let json = library_to_json(&sample()).replace("https://www.amazon.co.jp/dp/", "https://evil.example/dp/");
+    assert!(library_from_json(&json).is_err());
+}
+
+#[test]
+fn saved_covers_from_unknown_hosts_are_rejected() {
+    let json = library_to_json(&sample()).replace("https://m.media-amazon.com/", "https://evil.example/");
+    assert!(library_from_json(&json).is_err());
+}

@@ -1,0 +1,46 @@
+# まとめ本棚（hondana）開発ルール
+
+このファイルは毎回の指示を省くための決定事項。ここに書いてあることは聞き直さずに守る。
+
+## 目的
+- KindleとKoboに分かれた電子書籍を、1つの本棚に整列して表示し直す**ビューアプリ**。データ収集アプリではない。読むのは各ストアの公式アプリ・リーダー。
+- この開発は「AIがクラウド中心で、人の手をできるだけ介さずに開発するとどうなるか」の実験でもある。人の手が要った場面・詰まった点は `docs/experiment-log.md` に1行ずつ残す。
+
+## 変えない方針（ADRで決定済み）
+- パスワード・ログイン情報・個人情報は一切扱わない、保存しない（ADR-0002）。
+- サーバーを持たない静的サイト。Cloudflare Pages の無料枠だけで運用する（ADR-0002）。
+- 本の一覧はブラウザの外へ送らない。端末内保存は利用者がオンにした時だけ（ADR-0004）。
+- クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
+- UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
+- 取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
+- 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
+
+## 開発の進め方（毎回これで進める）
+1. `docs/test-list.md` にテストを書き出す（t-wada流TDD）。
+2. 1つ選び、失敗するテストを書いて落ちることを確かめる（赤）。
+3. 通す最小の実装（緑）→ リファクタリング。
+4. 機能ごとに `.claude/skills/feature-review` でレビューし、結果を `docs/reviews/` に残す。
+5. 設計判断をしたら `docs/adr/` に ADR を足す（`.claude/skills/adr`）。
+6. 失敗やレビュー指摘は、二度と起きないよう型・lint・テスト・`scripts/check-constraints.sh` のどれかで機械的に防ぐ（`.claude/skills/failure-to-guard`）。文章のルールを足すのは最後の手段。
+7. `bash scripts/verify.sh` が「すべて緑」になるまで完了と言わない。
+
+## 制約（Lauren Tan流: 文章より仕組みで守る）
+- コメント禁止。意図は名前・型・テストで表す（check-constraints が検出）。
+- 製品コードで `#[allow]` / `#[expect]` を書かない（検出）。テストの補助関数の `unwrap` だけ許可。
+- clippy pedantic と unwrap/expect/panic/indexing 禁止を deny（Cargo.toml の workspace.lints）。
+- 不正な状態は型で作れなくする（Title, HttpsUrl, Percent などの newtype、空にならない ShelfEntry）。
+- 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ブックマークレットは同じオリジンへの取得だけ。
+- 外から来たURLは https とホストの許可リストで検証してから画面に出す。
+
+## コマンド
+- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約, clippy, test, wasm, ブックマークレット, 画面テスト）
+- 配布物を作る: `bash scripts/build.sh`（`$HOME/.hondana-dist` に出力。共有フォルダ上では Trunk が書き込めないため。CSPのハッシュも自動で入れる）
+- 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
+
+## 構成
+- `crates/domain`: 本・所有・名寄せ・並べ替え。外部依存なし。
+- `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
+- `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
+- `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。
+- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。
+- `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

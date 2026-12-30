@@ -1,13 +1,13 @@
 use hondana_domain::{Author, Holding, ShelfEntry, SortKey, Store};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LinkModel {
     pub label: String,
     pub href: String,
     pub css_class: &'static str,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BookCardModel {
     pub title: String,
     pub authors: String,

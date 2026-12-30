@@ -12,4 +12,5 @@ fi
 if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
   echo "== bookmarklet"; node --test bookmarklet/*.test.cjs
 fi
+echo "== e2e"; bash scripts/e2e.sh
 echo "すべて緑"

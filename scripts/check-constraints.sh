@@ -45,4 +45,7 @@ allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $(git ls-files --cached --others -
 ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstable)?\(' crates/web/src/*.rs || true)
 [ -z "$ui_logic_hits" ] || report "web はUIの結線だけ。文言・並べ替え・判定は adapters::presenter か domain に置く: $ui_logic_hits"
 
+for_key_hits=$(grep -nE 'enumerate\(\)' crates/web/src/*.rs || true)
+[ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
+
 exit $fail

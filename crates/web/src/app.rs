@@ -175,12 +175,12 @@ fn ImportPanel(shelf: Shelf) -> impl IntoView {
                     prop:value=move || pasted.get()
                     on:input=move |event| pasted.set(event_target_value(&event))
                 ></textarea>
-                <button on:click=import_pasted>"貼り付けて取り込む"</button>
+                <button class="paste-import" on:click=import_pasted>"貼り付けて取り込む"</button>
                 <label class="file">"ファイルから取り込む " <input type="file" accept="application/json,.json" on:change=import_file /></label>
             </details>
             <div class="row">
                 <label>
-                    <input type="checkbox" prop:checked=move || persist.get() on:change=toggle_persist />
+                    <input class="persist" type="checkbox" prop:checked=move || persist.get() on:change=toggle_persist />
                     "この端末に保存する（オフならタブを閉じると消えます）"
                 </label>
                 <button class="danger" on:click=clear_all>"本棚を空にする"</button>
@@ -214,7 +214,7 @@ fn ShelfPanel(shelf: Shelf) -> impl IntoView {
     view! {
         <section class="panel">
             <h2>"本棚"</h2>
-            <p class="muted">
+            <p class="counts muted">
                 {move || {
                     let (kindle, kobo) = counts.get();
                     counts_text(kindle, kobo, entries.with(Vec::len))
@@ -227,11 +227,11 @@ fn ShelfPanel(shelf: Shelf) -> impl IntoView {
                     prop:value=move || search.get()
                     on:input=move |event| search.set(event_target_value(&event))
                 />
-                <select on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
+                <select class="sort" on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
                     <option value="title">"書名順"</option>
                     <option value="author">"著者順"</option>
                 </select>
-                <select on:change=move |event| store_filter.set(store_from_value(&event_target_value(&event)))>
+                <select class="store" on:change=move |event| store_filter.set(store_from_value(&event_target_value(&event)))>
                     <option value="all">"すべてのストア"</option>
                     <option value="kindle">"Kindleだけ"</option>
                     <option value="kobo">"楽天Koboだけ"</option>
@@ -239,9 +239,9 @@ fn ShelfPanel(shelf: Shelf) -> impl IntoView {
             </div>
             <ul class="shelf">
                 <For
-                    each=move || entries.get().into_iter().enumerate()
-                    key=|(index, entry)| (*index, entry.title().as_str().to_owned())
-                    children=move |(_, entry)| view! { <BookCard card=card_model(&entry) /> }
+                    each=move || entries.with(|list| list.iter().map(card_model).collect::<Vec<_>>())
+                    key=Clone::clone
+                    children=|card| view! { <BookCard card=card /> }
                 />
             </ul>
         </section>

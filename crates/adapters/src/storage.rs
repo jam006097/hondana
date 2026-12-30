@@ -1,3 +1,4 @@
+use crate::import::{cover_allowed, link_allowed};
 use hondana_application::{LibraryRepository, RepositoryError};
 use hondana_domain::{Author, DomainError, Holding, HttpsUrl, Library, Percent, Store, StoreItemId, Title};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,7 @@ pub enum StorageError {
     InvalidJson,
     UnsupportedVersion,
     UnknownStore,
+    ForeignLink,
     Domain(DomainError),
 }
 
@@ -35,6 +37,7 @@ impl core::fmt::Display for StorageError {
             Self::InvalidJson => f.write_str("保存データが壊れています"),
             Self::UnsupportedVersion => f.write_str("保存データの版が違います"),
             Self::UnknownStore => f.write_str("保存データに知らないストアがあります"),
+            Self::ForeignLink => f.write_str("保存データにストア以外へのリンクがあります"),
             Self::Domain(error) => error.fmt(f),
         }
     }
@@ -75,8 +78,15 @@ fn to_stored(holding: &Holding) -> StoredHolding {
 }
 
 fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
+    let store = store_from_code(&stored.store)?;
+    let open_url = HttpsUrl::parse(&stored.open_url)?;
+    let cover_url = stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?;
+    let links_ok = link_allowed(store, &open_url) && cover_url.as_ref().is_none_or(|c| cover_allowed(store, c));
+    if !links_ok {
+        return Err(StorageError::ForeignLink);
+    }
     Ok(Holding {
-        store: store_from_code(&stored.store)?,
+        store,
         item_id: StoreItemId::parse(&stored.item_id)?,
         title: Title::parse(&stored.title)?,
         authors: stored
@@ -84,9 +94,9 @@ fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
             .iter()
             .map(|a| Author::parse(a))
             .collect::<Result<_, _>>()?,
-        cover_url: stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?,
+        cover_url,
         percent_read: stored.percent_read.map(Percent::new).transpose()?,
-        open_url: HttpsUrl::parse(&stored.open_url)?,
+        open_url,
     })
 }
 

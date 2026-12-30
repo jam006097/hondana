@@ -1,0 +1,8 @@
+{
+  "name": "hondana-e2e",
+  "private": true,
+  "description": "ビルドした画面を jsdom で動かすテスト",
+  "devDependencies": {
+    "jsdom": "31.3.0"
+  }
+}
