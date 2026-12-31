@@ -140,3 +140,52 @@ fn a_quiet_reading_reports_what_would_change_without_saving() {
     );
     assert_eq!(repo.saved, before);
 }
+
+#[test]
+fn a_quiet_refresh_saves_only_when_something_changed() {
+    use hondana_application::refresh_known_books;
+    let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
+    let mut repo = FakeRepository::default();
+    import_holdings(&mut repo, Store::Kindle, vec![ordered("A", 0), ordered("B", 1)]).unwrap();
+    repo.fail_on_save = true;
+    let same = [ordered("A", 0), ordered("B", 1)];
+    assert_eq!(refresh_known_books(&mut repo, Store::Kindle, &same), Ok(false));
+    repo.fail_on_save = false;
+    let read_since = [ordered("B", 0), ordered("A", 1)];
+    assert_eq!(refresh_known_books(&mut repo, Store::Kindle, &read_since), Ok(true));
+    let shelf = view_shelf(&repo, &ViewQuery::default()).unwrap();
+    assert_eq!(shelf[0].title().as_str(), "B");
+}
+
+#[test]
+fn opening_a_book_is_remembered() {
+    use hondana_application::record_opening;
+    use hondana_domain::StoreItemId;
+    let mut repo = FakeRepository::default();
+    let books = vec![holding(Store::Honto, "1", "あ"), holding(Store::Honto, "2", "い")];
+    import_holdings(&mut repo, Store::Honto, books).unwrap();
+    let second = StoreItemId::parse("2").unwrap();
+    assert_eq!(record_opening(&mut repo, Store::Honto, &second), Ok(true));
+    assert_eq!(
+        view_shelf(&repo, &ViewQuery::default()).unwrap()[0].title().as_str(),
+        "い"
+    );
+    assert_eq!(record_opening(&mut repo, Store::Kobo, &second), Ok(false));
+}
+
+#[test]
+fn accepting_new_books_keeps_what_was_opened_while_asking() {
+    use hondana_application::{record_opening, refresh_known_books};
+    use hondana_domain::StoreItemId;
+    let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
+    let mut repo = FakeRepository::default();
+    import_holdings(&mut repo, Store::Kindle, vec![ordered("A", 0), ordered("B", 1)]).unwrap();
+    let found = vec![ordered("A", 0), ordered("NEW", 1), ordered("B", 2)];
+    refresh_known_books(&mut repo, Store::Kindle, &found).unwrap();
+    record_opening(&mut repo, Store::Kindle, &StoreItemId::parse("B").unwrap()).unwrap();
+    assert_eq!(import_holdings(&mut repo, Store::Kindle, found), Ok(3));
+    assert_eq!(
+        view_shelf(&repo, &ViewQuery::default()).unwrap()[0].title().as_str(),
+        "B"
+    );
+}

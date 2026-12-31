@@ -170,18 +170,19 @@ fn series_with_the_same_name_by_different_authors_have_different_keys() {
 }
 
 #[test]
-fn a_card_shows_reading_progress_and_only_kobo_books_open_through_the_kobo_reader() {
+fn a_card_shows_reading_progress_and_which_book_each_link_opens() {
     let mut library = Library::default();
     library.replace_store(Store::Kindle, vec![kindle("B1", "本").percent(42).build().unwrap()]);
     library.replace_store(Store::Kobo, vec![kobo("abc", "本").build().unwrap()]);
     let card = card_model(&library.view(&ViewQuery::default())[0]);
     assert_eq!(card.progress.as_deref(), Some("42%"));
-    let names: Vec<(&str, Option<&str>)> = card
+    let opens: Vec<(Store, &str)> = card
         .links
         .iter()
-        .map(|link| (link.store_name, link.kobo_book.as_deref()))
+        .map(|link| (link.store, link.item_id.as_str()))
         .collect();
-    assert_eq!(names, vec![("Kindle", None), ("楽天Kobo", Some("abc"))]);
+    assert_eq!(opens, [(Store::Kindle, "B1"), (Store::Kobo, "abc")]);
+    assert_eq!(card.sample_mark, None);
 }
 
 fn store_labels(library: &hondana_domain::Library) -> Vec<(String, Vec<String>)> {
@@ -261,9 +262,12 @@ fn honto_books_are_named_and_opened_as_honto() {
         (link.label.as_str(), link.store_name, link.css_class),
         ("hontoで開く", "honto", "badge honto")
     );
-    assert_eq!(link.kobo_book, None);
+    assert_eq!((link.store, link.item_id.as_str()), (Store::Honto, "123"));
     assert_eq!(store_from_value("honto"), Some(Store::Honto));
-    assert_eq!(StoreWindow::opening_book(Store::Honto), "hontoの本棚を開いています…");
+    assert_eq!(
+        StoreWindow::opening_book(Store::Honto),
+        "hontoで本を開いています。準備に数秒かかることがあります…"
+    );
 }
 
 #[test]
@@ -358,4 +362,32 @@ fn exactly_five_missing_volumes_are_all_named() {
         missing_volumes_text(&[2, 3, 4, 5, 6]),
         Some(String::from("2・3・4・5・6巻が抜けています"))
     );
+}
+
+#[test]
+fn samples_are_marked_counted_and_offered_only_when_there_are_any() {
+    use hondana_adapters::presenter::samples_toggle_label;
+    let mut library = Library::default();
+    library.replace_store(Store::Kobo, vec![kobo("a", "本").build().unwrap()]);
+    assert_eq!(samples_toggle_label(&library), None);
+    library.replace_store(
+        Store::Kobo,
+        vec![
+            kobo("a", "本").build().unwrap(),
+            kobo("s", "見本").sample().build().unwrap(),
+        ],
+    );
+    assert_eq!(samples_toggle_label(&library).as_deref(), Some("サンプルも表示 1"));
+    assert_eq!(counts_text(&library, 1), "楽天Kobo 1冊・サンプル 1冊・表示 1冊");
+    let query = ViewQuery {
+        show_samples: true,
+        ..ViewQuery::default()
+    };
+    let marked: Vec<(String, Option<&str>)> = library
+        .view(&query)
+        .iter()
+        .map(card_model)
+        .map(|card| (card.title, card.sample_mark))
+        .collect();
+    assert_eq!(marked, [("本".to_owned(), None), ("見本".to_owned(), Some("サンプル"))]);
 }

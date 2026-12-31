@@ -25,6 +25,7 @@ else
   echo "Apple の署名なしで作ります（ほかの人の Mac では、初回に右クリック→開く が要ります）"
 fi
 
+bash scripts/live-check-status.sh || { echo "実物確認が終わるまで新しい版は作りません"; exit 1; }
 bash scripts/verify.sh
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
   bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg'

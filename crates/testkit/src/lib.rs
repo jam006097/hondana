@@ -1,4 +1,6 @@
-use hondana_domain::{Author, DomainError, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
+use hondana_domain::{
+    Author, DomainError, Edition, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title,
+};
 
 #[derive(Debug, Clone)]
 pub struct HoldingBuilder {
@@ -9,6 +11,7 @@ pub struct HoldingBuilder {
     cover: Option<String>,
     percent: Option<u8>,
     recent: Option<u32>,
+    edition: Edition,
     open_url: String,
 }
 
@@ -44,6 +47,7 @@ impl HoldingBuilder {
             cover: None,
             percent: None,
             recent: None,
+            edition: Edition::Owned,
             open_url,
         }
     }
@@ -72,6 +76,12 @@ impl HoldingBuilder {
         self
     }
 
+    #[must_use]
+    pub fn sample(mut self) -> Self {
+        self.edition = Edition::Sample;
+        self
+    }
+
     pub fn build(self) -> Result<Holding, DomainError> {
         Holding::new(HoldingDraft {
             store: self.store,
@@ -86,6 +96,9 @@ impl HoldingBuilder {
             percent_read: self.percent.map(Percent::new).transpose()?,
             open_url: HttpsUrl::parse(&self.open_url)?,
             recent_rank: self.recent,
+            store_place: None,
+            opened_here: false,
+            edition: self.edition,
         })
     }
 }

@@ -68,6 +68,7 @@ fn main() {
         sort: SortKey::Recent,
         store: None,
         search: search.to_owned(),
+        show_samples: true,
     };
     let (groups, show_time) = timed(|| view_groups(&repo, &shelf(""), Grouping::Series).unwrap_or_default());
     let (found, search_time) = timed(|| view_groups(&repo, &shelf("シリーズ12"), Grouping::Series).unwrap_or_default());

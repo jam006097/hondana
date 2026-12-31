@@ -6,8 +6,8 @@ const APP_COMMANDS: &[&str] = &[
     "collect_from_store",
     "peek_store",
     "open_kindle_book",
-    "prepare_kobo_reader",
-    "open_kobo_book",
+    "prepare_reader",
+    "open_in_reader",
     "check_for_update",
     "install_update",
 ];

@@ -5,10 +5,14 @@ use hondana_domain::Store;
 
 #[test]
 fn import_message_mentions_skipped_items_only_when_any() {
-    assert_eq!(import_message(Store::Kindle, 3, 0), "Kindleから3冊を取り込みました");
+    assert_eq!(import_message(Store::Kindle, 3, 0, 0), "Kindleから3冊を取り込みました");
     assert_eq!(
-        import_message(Store::Kobo, 3, 2),
+        import_message(Store::Kobo, 3, 0, 2),
         "楽天Koboから3冊を取り込みました（読めなかった2件は飛ばしました）"
+    );
+    assert_eq!(
+        import_message(Store::Kobo, 3, 1, 2),
+        "楽天Koboから3冊を取り込みました（ほかにサンプル1冊。初めは隠しています。読めなかった2件は飛ばしました）"
     );
 }
 
@@ -59,7 +63,7 @@ fn a_search_with_no_match_says_so() {
     use hondana_adapters::presenter::empty_shelf_message;
     assert_eq!(
         empty_shelf_message(true),
-        "条件に合う本がありません。検索語や絞り込みを変えてください。"
+        "条件に合う本がありません。検索語や絞り込みを変えるか、「サンプルも表示」があれば押してください。"
     );
 }
 
@@ -109,8 +113,8 @@ fn a_notice_knows_whether_it_is_empty_and_whether_it_is_an_error() {
 fn the_app_is_called_by_what_it_does() {
     use hondana_adapters::presenter::APP_NAME;
     assert_eq!(APP_NAME, "電子書籍まとめ本棚");
-    assert!(StoreWindow::READER_TITLE.ends_with("（電子書籍まとめ本棚）"));
-    assert!(StoreWindow::KINDLE_READER_TITLE.ends_with("（電子書籍まとめ本棚）"));
+    assert_eq!(StoreWindow::reader_title(Store::Kindle), "Kindle（電子書籍まとめ本棚）");
+    assert_eq!(StoreWindow::reader_title(Store::Honto), "honto（電子書籍まとめ本棚）");
 }
 
 #[test]

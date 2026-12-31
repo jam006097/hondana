@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use hondana_adapters::desktop::store_code;
+use hondana_adapters::desktop::{WAITING_READERS, store_code};
 use hondana_adapters::presenter::{HelpTopic, NewBooks, Notice, StoreWindow, Words, import_message};
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
-use hondana_application::{import_holdings, preview_import};
-use hondana_domain::{Library, Store};
+use hondana_application::{import_holdings, preview_import, record_opening, refresh_known_books};
+use hondana_domain::{Library, Store, StoreItemId};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -12,7 +12,7 @@ use crate::desktop_bridge;
 use crate::device_storage::BrowserRepository;
 use hondana_application::LibraryRepository;
 
-pub(super) const KOBO_READER_WARM_UP_AFTER: Duration = Duration::from_secs(3);
+pub(super) const READER_WARM_UP_AFTER: Duration = Duration::from_secs(3);
 
 #[derive(Clone, PartialEq, Eq)]
 pub(super) struct PendingBooks {
@@ -43,33 +43,29 @@ impl AppState {
 
     pub(super) fn has_books(self) -> bool {
         self.revision.track();
-        let library = self.library();
-        Store::ALL.into_iter().any(|store| library.count(store) > 0)
+        !self.library().stores().is_empty()
     }
 
-    pub(super) fn import(self, result: Result<ImportResult, ImportError>) -> Notice {
-        let message = match result {
-            Ok(imported) => {
-                let store = imported.store;
-                let skipped = imported.skipped;
-                let saved = self
-                    .repo
-                    .try_update_value(|r| import_holdings(r, store, imported.holdings));
-                match saved {
-                    Some(Ok(count)) => Notice::info(import_message(store, count, skipped)),
-                    Some(Err(error)) => Notice::error(error.to_string()),
-                    None => Notice::error(Words::IMPORT_FAILED),
-                }
-            }
-            Err(error) => Notice::error(error.to_string()),
-        };
+    fn save_books(self, imported: ImportResult) -> Notice {
+        let store = imported.store;
+        let skipped = imported.skipped;
+        let samples = imported.samples();
+        let saved = self
+            .repo
+            .try_update_value(|repo| import_holdings(repo, store, imported.holdings));
         self.refresh();
-        message
+        match saved {
+            Some(Ok(count)) => Notice::info(import_message(store, count, samples, skipped)),
+            Some(Err(error)) => Notice::error(error.to_string()),
+            None => Notice::error(Words::IMPORT_FAILED),
+        }
     }
 
-    pub(super) fn apply(self, result: Result<ImportResult, ImportError>) {
-        let message = self.import(result);
-        self.notice.set(message);
+    fn import(self, result: Result<ImportResult, ImportError>) -> Notice {
+        match result {
+            Ok(imported) => self.save_books(imported),
+            Err(error) => Notice::error(error.to_string()),
+        }
     }
 
     pub(super) fn apply_store_reply(self, store: Store, reply: Result<String, String>) {
@@ -106,16 +102,30 @@ impl AppState {
         self.opening_busy.set(false);
     }
 
-    pub(super) fn open_kobo_book(self, book_id: String) {
-        if !self.start_opening(Store::Kobo) {
+    fn remember_opening(self, store: Store, book_id: &str) {
+        let Ok(item) = StoreItemId::parse(book_id) else {
+            return;
+        };
+        let moved = self.repo.try_update_value(|r| record_opening(r, store, &item));
+        if matches!(moved, Some(Ok(true))) {
+            self.refresh();
+        }
+    }
+
+    pub(super) fn open_in_reader(self, store: Store, book_id: String) {
+        if !self.start_opening(store) {
             return;
         }
         spawn_local(async move {
-            self.finish_opening(desktop_bridge::open_kobo_book(&book_id).await);
+            let reply = desktop_bridge::open_in_reader(store_code(store), &book_id).await;
+            if reply.is_ok() {
+                self.remember_opening(store, &book_id);
+            }
+            self.finish_opening(reply);
         });
     }
 
-    pub(super) fn open_kindle_book(self, page: String) {
+    pub(super) fn open_kindle_book(self, page: String, book_id: String) {
         if !self.start_opening(Store::Kindle) {
             return;
         }
@@ -123,6 +133,7 @@ impl AppState {
             if desktop_bridge::open_kindle_book(&page).await.is_err() {
                 desktop_bridge::open_store_page(&page);
             }
+            self.remember_opening(Store::Kindle, &book_id);
             self.finish_opening(Ok(()));
         });
     }
@@ -140,15 +151,11 @@ impl AppState {
     }
 
     pub(super) fn stores_on_shelf(self) -> Vec<Store> {
-        let library = self.library();
-        Store::ALL
-            .into_iter()
-            .filter(|store| library.count(*store) > 0)
-            .collect()
+        self.library().stores()
     }
 
     pub(super) fn look_for_new_books(self) {
-        if self.reading.get_untracked() || self.pending.with_untracked(Option::is_some) {
+        if self.reading.get_untracked() {
             return;
         }
         let stores = self.stores_on_shelf();
@@ -160,15 +167,26 @@ impl AppState {
                 let Ok(found) = parse_from_store(store, &payload) else {
                     continue;
                 };
-                let change = self.repo.with_value(|r| preview_import(r, store, &found.holdings).ok());
-                if let Some(change) = change.filter(|c| c.has_new_books())
-                    && !self.reading.get_untracked()
-                {
-                    self.pending.set(Some(PendingBooks {
-                        question: NewBooks::question(store, change),
-                        found,
-                    }));
+                if self.reading.get_untracked() {
                     return;
+                }
+                if !self.stores_on_shelf().contains(&store) {
+                    continue;
+                }
+                let change = self.repo.with_value(|r| preview_import(r, store, &found.holdings).ok());
+                let updated = self
+                    .repo
+                    .try_update_value(|r| refresh_known_books(r, store, &found.holdings));
+                if matches!(updated, Some(Ok(true))) {
+                    self.refresh();
+                }
+                let asked = self.pending.with_untracked(|p| p.as_ref().map(|p| p.found.store));
+                if asked.is_none_or(|asked_store| asked_store == store) {
+                    self.pending
+                        .set(change.filter(|c| c.has_new_books()).map(|change| PendingBooks {
+                            question: NewBooks::question(store, change),
+                            found,
+                        }));
                 }
             }
         });
@@ -177,7 +195,8 @@ impl AppState {
     pub(super) fn accept_new_books(self) {
         if let Some(pending) = self.pending.get_untracked() {
             self.pending.set(None);
-            self.apply(Ok(pending.found));
+            let message = self.save_books(pending.found);
+            self.notice.set(message);
         }
     }
 
@@ -190,11 +209,12 @@ impl AppState {
 pub(super) fn start_desktop_helpers(shelf: AppState) {
     set_timeout(
         move || {
-            if shelf.stores_on_shelf().contains(&Store::Kobo) {
-                spawn_local(desktop_bridge::prepare_kobo_reader());
+            let on_shelf = shelf.stores_on_shelf();
+            for store in WAITING_READERS.into_iter().filter(|store| on_shelf.contains(store)) {
+                spawn_local(desktop_bridge::prepare_reader(store_code(store)));
             }
         },
-        KOBO_READER_WARM_UP_AFTER,
+        READER_WARM_UP_AFTER,
     );
     set_timeout(move || shelf.look_for_new_books(), NewBooks::first_check_after());
     let _every = set_interval_with_handle(move || shelf.look_for_new_books(), NewBooks::check_every());

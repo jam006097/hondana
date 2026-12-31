@@ -102,6 +102,8 @@ select:hover { background: var(--fill-2); }
 .segmented { display: inline-flex; padding: 2px; border-radius: 10px; background: var(--fill); }
 .store-chip { height: 32px; padding: 0 14px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease; }
 .store-chip[aria-pressed="true"] { background: light-dark(#ffffff, #3a3a3c); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 2px 8px rgb(0 0 0 / 6%); }
+.samples-toggle { height: 36px; padding: 0 14px; border: none; border-radius: 10px; background: var(--fill); color: var(--muted); font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.samples-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 
 .settings h2 { margin-bottom: 10px; font-size: 1rem; color: var(--muted); font-weight: 600; letter-spacing: 0; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 16px; background: var(--fill); }
@@ -132,8 +134,9 @@ select:hover { background: var(--fill-2); }
 .cover { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--blank); box-shadow: var(--book-shadow); transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .cover-blank { display: flex; align-items: flex-end; padding: 14px 12px; overflow: hidden; overflow-wrap: anywhere; background: linear-gradient(160deg, var(--fill-2), var(--blank)); font-size: 0.85em; font-weight: 700; line-height: 1.45; color: var(--muted); }
 .open-cover:hover .cover, .bundle-open:hover .stack > .cover:first-child { transform: translateY(-4px); box-shadow: 0 2px 2px rgb(0 0 0 / 8%), 0 18px 34px -10px rgb(0 0 0 / 38%); }
-.progress, .count-badge { position: absolute; z-index: 5; padding: 1px 7px; border-radius: 999px; background: rgb(0 0 0 / 58%); color: #fff; font-size: 0.7em; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.progress, .count-badge, .sample-mark { position: absolute; z-index: 5; padding: 1px 7px; border-radius: 999px; background: rgb(0 0 0 / 58%); color: #fff; font-size: 0.7em; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .progress { left: 6px; bottom: 6px; }
+.sample-mark { left: 6px; top: 6px; }
 .count-badge { right: 8px; bottom: 8px; }
 .title, .bundle-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 12px 0 0; font-size: 0.86em; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .series .title { -webkit-line-clamp: 4; }

@@ -13,6 +13,10 @@ async function hondanaCollectForDesktop(page, env, spec) {
   }
   try {
     const payload = await spec.collect(env);
+    if (payload.loginNeeded) {
+      page[HONDANA_DESKTOP_RESULT] = { state: 'login' };
+      return 'login';
+    }
     if (payload.items.length === 0 && spec.emptyPageMessage) {
       page[HONDANA_DESKTOP_RESULT] = { state: 'failed', message: spec.emptyPageMessage };
       return 'failed';

@@ -1,4 +1,5 @@
 const HONDANA_HONTO_HOST = 'honto.jp';
+const HONDANA_HONTO_LOGIN_PATH = '/reg/login';
 const HONDANA_HONTO_LIST_SIZE = 50;
 const HONDANA_HONTO_MAX_PAGES = 200;
 const HONDANA_HONTO_PRODUCT = /\/pd_(\d+)\.html/;
@@ -30,7 +31,10 @@ function hondanaHontoNumber(text) {
 async function hondanaHontoPages(env, pathOf) {
   const pages = [];
   for (let pageNumber = 1; pageNumber <= HONDANA_HONTO_MAX_PAGES; pageNumber += 1) {
-    const document = await env.fetchDocument(pathOf(pageNumber));
+    const { path, document } = await env.fetchPage(pathOf(pageNumber));
+    if (path.startsWith(HONDANA_HONTO_LOGIN_PATH)) {
+      return { pages, complete: false, loginNeeded: true };
+    }
     const count = hondanaHontoCount(document);
     if (!count) {
       return { pages, complete: false };
@@ -92,12 +96,15 @@ function hondanaHontoBook(row) {
 }
 
 async function hondanaCollectHonto(env) {
-  const { pages, complete } = await hondanaHontoPages(
+  const { pages, complete, loginNeeded } = await hondanaHontoPages(
     env,
     (pageNumber) =>
       '/my/shelf.html?' +
       new URLSearchParams({ icl: '2', dsptp: '2', dspno: String(HONDANA_HONTO_LIST_SIZE), pgno: String(pageNumber) }),
   );
+  if (loginNeeded) {
+    return { loginNeeded };
+  }
   if (!complete && pages.length > 0) {
     throw new Error('hontoの本棚を途中までしか読めませんでした。もう一度押してください');
   }

@@ -1,4 +1,5 @@
 use hondana_adapters::presenter::{BookCardModel, BundleModel, LinkModel};
+use hondana_domain::Store;
 use leptos::ev;
 use leptos::prelude::*;
 
@@ -7,14 +8,18 @@ use super::state::AppState;
 #[component]
 pub(super) fn StoreLink(shelf: AppState, link: LinkModel, class: &'static str, children: Children) -> impl IntoView {
     let LinkModel {
-        label, href, kobo_book, ..
+        label,
+        href,
+        store,
+        item_id,
+        ..
     } = link;
     let page = href.clone();
     let open_in_app = move |event: ev::MouseEvent| {
         event.prevent_default();
-        match kobo_book.clone() {
-            Some(book_id) => shelf.open_kobo_book(book_id),
-            None => shelf.open_kindle_book(page.clone()),
+        match store {
+            Store::Kindle => shelf.open_kindle_book(page.clone(), item_id.clone()),
+            Store::Kobo | Store::Honto => shelf.open_in_reader(store, item_id.clone()),
         }
     };
     view! {
@@ -40,6 +45,7 @@ pub(super) fn BookCard(card: BookCardModel, shelf: AppState) -> impl IntoView {
     let picture = view! {
         {cover_or_title(card.cover_src, &card.title)}
         {card.progress.map(|percent| view! { <span class="progress">{percent}</span> })}
+        {card.sample_mark.map(|mark| view! { <span class="sample-mark">{mark}</span> })}
     };
     let cover = match card.links.first().cloned() {
         Some(link) => view! { <StoreLink shelf=shelf link=link class="open-cover">{picture}</StoreLink> }.into_any(),

@@ -1,19 +1,24 @@
 use hondana_domain::{Store, StoreChange};
 
-pub fn import_message(store: Store, count: usize, skipped: usize) -> String {
-    if skipped == 0 {
-        format!("{}から{count}冊を取り込みました", store.label())
+pub fn import_message(store: Store, count: usize, samples: usize, skipped: usize) -> String {
+    let remarks: Vec<String> = [
+        (samples > 0).then(|| format!("ほかにサンプル{samples}冊。初めは隠しています")),
+        (skipped > 0).then(|| format!("読めなかった{skipped}件は飛ばしました")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let done = format!("{}から{count}冊を取り込みました", store.label());
+    if remarks.is_empty() {
+        done
     } else {
-        format!(
-            "{}から{count}冊を取り込みました（読めなかった{skipped}件は飛ばしました）",
-            store.label()
-        )
+        format!("{done}（{}）", remarks.join("。"))
     }
 }
 
 pub fn empty_shelf_message(filtered: bool) -> &'static str {
     if filtered {
-        "条件に合う本がありません。検索語や絞り込みを変えてください。"
+        "条件に合う本がありません。検索語や絞り込みを変えるか、「サンプルも表示」があれば押してください。"
     } else {
         "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。"
     }

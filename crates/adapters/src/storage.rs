@@ -2,7 +2,7 @@ use hondana_application::{LibraryRepository, RepositoryError};
 use hondana_domain::{DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store, StoreItemId, Title};
 use serde::{Deserialize, Serialize};
 
-use crate::import::authors_from_store;
+use crate::import::{authors_from_store, edition};
 use crate::reading_place::instead_of_sales_page;
 
 const STORAGE_VERSION: u32 = 1;
@@ -24,6 +24,12 @@ struct StoredHolding {
     open_url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     recent_rank: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    store_place: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    opened_here: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    sample: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +84,9 @@ fn to_stored(holding: &Holding) -> StoredHolding {
         percent_read: holding.percent_read().map(Percent::value),
         open_url: holding.open_url().as_str().to_owned(),
         recent_rank: holding.recent_rank(),
+        store_place: holding.store_place(),
+        opened_here: holding.opened_here(),
+        sample: holding.marked_by_store(),
     }
 }
 
@@ -93,6 +102,9 @@ fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
         percent_read: stored.percent_read.map(Percent::new).transpose()?,
         open_url: HttpsUrl::parse(&open_url)?,
         recent_rank: stored.recent_rank,
+        store_place: stored.store_place,
+        opened_here: stored.opened_here,
+        edition: edition(stored.sample),
     })?)
 }
 
@@ -118,11 +130,7 @@ pub fn library_from_json(json: &str) -> Result<Library, StorageError> {
         .into_iter()
         .map(from_stored)
         .collect::<Result<Vec<_>, _>>()?;
-    let mut library = Library::default();
-    for store in Store::ALL {
-        library.replace_store(store, holdings.iter().filter(|h| h.store() == store).cloned().collect());
-    }
-    Ok(library)
+    Ok(Library::restore(holdings))
 }
 
 #[derive(Debug, Default)]

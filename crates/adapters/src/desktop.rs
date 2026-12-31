@@ -1,15 +1,18 @@
 use hondana_domain::{HttpsUrl, Store, official_store_link};
 use serde::Deserialize;
 
-use crate::import::is_kobo_id;
+use crate::import::is_listed_id;
 use crate::store_for_origin;
 
+mod reader;
 mod update;
 mod wait;
 
 pub use update::{
     UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease, update_manifest, update_platform, updater_pubkey,
 };
+
+pub use reader::{ReaderErrand, ReaderWindowMove, judge_reader_look, reader_window_move};
 
 pub use wait::{
     CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, MAX_READER_CHECKS, READER_POLL, ReaderWait,
@@ -18,9 +21,24 @@ pub use wait::{
 
 pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
 
+pub const READER_LOOK_SCRIPT: &str = include_str!("../../../bookmarklet/reader-look.js");
 pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";
-pub const KOBO_READER_WINDOW: &str = "store-kobo-reader";
-pub const KINDLE_READER_WINDOW: &str = "store-kindle-reader";
+
+pub fn reader_window_label(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "store-kindle-reader",
+        Store::Kobo => "store-kobo-reader",
+        Store::Honto => "store-honto-reader",
+    }
+}
+
+pub const WAITING_READERS: [Store; 2] = [Store::Kobo, Store::Honto];
+
+pub fn waiting_reader_store(label: &str) -> Option<Store> {
+    WAITING_READERS
+        .into_iter()
+        .find(|store| reader_window_label(*store) == label)
+}
 
 pub fn kindle_reader_link(raw: &str) -> Result<HttpsUrl, CollectError> {
     official_store_link(raw)
@@ -61,6 +79,7 @@ pub fn read_page_state(store: Store, raw: &str) -> PageState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Probe {
     Waiting,
+    LoginNeeded,
     Done(String),
     Failed(String),
 }
@@ -120,6 +139,7 @@ pub fn read_probe(raw: &str) -> Probe {
     };
     match (dto.state.as_str(), dto.payload, dto.message) {
         ("done", Some(payload), _) => Probe::Done(payload),
+        ("login", _, _) => Probe::LoginNeeded,
         ("failed", _, Some(message)) => Probe::Failed(message),
         _ => Probe::Waiting,
     }
@@ -141,13 +161,22 @@ pub fn store_collector(store: Store) -> String {
 }
 
 const KOBO_READER_SOURCE: &str = include_str!("../../../bookmarklet/kobo-reader.js");
+const HONTO_READER_SOURCE: &str = include_str!("../../../bookmarklet/honto-reader.js");
 
-pub fn kobo_reader_program(book_id: &str) -> Result<String, CollectError> {
-    if !is_kobo_id(book_id) {
+pub fn reader_program(store: Store, book_id: &str) -> Result<String, CollectError> {
+    if !is_listed_id(store, book_id) {
         return Err(CollectError::UnknownBook);
     }
-    let sources = [COMMON_SOURCE, DESKTOP_SOURCE, KOBO_READER_SOURCE].concat();
+    let (source, open) = match store {
+        Store::Kindle => return Err(CollectError::UnknownBook),
+        Store::Kobo => (KOBO_READER_SOURCE, "hondanaOpenKoboBook(window,hondanaKoboReaderEnv()"),
+        Store::Honto => (
+            HONTO_READER_SOURCE,
+            "hondanaOpenHontoBook(window,hondanaHontoReaderEnv()",
+        ),
+    };
+    let sources = [COMMON_SOURCE, DESKTOP_SOURCE, source].concat();
     Ok(format!(
-        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);hondanaOpenKoboBook(window,hondanaKoboReaderEnv(),\"{book_id}\");}})()"
+        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);{open},\"{book_id}\");}})()"
     ))
 }

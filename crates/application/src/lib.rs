@@ -1,5 +1,5 @@
 use hondana_domain::{
-    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange, ViewQuery, group_entries,
+    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange, StoreItemId, ViewQuery, group_entries,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +33,38 @@ pub fn import_holdings<R: LibraryRepository>(
     library.replace_store(store, holdings);
     repository.save(&library)?;
     Ok(library.count(store))
+}
+
+fn save_if_changed<R: LibraryRepository>(
+    repository: &mut R,
+    change: impl FnOnce(&mut Library),
+) -> Result<bool, RepositoryError> {
+    let before = repository.load()?;
+    let mut library = before.clone();
+    change(&mut library);
+    let changed = library != before;
+    if changed {
+        repository.save(&library)?;
+    }
+    Ok(changed)
+}
+
+pub fn refresh_known_books<R: LibraryRepository>(
+    repository: &mut R,
+    store: Store,
+    fresh: &[Holding],
+) -> Result<bool, RepositoryError> {
+    save_if_changed(repository, |library| library.refresh_known(store, fresh))
+}
+
+pub fn record_opening<R: LibraryRepository>(
+    repository: &mut R,
+    store: Store,
+    item: &StoreItemId,
+) -> Result<bool, RepositoryError> {
+    save_if_changed(repository, |library| {
+        library.mark_opened(store, item);
+    })
 }
 
 pub fn preview_import<R: LibraryRepository>(

@@ -56,6 +56,19 @@ test('never carries order or account details that the store page also sends', as
     }),
   });
   const payload = await hondanaCollectKindle(env);
-  assert.deepEqual(Object.keys(payload.items[0]).sort(), ['asin', 'authors', 'percentageRead', 'productUrl', 'readerUrl', 'title']);
+  assert.deepEqual(Object.keys(payload.items[0]).sort(), ['asin', 'authors', 'percentageRead', 'productUrl', 'readerUrl', 'sample', 'title']);
   assert.doesNotMatch(JSON.stringify(payload), /D01-0000000|2026-01-01|someone@example\.com/);
+});
+
+test('a sample is marked and a bought book is not', async () => {
+  const { env } = fakeEnv({
+    fetchJson: async () => ({
+      itemsList: [
+        { asin: 'B000000001', title: '買った本', resourceType: 'EBOOK', originType: 'PURCHASE' },
+        { asin: 'B000000002', title: '見本', resourceType: 'EBOOK_SAMPLE' },
+        { asin: 'B000000003', title: '印の無い本' },
+      ],
+    }),
+  });
+  assert.deepEqual((await hondanaCollectKindle(env)).items.map((i) => i.sample), [false, true, false]);
 });

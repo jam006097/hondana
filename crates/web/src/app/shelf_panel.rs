@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use hondana_adapters::presenter::{
     BundleModel, GROUPING_CHOICES, HelpTopic, SORT_CHOICES, ShelfItemModel, Words, counts_text, empty_shelf_message,
-    find_bundle, grouping_from_value, recent_row, shelf_item_model, shown_books, sort_from_value, store_filters,
+    find_bundle, grouping_from_value, recent_row, samples_toggle_label, shelf_item_model, shown_books, sort_from_value,
+    store_filters,
 };
 use hondana_application::{view_groups, view_shelf};
 use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
@@ -53,6 +54,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
     let store_filter = RwSignal::new(None::<Store>);
 
     let grouping = RwSignal::new(Grouping::default());
+    let show_samples = RwSignal::new(false);
 
     let items = Memo::new(move |_| {
         shelf.revision.track();
@@ -60,6 +62,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
             sort: sort.get(),
             store: store_filter.get(),
             search: search.get(),
+            show_samples: show_samples.get(),
         };
         let groups = shelf
             .repo
@@ -118,7 +121,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
                     counts_text(&shelf.library(), items.with(|list| shown_books(list)))
                 }}
             </p>
-            <Toolbar shelf=shelf search=search store_filter=store_filter grouping=grouping sort=sort />
+            <Toolbar shelf=shelf search=search store_filter=store_filter grouping=grouping sort=sort show_samples=show_samples />
             <Show when=move || !recent.with(Vec::is_empty)>
                 <div class="recent">
                     <h3 class="row-title">{Words::RECENT_HEADING}</h3>
@@ -162,7 +165,12 @@ fn Toolbar(
     store_filter: RwSignal<Option<Store>>,
     grouping: RwSignal<Grouping>,
     sort: RwSignal<SortKey>,
+    show_samples: RwSignal<bool>,
 ) -> impl IntoView {
+    let samples = move || {
+        shelf.revision.track();
+        samples_toggle_label(&shelf.library())
+    };
     view! {
         <div class="toolbar">
             <div class="search-field">
@@ -195,6 +203,24 @@ fn Toolbar(
                     </select>
                 </span>
             </div>
+            {move || {
+                samples()
+                    .map(|label| {
+                        view! {
+                            <div class="toolbar-group">
+                                <button
+                                    class="samples-toggle"
+                                    type="button"
+                                    aria-pressed=move || if show_samples.get() { "true" } else { "false" }
+                                    on:click=move |_| show_samples.update(|on| *on = !*on)
+                                >
+                                    {label}
+                                </button>
+                                <Help shelf=shelf topic=HelpTopic::Samples />
+                            </div>
+                        }
+                    })
+            }}
         </div>
     }
 }

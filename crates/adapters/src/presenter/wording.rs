@@ -18,14 +18,15 @@ impl StoreWindow {
         format!("{}にログイン（{APP_NAME}）", store.label())
     }
 
-    pub const READER_TITLE: &'static str = "楽天Kobo（電子書籍まとめ本棚）";
-    pub const KINDLE_READER_TITLE: &'static str = "Kindle（電子書籍まとめ本棚）";
+    pub fn reader_title(store: Store) -> String {
+        format!("{}（{APP_NAME}）", store.label())
+    }
 
     pub fn opening_book(store: Store) -> String {
         match store {
             Store::Kindle => String::from("Kindleで本を開いています…"),
             Store::Kobo => String::from("楽天Koboで本を開いています。準備に数秒かかることがあります…"),
-            Store::Honto => String::from("hontoの本棚を開いています…"),
+            Store::Honto => String::from("hontoで本を開いています。準備に数秒かかることがあります…"),
         }
     }
 

@@ -10,6 +10,18 @@ pub(crate) const BRACKETS: [(char, char); 7] = [
     ('《', '》'),
 ];
 const TRIAL_WORDS: [&str; 3] = ["無料", "試し読み", "お試し"];
+const SAMPLE_WORDS: [&str; 6] = ["お試し読み", "試し読み", "立ち読み", "お試し", "サンプル", "無料"];
+const WORDS_BESIDE_A_SAMPLE_WORD: [&str; 8] = ["期間限定", "増量", "特別", "電子", "まで", "版", "巻", "分"];
+const SAMPLE_OPENINGS: [&str; 3] = ["無料試し読み版", "無料お試し版", "試し読み版"];
+const SAMPLE_ENDINGS: [&str; 6] = [
+    "無料試し読み版",
+    "無料お試し版",
+    "試し読み版",
+    "お試し版",
+    "立ち読み版",
+    "サンプル版",
+];
+const QUOTES: (char, char) = ('「', '」');
 const COMICS_LABEL: &str = "コミックス";
 pub(crate) const NAME_SEPARATORS: [char; 2] = [':', '：'];
 const LABEL_BRACKETS: [char; 2] = [')', '）'];
@@ -52,6 +64,57 @@ fn trial_mark(text: &str) -> Option<(&str, &str)> {
                 .then_some((before, after))
         })
     })
+}
+
+fn names_a_sample(inside: &str) -> bool {
+    let mark: String = inside.chars().filter(|c| !c.is_whitespace()).collect();
+    let beside = SAMPLE_WORDS
+        .iter()
+        .fold(mark.clone(), |rest, word| rest.replace(word, ""));
+    let unexplained = WORDS_BESIDE_A_SAMPLE_WORD
+        .iter()
+        .fold(beside.clone(), |rest, word| rest.replace(word, ""));
+    beside != mark && unexplained.chars().all(is_part_of_a_date)
+}
+
+fn is_part_of_a_date(c: char) -> bool {
+    c.is_numeric() || "年月日/／".contains(c)
+}
+
+fn without_one_sample_mark(title: &str) -> Option<String> {
+    let bracketed = BRACKETS.iter().find_map(|(open, close)| {
+        title.match_indices(*open).find_map(|(at, _)| {
+            let (before, group) = title.split_at_checked(at)?;
+            let (inside, after) = group.strip_prefix(*open)?.split_once(*close)?;
+            names_a_sample(inside).then(|| format!("{before}{after}"))
+        })
+    });
+    bracketed
+        .or_else(|| {
+            SAMPLE_OPENINGS
+                .iter()
+                .find_map(|mark| title.strip_prefix(mark))
+                .map(str::to_owned)
+        })
+        .or_else(|| {
+            SAMPLE_ENDINGS
+                .iter()
+                .find_map(|mark| title.strip_suffix(mark))
+                .map(str::to_owned)
+        })
+        .map(|rest| rest.trim().to_owned())
+}
+
+pub(crate) fn full_version_title(title: &str) -> Option<String> {
+    let mut rest = without_one_sample_mark(title.trim())?;
+    while let Some(shorter) = without_one_sample_mark(&rest) {
+        rest = shorter;
+    }
+    let unquoted = rest
+        .strip_prefix(QUOTES.0)
+        .and_then(|inside| inside.strip_suffix(QUOTES.1))
+        .map(str::to_owned);
+    Some(unquoted.unwrap_or(rest))
 }
 
 pub(crate) fn without_trial_marks(title: &str) -> String {

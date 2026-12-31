@@ -1,6 +1,7 @@
 const HONDANA_KINDLE_HOST = 'read.amazon.co.jp';
 const HONDANA_KINDLE_PAGE_SIZE = 50;
 const HONDANA_KINDLE_MAX_PAGES = 400;
+const HONDANA_KINDLE_SAMPLE = /sample/i;
 
 function hondanaPickKindleItem(item) {
   return {
@@ -10,6 +11,7 @@ function hondanaPickKindleItem(item) {
     productUrl: item.productUrl,
     readerUrl: item.webReaderUrl,
     percentageRead: item.percentageRead,
+    sample: HONDANA_KINDLE_SAMPLE.test([item.resourceType, item.originType].join(' ')),
   };
 }
 

@@ -14,7 +14,7 @@ function storePage(url, replies) {
   window.fetch = async (request) => {
     fetched.push(request);
     const body = replies(request);
-    return { ok: true, status: 200, json: async () => body, text: async () => body };
+    return { ok: true, status: 200, url: new URL(request, url).href, json: async () => body, text: async () => body };
   };
   return { window, fetched };
 }

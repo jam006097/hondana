@@ -29,4 +29,9 @@ if command -v cargo-audit >/dev/null 2>&1; then
 else
   echo "== audit: cargo-audit がないので飛ばします（cargo install --locked cargo-audit）"
 fi
-echo "すべて緑"
+echo "== live check"; 
+if bash scripts/live-check-status.sh; then
+  echo "すべて緑"
+else
+  echo "コードの検証は緑。実物確認が済むまで「すべて緑」ではありません"
+fi

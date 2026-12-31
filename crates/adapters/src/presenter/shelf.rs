@@ -2,6 +2,7 @@ use hondana_domain::{Author, Bundle, Holding, Library, Percent, ShelfEntry, Shel
 
 use super::choices::store_value;
 
+const SAMPLE_MARK: &str = "サンプル";
 const STACKED_COVERS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -10,7 +11,8 @@ pub struct LinkModel {
     pub store_name: &'static str,
     pub href: String,
     pub css_class: &'static str,
-    pub kobo_book: Option<String>,
+    pub store: Store,
+    pub item_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -19,6 +21,7 @@ pub struct BookCardModel {
     pub authors: String,
     pub cover_src: Option<String>,
     pub progress: Option<String>,
+    pub sample_mark: Option<&'static str>,
     pub links: Vec<LinkModel>,
 }
 
@@ -66,7 +69,8 @@ fn link_model(holding: &Holding) -> LinkModel {
     LinkModel {
         label,
         store_name: store.label(),
-        kobo_book: (store == Store::Kobo).then(|| holding.item_id().as_str().to_owned()),
+        store,
+        item_id: holding.item_id().as_str().to_owned(),
         href: holding.open_url().as_str().to_owned(),
         css_class: store_class(store),
     }
@@ -93,6 +97,7 @@ pub fn card_model(entry: &ShelfEntry) -> BookCardModel {
         authors: author_names(entry),
         cover_src: entry.cover_url().map(|url| url.as_str().to_owned()),
         progress: reading_progress(entry),
+        sample_mark: entry.is_sample().then_some(SAMPLE_MARK),
         links: entry.holdings().iter().map(link_model).collect(),
     }
 }
@@ -131,8 +136,16 @@ pub fn missing_volumes_text(missing: &[u32]) -> Option<String> {
     })
 }
 
+fn bundle_count_label(bundle: &Bundle) -> String {
+    match (bundle.owned_count(), bundle.sample_count()) {
+        (owned, 0) => format!("{owned}冊"),
+        (0, samples) => format!("{SAMPLE_MARK} {samples}冊"),
+        (owned, samples) => format!("{owned}冊＋{SAMPLE_MARK} {samples}"),
+    }
+}
+
 fn bundle_model(bundle: &Bundle, authors: String, missing: Option<String>) -> ShelfItemModel {
-    let count_label = format!("{}冊", bundle.entries().len());
+    let count_label = bundle_count_label(bundle);
     let summary = if authors.is_empty() {
         count_label.clone()
     } else {
@@ -180,11 +193,22 @@ pub fn shown_books(items: &[ShelfItemModel]) -> usize {
         .sum()
 }
 
+fn sample_count_text(library: &Library) -> Option<String> {
+    let samples = library.sample_count();
+    (samples > 0).then(|| format!("{SAMPLE_MARK} {samples}冊"))
+}
+
+pub fn samples_toggle_label(library: &Library) -> Option<String> {
+    let samples = library.sample_count();
+    (samples > 0).then(|| format!("サンプルも表示 {samples}"))
+}
+
 pub fn counts_text(library: &Library, shown: usize) -> String {
     Store::ALL
         .into_iter()
         .filter(|store| library.count(*store) > 0)
         .map(|store| format!("{} {}冊", store.label(), library.count(store)))
+        .chain(sample_count_text(library))
         .chain(std::iter::once(format!("表示 {shown}冊")))
         .collect::<Vec<_>>()
         .join("・")

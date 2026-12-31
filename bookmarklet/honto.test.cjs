@@ -32,13 +32,14 @@ function seriesPage(volumes, { total, last }) {
   return `<p>${total} 件中 1 件～ ${last} 件を表示</p>${html}`;
 }
 
-function fakeEnv(reply) {
+function fakeEnv(reply, landed = (url) => url.pathname) {
   const fetched = [];
   const env = {
     hostname: 'honto.jp',
-    fetchDocument: async (path) => {
+    fetchPage: async (path) => {
       fetched.push(path);
-      return new JSDOM(`<!DOCTYPE html>${reply(new URL(path, 'https://honto.jp'))}`).window.document;
+      const url = new URL(path, 'https://honto.jp');
+      return { path: landed(url), document: new JSDOM(`<!DOCTYPE html>${reply(url)}`).window.document };
     },
   };
   return { env, fetched };
@@ -103,8 +104,14 @@ test('a row with an unknown link is passed on without an id so the app counts it
   assert.deepEqual(payload.items, [{ id: null, title: '形の違う本', authors: [], coverUrl: null }]);
 });
 
-test('a page without a shelf, such as the sign-in page, gives no books', async () => {
-  const { env, fetched } = fakeEnv(() => '<form>会員ID</form>');
+test('being sent to the sign-in page is told to the app', async () => {
+  const { env, fetched } = fakeEnv(() => '<form>会員ID</form>', () => '/reg/login.html');
+  assert.deepEqual(await hondanaCollectHonto(env), { loginNeeded: true });
+  assert.equal(fetched.length, 1);
+});
+
+test('a page without a shelf gives no books', async () => {
+  const { env, fetched } = fakeEnv(() => '<p>お知らせ</p>');
   assert.deepEqual((await hondanaCollectHonto(env)).items, []);
   assert.equal(fetched.length, 1);
 });

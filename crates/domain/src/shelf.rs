@@ -1,7 +1,6 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use crate::book_name::BookName;
-use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, StoreItemId, Title, Volume, normalize_text};
+use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume, normalize_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
@@ -16,6 +15,7 @@ pub struct ViewQuery {
     pub sort: SortKey,
     pub store: Option<Store>,
     pub search: String,
+    pub show_samples: bool,
 }
 
 pub(crate) type ReadingOrder = (String, Option<Volume>, String);
@@ -31,23 +31,43 @@ pub struct ShelfEntry {
 }
 
 impl ShelfEntry {
-    fn new(primary: Holding) -> Self {
+    pub(crate) fn new(primary: Holding) -> Self {
         Self {
             holdings: vec![primary.clone()],
             primary,
         }
     }
 
-    fn is_same_book(&self, other: &Holding) -> bool {
+    pub(crate) fn add(&mut self, holding: Holding) {
+        self.holdings.push(holding);
+    }
+
+    pub(crate) fn put_first(&mut self, store: Store) {
+        self.holdings.sort_by_key(|h| h.store() != store);
+    }
+
+    pub(crate) fn shares_an_author_with(&self, other: &Holding) -> bool {
+        let mine = self.author_keys();
+        let theirs = author_keys(other);
+        mine == theirs || !mine.is_disjoint(&theirs)
+    }
+
+    pub(crate) fn is_full_version_of(&self, sample: &Holding) -> bool {
+        sample.authors().is_empty() || self.shares_an_author_with(sample)
+    }
+
+    pub fn is_sample(&self) -> bool {
+        self.primary.is_sample()
+    }
+
+    pub(crate) fn is_same_book(&self, other: &Holding) -> bool {
         let title = normalize_text(other.title().as_str());
         let agrees_in_store = self
             .holdings
             .iter()
             .filter(|h| h.store() == other.store())
             .all(|h| normalize_text(h.title().as_str()) == title);
-        let mine = self.author_keys();
-        let theirs = author_keys(other);
-        agrees_in_store && (mine == theirs || !mine.is_disjoint(&theirs))
+        agrees_in_store && self.shares_an_author_with(other)
     }
 
     pub(crate) fn author_keys(&self) -> BTreeSet<String> {
@@ -93,7 +113,7 @@ impl ShelfEntry {
         self.holdings.iter().filter_map(Holding::recent_rank).min()
     }
 
-    fn sort_key(&self, sort: SortKey) -> (bool, u32, String, ReadingOrder) {
+    pub(crate) fn sort_key(&self, sort: SortKey) -> (bool, u32, String, ReadingOrder) {
         match sort {
             SortKey::Recent => {
                 let rank = self.recent_rank();
@@ -112,7 +132,7 @@ impl ShelfEntry {
         }
     }
 
-    fn matches(&self, query: &ViewQuery) -> bool {
+    pub(crate) fn matches(&self, query: &ViewQuery) -> bool {
         let in_store = query
             .store
             .is_none_or(|store| self.holdings.iter().any(|h| h.store() == store));
@@ -124,81 +144,5 @@ impl ShelfEntry {
                 .iter()
                 .any(|a| normalize_text(a.as_str()).contains(&needle));
         in_store && found
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct StoreChange {
-    pub added: usize,
-    pub gone: usize,
-}
-
-impl StoreChange {
-    pub fn has_new_books(self) -> bool {
-        self.added > 0
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Library {
-    by_store: BTreeMap<Store, Vec<Holding>>,
-}
-
-impl Library {
-    pub fn replace_store(&mut self, store: Store, holdings: Vec<Holding>) {
-        let own: Vec<Holding> = holdings.into_iter().filter(|h| h.store() == store).collect();
-        if own.is_empty() {
-            self.by_store.remove(&store);
-        } else {
-            self.by_store.insert(store, own);
-        }
-    }
-
-    pub fn count(&self, store: Store) -> usize {
-        self.by_store.get(&store).map_or(0, Vec::len)
-    }
-
-    pub fn change_for(&self, store: Store, fresh: &[Holding]) -> StoreChange {
-        let known: BTreeSet<&StoreItemId> = self.holdings(store).iter().map(Holding::item_id).collect();
-        let incoming: BTreeSet<&StoreItemId> = fresh
-            .iter()
-            .filter(|h| h.store() == store)
-            .map(Holding::item_id)
-            .collect();
-        StoreChange {
-            added: incoming.difference(&known).count(),
-            gone: known.difference(&incoming).count(),
-        }
-    }
-
-    pub fn holdings(&self, store: Store) -> &[Holding] {
-        self.by_store.get(&store).map_or(&[], Vec::as_slice)
-    }
-
-    fn books(&self) -> Vec<ShelfEntry> {
-        let mut books: Vec<ShelfEntry> = Vec::new();
-        let mut places: BTreeMap<BookName, Vec<usize>> = BTreeMap::new();
-        for holding in self.by_store.values().flatten() {
-            let place = books.len();
-            let known = places.entry(BookName::of(holding.title())).or_default();
-            let same = known
-                .iter()
-                .copied()
-                .find(|at| books.get(*at).is_some_and(|book| book.is_same_book(holding)));
-            if let Some(book) = same.and_then(|at| books.get_mut(at)) {
-                book.holdings.push(holding.clone());
-            } else {
-                known.push(place);
-                books.push(ShelfEntry::new(holding.clone()));
-            }
-        }
-        books
-    }
-
-    pub fn view(&self, query: &ViewQuery) -> Vec<ShelfEntry> {
-        let mut entries = self.books();
-        entries.retain(|entry| entry.matches(query));
-        entries.sort_by_cached_key(|entry| entry.sort_key(query.sort));
-        entries
     }
 }

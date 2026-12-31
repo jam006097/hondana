@@ -21,5 +21,6 @@
 | [0017](0017-speed.md) | 速さを測り、遅くなったら検査で止める |
 | [0018](0018-desktop-only.md) | Web版をやめてデスクトップ版だけにする |
 | [0019](0019-release-flow-and-windows.md) | 版作りはタグから Mac で行い、Windows でもビルドできるようにする |
+| [0020](0020-reader-recency-samples.md) | どのストアの本も読む窓で開き、読んだ順に並べ、サンプルは隠す |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

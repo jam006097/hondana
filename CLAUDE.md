@@ -17,8 +17,8 @@
 - デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 - 名前は「電子書籍まとめ本棚」（`presenter::APP_NAME`）。見た目は Apple 風のシンプルさ: 本棚が主役、半透明の上の帯、丸い部品、差し色1色（ADR-0012 と 2026-12-31 の改訂）。迷いそうな所には「？」（`HelpTopic`）を置き、説明は160字以内（ADR-0012）。
-- 本棚は最近開いた順で始める（ADR-0014）。デスクトップ版は本をアプリ内の窓ですぐ開き、新しく買った本は裏で確かめて「反映しますか？」と聞いてから保存する（ADR-0015）。
-- ストアは Kindle・楽天Kobo・honto の3つ（honto は ADR-0016、実物の確認待ち）。ストアを足す時は domain の `Store` から足し、コンパイラが示す所を全部埋める。
+- 本棚は最近開いた順で始める（ADR-0014）。アプリで開いた本はすぐ先頭へ。サンプルは初め隠し、買った本があれば出さない（ADR-0020）。デスクトップ版は本をアプリ内の窓ですぐ開き、新しく買った本は裏で確かめて「反映しますか？」と聞いてから保存する（ADR-0015）。
+- ストアは Kindle・楽天Kobo・honto の3つ（honto は ADR-0016・0020）。ストアを足す時は domain の `Store` から足し、コンパイラが示す所を全部埋める。
 - 速さは `scripts/speed.sh`（verify で実行）と `e2e/speed.test.cjs` の上限で守る。遅くなったら上限を緩めず、原因を直す（ADR-0017）。
 - 依存のライセンスは `about.toml` で認めた許容型だけ。依存が変わったら `bash scripts/licenses.sh` で一覧を作り直してコミットする（ADR-0013。verify が検出）。
 
@@ -30,6 +30,7 @@
 5. 設計判断をしたら `docs/adr/` に ADR を足す（`.claude/skills/adr`）。
 6. 失敗やレビュー指摘は、二度と起きないよう型・lint・テスト・`scripts/check-constraints.sh` のどれかで機械的に防ぐ（`.claude/skills/failure-to-guard`）。文章のルールを足すのは最後の手段。
 7. `bash scripts/verify.sh` が「すべて緑」になるまで完了と言わない。
+8. 読み方・開き方・窓を変えたら、Mac で `bash scripts/live-check.sh` を通し、別のサブエージェントの確認とレビューを受けてから完了と言う（ADR-0020、quality-gate の7・8）。
 
 ## 制約（Lauren Tan流: 文章より仕組みで守る）
 - コメント禁止。意図は名前・型・テストで表す（check-constraints が検出）。
@@ -59,6 +60,7 @@
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ストアの窓のJS, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
+- 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。アプリを閉じてから。書名は出さない）
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
 - 更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で、Ki の確認を取ってから。案内ページは `updates-site/`）
@@ -71,7 +73,7 @@
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル。`presenter/` に本棚・選択肢・知らせ・「？」・文言を分ける）。
 - `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・カード）に分ける。端末内保存は `device_storage.rs` だけが localStorage に触れる。`desktop_bridge.rs` が Tauri を呼ぶ。
-- `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
+- `crates/desktop`: Tauri の殻。コマンドは `build.rs` の AppManifest で宣言したものだけで、 `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
 - `crates/adapters/src/desktop.rs`: ストアの窓で動かす JS の組み立てと、結果の読み取り（`read_probe`）。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.cjs` が jsdom で実行して確かめる。
 - `bookmarklet/`: デスクトップ版のストアの窓で動く小さなJS（Node のテスト付き。名前は Web版の名残）。`common.js` が共通部分、`kindle.js` / `kobo.js` / `honto.js` が各ストアの一覧の読み方、`desktop.js` が結果を置く部分。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

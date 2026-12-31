@@ -267,3 +267,31 @@ fn honto_lists_come_only_from_honto_and_open_the_honto_bookshelf() {
     );
     assert_eq!(parse_from_store(Store::Kobo, json), Err(ImportError::OriginMismatch));
 }
+
+#[test]
+fn samples_are_told_apart_from_bought_books() {
+    for (store, id) in [("kobo", "id"), ("kindle", "asin")] {
+        let json = format!(
+            r#"{{"format":"hondana-import","version":1,"store":"{store}","items":[
+            {{"{id}":"B000000001","title":"買った本","sample":false}},
+            {{"{id}":"B000000002","title":"見本","sample":true}},
+            {{"{id}":"B000000003","title":"印の無い本"}}]}}"#
+        );
+        let result = hondana_adapters::parse_import(&json).unwrap();
+        assert_eq!((result.holdings.len(), result.samples()), (3, 1), "{store}");
+    }
+}
+
+#[test]
+fn the_number_of_samples_in_a_reply_is_counted() {
+    let reply = |samples: &[bool]| {
+        let items: Vec<_> = samples
+            .iter()
+            .zip(["a", "b", "c"])
+            .map(|(sample, id)| serde_json::json!({"id": id, "title": id, "sample": sample}))
+            .collect();
+        serde_json::json!({"format": "hondana-import", "version": 1, "store": "kobo", "items": items}).to_string()
+    };
+    assert_eq!(parse_import(&reply(&[false, false])).unwrap().samples(), 0);
+    assert_eq!(parse_import(&reply(&[true, false, true])).unwrap().samples(), 2);
+}

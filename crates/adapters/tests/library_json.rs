@@ -154,3 +154,56 @@ fn the_saved_shelf_keeps_no_order_or_account_details_from_the_store() {
         assert!(!saved.contains(detail), "{detail}");
     }
 }
+
+#[test]
+fn samples_stay_samples_after_saving() {
+    use hondana_domain::Store;
+    let mut library = hondana_domain::Library::default();
+    library.replace_store(
+        Store::Kobo,
+        vec![
+            hondana_testkit::kobo("a", "買った本").build().unwrap(),
+            hondana_testkit::kobo("s", "見本").sample().build().unwrap(),
+        ],
+    );
+    let json = hondana_adapters::library_to_json(&library);
+    assert_eq!(json.matches("sample").count(), 1);
+    assert_eq!(hondana_adapters::library_from_json(&json).unwrap(), library);
+}
+
+#[test]
+fn an_opening_the_store_has_not_caught_up_with_survives_a_restart() {
+    use hondana_domain::{Store, StoreItemId, ViewQuery};
+    let ordered = |id: &str, rank| hondana_testkit::kindle(id, id).recent(rank).build().unwrap();
+    let list = || vec![ordered("A", 0), ordered("B", 1), ordered("C", 2)];
+    let mut library = hondana_domain::Library::default();
+    library.replace_store(Store::Kindle, list());
+    library.mark_opened(Store::Kindle, &StoreItemId::parse("C").unwrap());
+    let json = hondana_adapters::library_to_json(&library);
+    let mut restarted = hondana_adapters::library_from_json(&json).unwrap();
+    assert_eq!(restarted, library);
+    restarted.refresh_known(Store::Kindle, &list());
+    assert_eq!(restarted.view(&ViewQuery::default())[0].title().as_str(), "C");
+}
+
+#[test]
+fn restarting_changes_nothing_on_a_shelf_with_books_opened_in_several_stores() {
+    use hondana_domain::{Store, StoreItemId};
+    use hondana_testkit::{honto, kindle, kobo};
+    let mut library = hondana_domain::Library::default();
+    let kindles = ["A", "B", "C"].map(|id| kindle(id, id));
+    let kobos = ["R", "S"].map(|id| kobo(id, id));
+    let ranked = |books: Vec<hondana_testkit::HoldingBuilder>| -> Vec<_> {
+        (0..).zip(books).map(|(n, b)| b.recent(n).build().unwrap()).collect()
+    };
+    library.replace_store(Store::Kindle, ranked(kindles.to_vec()));
+    library.replace_store(Store::Kobo, ranked(kobos.to_vec()));
+    library.replace_store(Store::Honto, vec![honto("1", "H").build().unwrap()]);
+    for (store, id) in [(Store::Kindle, "C"), (Store::Honto, "1"), (Store::Kobo, "S")] {
+        library.mark_opened(store, &StoreItemId::parse(id).unwrap());
+    }
+    let restart = |shelf| hondana_adapters::library_from_json(&hondana_adapters::library_to_json(shelf)).unwrap();
+    let once = restart(&library);
+    assert_eq!(once, library);
+    assert_eq!(restart(&once), library);
+}

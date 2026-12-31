@@ -45,10 +45,11 @@ fn row(group: &ShelfGroup) -> (String, usize, usize, usize) {
 }
 
 fn rows(library: &Library, grouping: Grouping) -> Vec<(String, usize, usize, usize)> {
-    group_entries(library.view(&ViewQuery::default()), grouping)
-        .iter()
-        .map(row)
-        .collect()
+    let query = ViewQuery {
+        show_samples: true,
+        ..ViewQuery::default()
+    };
+    group_entries(library.view(&query), grouping).iter().map(row).collect()
 }
 
 fn one(name: &str, books: usize, kindle: usize, kobo: usize) -> Vec<(String, usize, usize, usize)> {
@@ -114,7 +115,6 @@ fn different_books_never_become_one() {
         ("架空の冒険（１）", "架空の冒険（２）"),
         ("架空の冒険 カラー版 1 (架空コミックス)", "架空の冒険 モノクロ版 1"),
         ("架空の冒険 1", "架空の冒険【分冊版】　1"),
-        ("架空の冒険 1", "架空の冒険【期間限定無料】 1"),
         ("架空のゲーム〈原著第8版〉", "架空のゲーム〈原著第6版〉"),
         ("架空ガイド（2020年版）", "架空ガイド（2021年版）"),
         ("架空OS 11 入門", "架空OS 11 上級"),

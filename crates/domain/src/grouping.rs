@@ -32,6 +32,7 @@ impl Bundle {
         let owned: BTreeSet<u32> = self
             .entries
             .iter()
+            .filter(|entry| !entry.is_sample())
             .filter_map(|entry| entry.series().volume().and_then(crate::Volume::whole_number))
             .collect();
         let (Some(first), Some(last)) = (owned.first().copied(), owned.last().copied()) else {
@@ -47,8 +48,16 @@ impl Bundle {
     pub fn count(&self, store: Store) -> usize {
         self.entries
             .iter()
-            .filter(|entry| entry.stores().contains(&store))
+            .filter(|entry| !entry.is_sample() && entry.stores().contains(&store))
             .count()
+    }
+
+    pub fn sample_count(&self) -> usize {
+        self.entries.iter().filter(|entry| entry.is_sample()).count()
+    }
+
+    pub fn owned_count(&self) -> usize {
+        self.entries.len().saturating_sub(self.sample_count())
     }
 }
 

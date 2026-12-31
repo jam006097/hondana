@@ -164,7 +164,7 @@ test('a search with no match says so', async () => {
   const app = await openApp();
   await app.collect('kindle', twoKindleBooks);
   await app.input('input[type=search]', '存在しない本');
-  assert.equal(app.text('.empty'), '条件に合う本がありません。検索語や絞り込みを変えてください。');
+  assert.equal(app.text('.empty'), '条件に合う本がありません。検索語や絞り込みを変えるか、「サンプルも表示」があれば押してください。');
 });
 
 test('errors are shown differently from good news', async () => {

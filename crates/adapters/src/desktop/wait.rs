@@ -36,7 +36,7 @@ impl core::fmt::Display for CollectError {
             ),
             Self::LoginNeeded(store) => f.write_str(&StoreWindow::login_needed_notice(*store)),
             Self::LoginNeededToRead(store) => f.write_str(&StoreWindow::login_to_read_notice(*store)),
-            Self::UnknownBook => f.write_str("この本を開けませんでした。楽天Koboから読み込み直してください"),
+            Self::UnknownBook => f.write_str("この本を開けませんでした。ストアから読み込み直してください"),
             Self::PageTooSlow => f.write_str("ストアのページが時間内に開きませんでした。もう一度押してください"),
             Self::TooSlow => f.write_str("本棚の読み込みが時間内に終わりませんでした。もう一度押してください"),
             Self::OnPage(message) => f.write_str(message),
@@ -120,16 +120,22 @@ impl LibraryWait {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollectWait {
+    store: Store,
     probes: u32,
 }
 
 impl CollectWait {
+    pub fn new(store: Store) -> Self {
+        Self { store, probes: 0 }
+    }
+
     pub fn observe(&mut self, probe: Probe) -> Step<String> {
         self.probes = self.probes.saturating_add(1);
         match probe {
             Probe::Done(payload) => Step::Proceed(payload),
+            Probe::LoginNeeded => Step::Stop(CollectError::LoginNeeded(self.store)),
             Probe::Failed(message) => Step::Stop(CollectError::OnPage(message)),
             Probe::Waiting if self.probes >= MAX_PROBES => Step::Stop(CollectError::TooSlow),
             Probe::Waiting => Step::KeepWaiting,
@@ -137,16 +143,22 @@ impl CollectWait {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReaderWait {
+    store: Store,
     checks: u32,
 }
 
 impl ReaderWait {
+    pub fn new(store: Store) -> Self {
+        Self { store, checks: 0 }
+    }
+
     pub fn observe(&mut self, state: PageState, probe: Probe) -> Step<()> {
         self.checks = self.checks.saturating_add(1);
         match (state, probe) {
             (PageState::Elsewhere, _) => Step::Proceed(()),
+            (_, Probe::LoginNeeded) => Step::Stop(CollectError::LoginNeeded(self.store)),
             (_, Probe::Failed(message)) => Step::Stop(CollectError::OnPage(message)),
             _ if self.checks >= MAX_READER_CHECKS => Step::Stop(CollectError::PageTooSlow),
             _ => Step::KeepWaiting,

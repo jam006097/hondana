@@ -12,8 +12,8 @@
     "allow-collect-from-store",
     "allow-peek-store",
     "allow-open-kindle-book",
-    "allow-prepare-kobo-reader",
-    "allow-open-kobo-book",
+    "allow-prepare-reader",
+    "allow-open-in-reader",
     "allow-check-for-update",
     "allow-install-update"
   ]

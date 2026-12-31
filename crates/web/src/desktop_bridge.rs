@@ -5,10 +5,10 @@ use wasm_bindgen_futures::JsFuture;
 
 const OPEN_STORE_WINDOW: &str = "open_store_window";
 const COLLECT_FROM_STORE: &str = "collect_from_store";
-const OPEN_KOBO_BOOK: &str = "open_kobo_book";
+const OPEN_IN_READER: &str = "open_in_reader";
 const OPEN_KINDLE_BOOK: &str = "open_kindle_book";
 const PEEK_STORE: &str = "peek_store";
-const PREPARE_KOBO_READER: &str = "prepare_kobo_reader";
+const PREPARE_READER: &str = "prepare_reader";
 const OPEN_STORE_PAGE: &str = "open_store_page";
 const CHECK_FOR_UPDATE: &str = "check_for_update";
 const INSTALL_UPDATE: &str = "install_update";
@@ -27,9 +27,11 @@ fn invoke_function() -> Option<Function> {
     property(&core, "invoke")?.dyn_into::<Function>().ok()
 }
 
-fn one_argument(name: &str, value: &str) -> Object {
+fn arguments(named: &[(&str, &str)]) -> Object {
     let args = Object::new();
-    let _set = Reflect::set(&args, &JsValue::from_str(name), &JsValue::from_str(value));
+    for (name, value) in named {
+        let _set = Reflect::set(&args, &JsValue::from_str(name), &JsValue::from_str(value));
+    }
     args
 }
 
@@ -40,9 +42,9 @@ async fn settle(reply: Result<JsValue, JsValue>) -> Result<JsValue, String> {
         .map_err(|error| error.as_string().unwrap_or_else(|| NO_REPLY.to_owned()))
 }
 
-async fn call(command: &str, name: &str, value: &str) -> Result<JsValue, String> {
+async fn call(command: &str, named: &[(&str, &str)]) -> Result<JsValue, String> {
     let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
-    settle(invoke.call2(&JsValue::NULL, &JsValue::from_str(command), &one_argument(name, value))).await
+    settle(invoke.call2(&JsValue::NULL, &JsValue::from_str(command), &arguments(named))).await
 }
 
 async fn call_without_arguments(command: &str) -> Result<JsValue, String> {
@@ -59,33 +61,35 @@ pub async fn install_update() -> Result<(), String> {
 }
 
 pub async fn open_store_window(store_code: &str) -> Result<(), String> {
-    call(OPEN_STORE_WINDOW, "store", store_code).await.map(|_| ())
+    call(OPEN_STORE_WINDOW, &[("store", store_code)]).await.map(|_| ())
 }
 
 pub async fn collect_from_store(store_code: &str) -> Result<String, String> {
-    call(COLLECT_FROM_STORE, "store", store_code)
+    call(COLLECT_FROM_STORE, &[("store", store_code)])
         .await?
         .as_string()
         .ok_or_else(|| NO_REPLY.to_owned())
 }
 
 pub async fn peek_store(store_code: &str) -> Result<String, String> {
-    call(PEEK_STORE, "store", store_code)
+    call(PEEK_STORE, &[("store", store_code)])
         .await?
         .as_string()
         .ok_or_else(|| NO_REPLY.to_owned())
 }
 
 pub async fn open_kindle_book(url: &str) -> Result<(), String> {
-    call(OPEN_KINDLE_BOOK, "url", url).await.map(|_| ())
+    call(OPEN_KINDLE_BOOK, &[("url", url)]).await.map(|_| ())
 }
 
-pub async fn prepare_kobo_reader() {
-    let _ready = call_without_arguments(PREPARE_KOBO_READER).await;
+pub async fn prepare_reader(store_code: &str) {
+    let _ready = call(PREPARE_READER, &[("store", store_code)]).await;
 }
 
-pub async fn open_kobo_book(book_id: &str) -> Result<(), String> {
-    call(OPEN_KOBO_BOOK, "id", book_id).await.map(|_| ())
+pub async fn open_in_reader(store_code: &str, book_id: &str) -> Result<(), String> {
+    call(OPEN_IN_READER, &[("store", store_code), ("id", book_id)])
+        .await
+        .map(|_| ())
 }
 
 pub fn open_store_page(url: &str) {
@@ -93,6 +97,6 @@ pub fn open_store_page(url: &str) {
     let _pending = invoke.call2(
         &JsValue::NULL,
         &JsValue::from_str(OPEN_STORE_PAGE),
-        &one_argument("url", url),
+        &arguments(&[("url", url)]),
     );
 }

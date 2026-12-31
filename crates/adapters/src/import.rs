@@ -1,4 +1,4 @@
-use hondana_domain::{Author, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
+use hondana_domain::{Author, Edition, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -45,6 +45,12 @@ pub struct ImportResult {
     pub store: Store,
     pub holdings: Vec<Holding>,
     pub skipped: usize,
+}
+
+impl ImportResult {
+    pub fn samples(&self) -> usize {
+        self.holdings.iter().filter(|h| h.is_sample()).count()
+    }
 }
 
 #[derive(Deserialize)]
@@ -98,6 +104,8 @@ struct KindleItem {
     product_url: Option<String>,
     reader_url: Option<String>,
     percentage_read: Option<f64>,
+    #[serde(default)]
+    sample: bool,
 }
 
 #[derive(Deserialize)]
@@ -107,6 +115,8 @@ struct ListedItem {
     title: String,
     authors: Option<AuthorsField>,
     cover_url: Option<String>,
+    #[serde(default)]
+    sample: bool,
 }
 
 pub fn store_for_origin(origin: &str) -> Option<Store> {
@@ -178,7 +188,7 @@ fn is_asin(raw: &str) -> bool {
     raw.len() == ASIN_LENGTH && raw.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
-pub(crate) fn is_kobo_id(raw: &str) -> bool {
+fn is_kobo_id(raw: &str) -> bool {
     !raw.is_empty() && raw.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
@@ -186,11 +196,15 @@ fn is_honto_id(raw: &str) -> bool {
     !raw.is_empty() && raw.len() <= HONTO_ID_MAX_LENGTH && raw.chars().all(|c| c.is_ascii_digit())
 }
 
-fn is_listed_id(store: Store, raw: &str) -> bool {
+pub(crate) fn is_listed_id(store: Store, raw: &str) -> bool {
     match store {
         Store::Honto => is_honto_id(raw),
         Store::Kindle | Store::Kobo => is_kobo_id(raw),
     }
+}
+
+pub(crate) fn edition(sample: bool) -> Edition {
+    if sample { Edition::Sample } else { Edition::Owned }
 }
 
 fn to_percent(raw: f64) -> Option<Percent> {
@@ -214,6 +228,9 @@ fn kindle_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
         cover_url: official_cover(Store::Kindle, item.product_url),
         percent_read: item.percentage_read.and_then(to_percent),
         recent_rank,
+        store_place: None,
+        opened_here: false,
+        edition: edition(item.sample),
     })
     .ok()
 }
@@ -232,6 +249,9 @@ fn listed_holding(store: Store, raw: Value, recent_rank: Option<u32>) -> Option<
         cover_url: official_cover(store, item.cover_url),
         percent_read: None,
         recent_rank,
+        store_place: None,
+        opened_here: false,
+        edition: edition(item.sample),
     })
     .ok()
 }

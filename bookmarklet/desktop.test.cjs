@@ -81,10 +81,17 @@ test('an honto page with no book rows is reported instead of emptying the honto 
   const { JSDOM } = require('jsdom');
   const { HONDANA_HONTO_SPEC } = require('./honto.js');
   const page = {};
-  const signIn = new JSDOM('<!DOCTYPE html><form>会員ID</form>').window.document;
-  const env = { hostname: 'honto.jp', pathname: '/my.html', fetchDocument: async () => signIn };
+  const notice = new JSDOM('<!DOCTYPE html><p>お知らせ</p>').window.document;
+  const env = { hostname: 'honto.jp', pathname: '/my.html', fetchPage: async () => ({ path: '/my/shelf.html', document: notice }) };
   assert.equal(await hondanaCollectForDesktop(page, env, HONDANA_HONTO_SPEC), 'failed');
   const probe = JSON.parse(hondanaDesktopProbe(page));
   assert.equal(probe.state, 'failed');
   assert.match(probe.message, /ログイン/);
+});
+
+test('a store that asks to sign in again is reported as such, not as a failure', async () => {
+  const page = {};
+  const spec = { isLibraryPage: () => true, collect: async () => ({ loginNeeded: true }) };
+  assert.equal(await hondanaCollectForDesktop(page, {}, spec), 'login');
+  assert.equal(JSON.parse(hondanaDesktopProbe(page)).state, 'login');
 });

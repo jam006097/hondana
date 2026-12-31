@@ -50,6 +50,7 @@ test('keeps only what the shelf shows and no sales page link', async () => {
     title: '架空の本 第1巻',
     authors: '山田 太郎／佐藤 花子',
     coverUrl: 'https://tshop.r10s.jp/x.jpg',
+    sample: false,
   });
 });
 
@@ -65,7 +66,7 @@ test('stops when the list has no items', async () => {
   assert.equal(calls.fetched.length, 1);
 });
 
-test('asks for the most recently updated books first and says the list is in that order', async () => {
+test('asks for the most recently viewed books first and says the list is in that order', async () => {
   const { env, calls } = fakeEnv();
   const payload = await hondanaCollectKobo(env);
   assert.ok(calls.fetched.every((path) => new URLSearchParams(path.split('?')[1]).get('sort') === '2'));
@@ -75,4 +76,16 @@ test('asks for the most recently updated books first and says the list is in tha
 test('works only on the Kobo library page', () => {
   assert.equal(HONDANA_KOBO_SPEC.isLibraryPage({ hostname: 'books.rakuten.co.jp', pathname: LIBRARY_PATH }), true);
   assert.equal(HONDANA_KOBO_SPEC.isLibraryPage({ hostname: 'books.rakuten.co.jp', pathname: '/rk/a1b2c3/' }), false);
+});
+
+test('reads bought books and previews in one list and marks the previews', async () => {
+  const { env, calls } = fakeEnv({
+    fetchJson: async (path) => {
+      calls.fetched.push(path);
+      return page([{ productId: 'a', title: '買った本', previewFlg: '0' }, { productId: 'b', title: '見本', previewFlg: '1' }, { productId: 'c', title: '見本2', previewFlg: 1 }], 3, 3);
+    },
+  });
+  const payload = await hondanaCollectKobo(env);
+  assert.equal(new URLSearchParams(calls.fetched[0].split('?')[1]).get('pv'), '0');
+  assert.deepEqual(payload.items.map((i) => i.sample), [false, true, true]);
 });

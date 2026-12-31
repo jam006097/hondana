@@ -13,6 +13,9 @@ fn draft(store: Store, open_url: &str, cover_url: Option<&str>) -> HoldingDraft 
         percent_read: None,
         open_url: HttpsUrl::parse(open_url).unwrap(),
         recent_rank: None,
+        store_place: None,
+        opened_here: false,
+        edition: hondana_domain::Edition::Owned,
     }
 }
 

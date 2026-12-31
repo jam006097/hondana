@@ -1,3 +1,4 @@
+use crate::decoration::full_version_title;
 use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title};
 
 const KINDLE_READER_HOST: &str = "read.amazon.co.jp";
@@ -55,6 +56,13 @@ pub fn official_store_link(raw: &str) -> Option<HttpsUrl> {
         .filter(|url| Store::ALL.iter().any(|store| store.is_official_link(url)))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Edition {
+    #[default]
+    Owned,
+    Sample,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldingDraft {
     pub store: Store,
@@ -65,10 +73,23 @@ pub struct HoldingDraft {
     pub percent_read: Option<Percent>,
     pub open_url: HttpsUrl,
     pub recent_rank: Option<u32>,
+    pub store_place: Option<u32>,
+    pub opened_here: bool,
+    pub edition: Edition,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Holding(HoldingDraft);
+pub struct Holding {
+    draft: HoldingDraft,
+    titled_as_sample: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Standing {
+    pub(crate) recent_rank: Option<u32>,
+    pub(crate) store_place: Option<u32>,
+    pub(crate) opened_here: bool,
+}
 
 impl Holding {
     pub fn new(draft: HoldingDraft) -> Result<Self, DomainError> {
@@ -82,38 +103,81 @@ impl Holding {
         {
             return Err(DomainError::ForeignCover);
         }
-        Ok(Self(draft))
+        Ok(Self {
+            titled_as_sample: full_version_title(draft.title.as_str()).is_some(),
+            draft,
+        })
     }
 
     pub fn store(&self) -> Store {
-        self.0.store
+        self.draft.store
     }
 
     pub fn item_id(&self) -> &StoreItemId {
-        &self.0.item_id
+        &self.draft.item_id
     }
 
     pub fn title(&self) -> &Title {
-        &self.0.title
+        &self.draft.title
     }
 
     pub fn authors(&self) -> &[Author] {
-        &self.0.authors
+        &self.draft.authors
     }
 
     pub fn cover_url(&self) -> Option<&HttpsUrl> {
-        self.0.cover_url.as_ref()
+        self.draft.cover_url.as_ref()
     }
 
     pub fn percent_read(&self) -> Option<Percent> {
-        self.0.percent_read
+        self.draft.percent_read
     }
 
     pub fn open_url(&self) -> &HttpsUrl {
-        &self.0.open_url
+        &self.draft.open_url
     }
 
     pub fn recent_rank(&self) -> Option<u32> {
-        self.0.recent_rank
+        self.draft.recent_rank
+    }
+
+    pub fn store_place(&self) -> Option<u32> {
+        self.draft.store_place
+    }
+
+    pub fn opened_here(&self) -> bool {
+        self.draft.opened_here
+    }
+
+    pub fn marked_by_store(&self) -> bool {
+        self.draft.edition == Edition::Sample
+    }
+
+    pub fn is_sample(&self) -> bool {
+        self.titled_as_sample || self.marked_by_store()
+    }
+
+    pub(crate) fn standing(&self) -> Standing {
+        Standing {
+            recent_rank: self.draft.recent_rank,
+            store_place: self.draft.store_place,
+            opened_here: self.draft.opened_here,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn standing_at(mut self, standing: Standing) -> Self {
+        self.set_standing(standing);
+        self
+    }
+
+    pub(crate) fn set_standing(&mut self, standing: Standing) {
+        self.draft.recent_rank = standing.recent_rank;
+        self.draft.store_place = standing.store_place;
+        self.draft.opened_here = standing.opened_here;
+    }
+
+    pub(crate) fn set_rank(&mut self, rank: u32) {
+        self.draft.recent_rank = Some(rank);
     }
 }

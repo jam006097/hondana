@@ -10,6 +10,7 @@ pub enum HelpTopic {
     Login,
     Grouping,
     StoreFilter,
+    Samples,
     OpenBook,
     Saving,
     Clear,
@@ -17,11 +18,12 @@ pub enum HelpTopic {
 }
 
 impl HelpTopic {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Import,
         Self::Login,
         Self::Grouping,
         Self::StoreFilter,
+        Self::Samples,
         Self::OpenBook,
         Self::Saving,
         Self::Clear,
@@ -32,7 +34,13 @@ impl HelpTopic {
         match self {
             Self::Login => Some("ログインについて"),
             Self::Privacy => Some("安心して使えるしくみ"),
-            Self::Import | Self::Grouping | Self::StoreFilter | Self::OpenBook | Self::Saving | Self::Clear => None,
+            Self::Import
+            | Self::Grouping
+            | Self::StoreFilter
+            | Self::Samples
+            | Self::OpenBook
+            | Self::Saving
+            | Self::Clear => None,
         }
     }
 
@@ -42,6 +50,7 @@ impl HelpTopic {
             Self::Login => "login",
             Self::Grouping => "grouping",
             Self::StoreFilter => "store-filter",
+            Self::Samples => "samples",
             Self::OpenBook => "open-book",
             Self::Saving => "saving",
             Self::Clear => "clear",
@@ -55,6 +64,7 @@ impl HelpTopic {
             Self::Login => "ログイン",
             Self::Grouping => "まとめ方",
             Self::StoreFilter => "ストアの絞り込み",
+            Self::Samples => "サンプル",
             Self::OpenBook => "本の開き方",
             Self::Saving => "保存",
             Self::Clear => "本棚を空にする",
@@ -87,8 +97,11 @@ impl HelpTopic {
             Self::StoreFilter => {
                 "どのストアの本を出すかを選びます。数字はそのストアで持っている冊数です。両方で持っている本は1枚のカードにまとまります。"
             }
+            Self::Samples => {
+                "試し読みや期間限定無料の本は、初めは隠しています。押すと本棚に出ます。同じ本を買っていれば、買った本だけを出します。"
+            }
             Self::OpenBook => {
-                "表紙を押すと、アプリの中でその本がすぐ開きます。楽天Koboは準備に数秒かかることがあります。両方で持っている本は下のボタンで選べます。"
+                "表紙を押すと、アプリの中でその本がすぐ開き、本棚の先頭に来ます。楽天Koboとhontoは準備に数秒かかることがあります。両方で持っている本は下のボタンで選べます。"
             }
             Self::Saving => {
                 "オンにすると本の一覧をこのパソコンに保存し、次に起動したときもすぐ並びます。オフにすると保存した一覧を消します。外へは送りません。"

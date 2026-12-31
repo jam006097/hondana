@@ -54,7 +54,7 @@ fn a_page_that_never_finishes_loading_gives_up() {
 
 #[test]
 fn a_finished_collection_hands_over_the_list() {
-    let mut wait = CollectWait::default();
+    let mut wait = CollectWait::new(Store::Honto);
     assert_eq!(wait.observe(Probe::Waiting), Step::KeepWaiting);
     assert_eq!(
         wait.observe(Probe::Done("{}".to_owned())),
@@ -64,7 +64,7 @@ fn a_finished_collection_hands_over_the_list() {
 
 #[test]
 fn a_failure_on_the_page_is_passed_on() {
-    let mut wait = CollectWait::default();
+    let mut wait = CollectWait::new(Store::Honto);
     assert_eq!(
         wait.observe(Probe::Failed("取り込めませんでした: HTTP 401".to_owned())),
         Step::Stop(CollectError::OnPage("取り込めませんでした: HTTP 401".to_owned()))
@@ -73,7 +73,7 @@ fn a_failure_on_the_page_is_passed_on() {
 
 #[test]
 fn a_collection_that_never_finishes_gives_up() {
-    let mut wait = CollectWait::default();
+    let mut wait = CollectWait::new(Store::Honto);
     let steps: Vec<Step<String>> = (0..MAX_PROBES).map(|_| wait.observe(Probe::Waiting)).collect();
     assert_eq!(steps.last(), Some(&Step::Stop(CollectError::TooSlow)));
     assert!(steps[..steps.len() - 1].iter().all(|s| *s == Step::KeepWaiting));
@@ -146,4 +146,13 @@ fn a_reply_lost_while_the_page_changes_is_not_a_closed_window() {
     assert_eq!(read_page_state(Store::Kobo, &lost), PageState::Loading);
     assert_eq!(page_reply(None, false), Err(CollectError::WindowGone));
     assert_eq!(page_reply(Some("42".to_owned()), true), Ok("42".to_owned()));
+}
+
+#[test]
+fn an_expired_sign_in_found_on_the_page_asks_to_log_in() {
+    let mut wait = CollectWait::new(Store::Honto);
+    assert_eq!(
+        wait.observe(Probe::LoginNeeded),
+        Step::Stop(CollectError::LoginNeeded(Store::Honto))
+    );
 }

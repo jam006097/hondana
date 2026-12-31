@@ -17,10 +17,14 @@ function hondanaBrowserEnv() {
     pathname: window.location.pathname,
     document: window.document,
     fetchJson: (path) => hondanaFetchOk(path).then((response) => response.json()),
-    fetchDocument: (path) =>
-      hondanaFetchOk(path)
-        .then((response) => response.text())
-        .then((html) => new window.DOMParser().parseFromString(html, 'text/html')),
+    fetchPage: async (path) => {
+      const response = await hondanaFetchOk(path);
+      const html = await response.text();
+      return {
+        path: new URL(response.url, window.location.href).pathname,
+        document: new window.DOMParser().parseFromString(html, 'text/html'),
+      };
+    },
   };
 }
 
