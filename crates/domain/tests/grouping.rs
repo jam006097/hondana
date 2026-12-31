@@ -142,3 +142,25 @@ fn grouping_can_be_turned_off() {
         vec![row("-", &["架空の冒険 1"]), row("-", &["架空の冒険 2"])]
     );
 }
+
+#[test]
+fn kanji_and_arabic_volumes_line_up_in_one_series() {
+    let shelf = library(&[
+        ("第三集: 『夜の話 他』 架空の生活 (Japanese Edition)", &["山田"]),
+        ("第一集: 「朝の話 他」 架空の生活 (Japanese Edition)", &["山田"]),
+        ("架空の生活 十", &["山田"]),
+        ("第2集: 「昼の話 他」 架空の生活 (Japanese Edition)", &["山田"]),
+    ]);
+    assert_eq!(
+        grouped(&shelf, &ViewQuery::default(), Grouping::Series),
+        vec![row(
+            "架空の生活",
+            &[
+                "第一集: 「朝の話 他」 架空の生活 (Japanese Edition)",
+                "第2集: 「昼の話 他」 架空の生活 (Japanese Edition)",
+                "第三集: 『夜の話 他』 架空の生活 (Japanese Edition)",
+                "架空の生活 十",
+            ]
+        )]
+    );
+}

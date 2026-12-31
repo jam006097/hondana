@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::series::BookName;
+use crate::book_name::BookName;
 use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume, normalize_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

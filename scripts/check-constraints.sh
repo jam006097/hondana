@@ -99,4 +99,9 @@ updater_dangerous=$(grep -nE '"(dangerous[A-Za-z]*|allowDowngrades)"' crates/des
 gnu_only_hits=$(grep -nE 'cp --parents|sed -i|readlink -f|grep -[a-zA-Z]*P' scripts/*.sh | grep -vE '^scripts/check-constraints(-selftest)?\.sh:' || true)
 [ -z "$gnu_only_hits" ] || report "スクリプトは Mac でも動く書き方にする（Linux 専用の cp --parents・sed -i・readlink -f・grep -P を使わない）: $gnu_only_hits"
 
+requirement_tests=$(grep -E '^\| [A-Z][0-9]+ ' docs/domain/*.md 2>/dev/null | grep -oE '`[a-z0-9]+(_[a-z0-9]+){2,}`' | tr -d '`' | sort -u || true)
+for requirement_test in $requirement_tests; do
+  grep -rqE "fn ${requirement_test}\(" crates/*/tests || report "docs/domain の要件が指すテストが無い: $requirement_test"
+done
+
 exit $fail
