@@ -24,5 +24,6 @@
 | [0020](0020-reader-recency-samples.md) | どのストアの本も読む窓で開き、読んだ順に並べ、サンプルは隠す |
 | [0021](0021-refresh-button.md) | 本棚の自動確認をやめ、「一覧を更新」ボタンにする |
 | [0022](0022-proprietary-license.md) | 自分のコードは非公開・全権利保有にする |
+| [0023](0023-first-release-mac-unregistered.md) | 最初の配布は Mac 版だけ、Apple の開発者登録なしで出す |
 
 新しいADRは `.claude/skills/adr` の手順で足す。
