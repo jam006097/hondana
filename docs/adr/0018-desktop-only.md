@@ -9,3 +9,5 @@
   - Cloudflare Pages のプロジェクト `hondana` は消さない。デスクトップ版の更新確認が `https://hondana-efk.pages.dev/desktop/latest.json` を見るため。今後は `scripts/deploy-updates.sh` で、短い案内ページと更新ファイルだけを置く。Web版の配布物を作る `build.sh`・`deploy.sh`・`csp-hash.cjs` は消した。
 - 取り下げ: 公開中の Web版は、Ki の確認を取ってから Mac で `scripts/deploy-updates.sh` を実行して差し替える（Cloudflare に入れるのは Ki の Mac だけ）。
 - 影響: Web版を使っていた人がいれば、使えなくなる。保存はその人のブラウザの中だけなので、消えるデータはこちらには無い。
+- 実施（2026-12-31）: Mac のセッションで `deploy-updates.sh` を実行し、トップは案内の一文だけになった。前日に置いた古いWeb版の回（1545234c）も Ki の了承で削除し、404 を確認した。
+- 自動更新は残す（2026-12-31 Ki「このまま残す」）。Cloudflare Pages はその置き場としてだけ使い続ける。
