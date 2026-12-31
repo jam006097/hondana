@@ -27,6 +27,7 @@ fi
 
 bash scripts/live-check-status.sh || { echo "実物確認が終わるまで新しい版は作りません"; exit 1; }
 bash scripts/verify.sh
+export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
 export HONDANA_BUNDLE_CONFIG="{\"plugins\":{\"updater\":{\"pubkey\":\"$(tr -d '\n' < crates/desktop/updater.pub)\"}}}"
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
   bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg --config "$HONDANA_BUNDLE_CONFIG"'
@@ -34,6 +35,12 @@ TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" 
 bundle="$CARGO_TARGET_DIR/release/bundle"
 archive=$(ls "$bundle"/macos/*.app.tar.gz)
 dmg=$(ls "$bundle"/dmg/*.dmg)
+opened=$(mktemp -d)
+trap 'rm -rf "$opened"' EXIT
+tar -xzf "$archive" -C "$opened"
+codesign --verify --deep --strict "$opened"/*.app || stop "アプリの署名が正しくありません（ほかの Mac で「壊れている」と出ます）"
+! grep -rqaF "$HOME" "$opened" || stop "アプリの中に、この Mac のユーザー名を含む場所が残っています"
+unset RUSTFLAGS
 pub_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 manifest=$(cargo run -q -p hondana-adapters --example write_update_manifest -- "$version" "$(uname -m)" "$archive.sig" "$pub_date")
 file_name=$(sed -n 1p <<<"$manifest")
