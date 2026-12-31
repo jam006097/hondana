@@ -4,6 +4,9 @@ RUN cargo install --locked --root /out trunk@0.22.3
 FROM rust:1-bookworm AS audit
 RUN cargo install --locked --root /out cargo-audit
 
+FROM rust:1-bookworm AS about
+RUN cargo install --locked --root /out cargo-about@0.8.4
+
 FROM rust:1-bookworm AS mutants
 RUN cargo install --locked --root /out cargo-mutants
 
@@ -18,6 +21,7 @@ RUN apt-get update \
 COPY --from=trunk /usr/local/cargo/bin /usr/local/cargo/bin
 COPY --from=trunk /out/bin/trunk /usr/local/bin/trunk
 COPY --from=audit /out/bin/cargo-audit /usr/local/bin/cargo-audit
+COPY --from=about /out/bin/cargo-about /usr/local/bin/cargo-about
 COPY --from=mutants /out/bin/cargo-mutants /usr/local/bin/cargo-mutants
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules

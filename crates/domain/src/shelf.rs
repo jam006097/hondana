@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::book_name::BookName;
-use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume, normalize_text};
+use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, StoreItemId, Title, Volume, normalize_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
     #[default]
+    Recent,
     Title,
     Author,
 }
@@ -88,12 +89,21 @@ impl ShelfEntry {
         )
     }
 
-    fn sort_key(&self, sort: SortKey) -> (bool, String, ReadingOrder) {
+    fn sort_key(&self, sort: SortKey) -> (bool, u32, String, ReadingOrder) {
         match sort {
-            SortKey::Title => (false, String::new(), self.reading_order()),
+            SortKey::Recent => {
+                let rank = self.holdings.iter().filter_map(Holding::recent_rank).min();
+                (
+                    rank.is_none(),
+                    rank.unwrap_or_default(),
+                    String::new(),
+                    self.reading_order(),
+                )
+            }
+            SortKey::Title => (false, 0, String::new(), self.reading_order()),
             SortKey::Author => {
                 let author = self.authors().first().map(|a| normalize_text(a.as_str()));
-                (author.is_none(), author.unwrap_or_default(), self.reading_order())
+                (author.is_none(), 0, author.unwrap_or_default(), self.reading_order())
             }
         }
     }
@@ -110,6 +120,18 @@ impl ShelfEntry {
                 .iter()
                 .any(|a| normalize_text(a.as_str()).contains(&needle));
         in_store && found
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StoreChange {
+    pub added: usize,
+    pub gone: usize,
+}
+
+impl StoreChange {
+    pub fn is_nothing(self) -> bool {
+        self.added == 0 && self.gone == 0
     }
 }
 
@@ -130,6 +152,19 @@ impl Library {
 
     pub fn count(&self, store: Store) -> usize {
         self.by_store.get(&store).map_or(0, Vec::len)
+    }
+
+    pub fn change_for(&self, store: Store, fresh: &[Holding]) -> StoreChange {
+        let known: BTreeSet<&StoreItemId> = self.holdings(store).iter().map(Holding::item_id).collect();
+        let incoming: BTreeSet<&StoreItemId> = fresh
+            .iter()
+            .filter(|h| h.store() == store)
+            .map(Holding::item_id)
+            .collect();
+        StoreChange {
+            added: incoming.difference(&known).count(),
+            gone: known.difference(&incoming).count(),
+        }
     }
 
     pub fn holdings(&self, store: Store) -> &[Holding] {

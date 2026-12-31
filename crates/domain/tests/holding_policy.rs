@@ -12,6 +12,7 @@ fn draft(store: Store, open_url: &str, cover_url: Option<&str>) -> HoldingDraft 
         cover_url: cover_url.map(|u| HttpsUrl::parse(u).unwrap()),
         percent_read: None,
         open_url: HttpsUrl::parse(open_url).unwrap(),
+        recent_rank: None,
     }
 }
 

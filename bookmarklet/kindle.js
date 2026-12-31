@@ -24,7 +24,7 @@ async function hondanaCollectKindle(env) {
     const params = new URLSearchParams({
       query: '',
       libraryType: 'BOOKS',
-      sortType: 'acquisition_desc',
+      sortType: 'recency',
       querySize: String(HONDANA_KINDLE_PAGE_SIZE),
     });
     if (token) {
@@ -38,7 +38,7 @@ async function hondanaCollectKindle(env) {
       break;
     }
   }
-  return { format: 'hondana-import', version: 1, store: 'kindle', items };
+  return { format: 'hondana-import', version: 1, store: 'kindle', order: 'recent', items };
 }
 
 const HONDANA_KINDLE_SPEC = {

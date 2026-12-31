@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "まとめ本棚の画面だけに許すこと。ストアのログイン窓（store-kindle / store-kobo）にはどの権限も与えない。更新は Rust 側だけで行い、画面に updater の権限は渡さない。",
+  "description": "電子書籍まとめ本棚の画面だけに許すこと。ストアの窓（store-kindle / store-kobo / 読む窓）にはどの権限も与えない。更新は Rust 側だけで行い、画面に updater の権限は渡さない。",
   "windows": [
     "main"
   ],
@@ -10,6 +10,9 @@
     "allow-open-store-page",
     "allow-open-store-window",
     "allow-collect-from-store",
+    "allow-peek-store",
+    "allow-open-kindle-book",
+    "allow-prepare-kobo-reader",
     "allow-open-kobo-book",
     "allow-check-for-update",
     "allow-install-update"

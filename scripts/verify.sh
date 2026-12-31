@@ -17,6 +17,11 @@ if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
 fi
 echo "== e2e"; bash scripts/e2e.sh
 echo "== desktop"; bash scripts/desktop-smoke.sh
+if command -v cargo-about >/dev/null 2>&1; then
+  echo "== licenses"; bash scripts/licenses.sh --check
+else
+  echo "== licenses: cargo-about がないので飛ばします（cargo install --locked cargo-about@0.8.4）"
+fi
 if command -v cargo-audit >/dev/null 2>&1; then
   echo "== audit"; cargo-audit audit --quiet
 else

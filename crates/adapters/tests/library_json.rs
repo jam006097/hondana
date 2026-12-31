@@ -125,3 +125,19 @@ fn a_saved_sales_page_of_another_book_is_still_rejected() {
     );
     assert!(library_from_json(&json).is_err());
 }
+
+#[test]
+fn the_recent_place_survives_saving() {
+    let mut library = hondana_domain::Library::default();
+    library.replace_store(
+        hondana_domain::Store::Kindle,
+        vec![hondana_testkit::kindle("B000000001", "本").recent(3).build().unwrap()],
+    );
+    let back = hondana_adapters::library_from_json(&hondana_adapters::library_to_json(&library)).unwrap();
+    assert_eq!(
+        back.holdings(hondana_domain::Store::Kindle)
+            .first()
+            .and_then(hondana_domain::Holding::recent_rank),
+        Some(3)
+    );
+}

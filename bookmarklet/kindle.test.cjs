@@ -86,3 +86,10 @@ test('reports a failure instead of throwing', async () => {
   assert.equal(result, 'failed');
   assert.match(calls.alerts[0], /HTTP 403/);
 });
+
+test('asks for the most recently opened books first and says the list is in that order', async () => {
+  const { env, calls } = fakeEnv();
+  await hondanaRunKindle('https://hondana.example', env);
+  assert.ok(calls.fetched.every((path) => new URLSearchParams(path.split('?')[1]).get('sortType') === 'recency'));
+  assert.equal(JSON.parse(calls.posted[0].text).order, 'recent');
+});

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "まとめ本棚",
+  "productName": "電子書籍まとめ本棚",
   "version": "0.1.0",
   "identifier": "dev.hondana.desktop",
   "build": {
@@ -11,7 +11,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "まとめ本棚",
+        "title": "電子書籍まとめ本棚",
         "width": 1100,
         "height": 800
       }

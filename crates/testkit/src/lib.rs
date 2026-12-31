@@ -8,6 +8,7 @@ pub struct HoldingBuilder {
     authors: Vec<String>,
     cover: Option<String>,
     percent: Option<u8>,
+    recent: Option<u32>,
     open_url: String,
 }
 
@@ -38,6 +39,7 @@ impl HoldingBuilder {
             authors: Vec::new(),
             cover: None,
             percent: None,
+            recent: None,
             open_url,
         }
     }
@@ -60,6 +62,12 @@ impl HoldingBuilder {
         self
     }
 
+    #[must_use]
+    pub fn recent(mut self, rank: u32) -> Self {
+        self.recent = Some(rank);
+        self
+    }
+
     pub fn build(self) -> Result<Holding, DomainError> {
         Holding::new(HoldingDraft {
             store: self.store,
@@ -73,6 +81,7 @@ impl HoldingBuilder {
             cover_url: self.cover.as_deref().map(HttpsUrl::parse).transpose()?,
             percent_read: self.percent.map(Percent::new).transpose()?,
             open_url: HttpsUrl::parse(&self.open_url)?,
+            recent_rank: self.recent,
         })
     }
 }

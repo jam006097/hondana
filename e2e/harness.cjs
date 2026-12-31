@@ -25,6 +25,19 @@ async function openApp(options = {}) {
     pretendToBeVisual: true,
   });
   const { window } = dom;
+  const timers = [];
+  const realTimeout = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...rest) => {
+    if ((ms || 0) >= 1000) {
+      timers.push({ fn, ms });
+      return 0;
+    }
+    return realTimeout(fn, ms, ...rest);
+  };
+  window.setInterval = (fn, ms) => {
+    timers.push({ fn, ms, every: true });
+    return 0;
+  };
   const scrolls = [];
   window.scrollTo = (x, y) => scrolls.push(y);
   window.Element.prototype.scrollIntoView = function scrollIntoView() {
@@ -49,6 +62,7 @@ async function openApp(options = {}) {
     window,
     doc,
     scrolls,
+    timers,
     text: (selector) => (doc.querySelector(selector) || { textContent: '' }).textContent.trim(),
     all: (selector) => [...doc.querySelectorAll(selector)],
     async post(origin, data) {

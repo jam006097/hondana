@@ -12,7 +12,7 @@ const twoKindleBooks = kindlePayload([
 
 test('starts empty and explains what is stored', async () => {
   const app = await openApp();
-  assert.equal(app.text('h1'), 'まとめ本棚');
+  assert.equal(app.text('h1'), '電子書籍まとめ本棚');
   assert.equal(app.text('.counts'), 'Kindle 0冊・楽天Kobo 0冊・表示 0冊');
   assert.equal(app.all('.book').length, 0);
   assert.match(app.text('.site-footer'), /ログイン情報は預かりません/);
@@ -106,7 +106,7 @@ test('searches, sorts and filters', async () => {
   await app.input('input[type=search]', '');
   await app.choose('select.sort', 'author');
   assert.deepEqual(app.titles(), ['テスト駆動開発', 'リファクタリング', 'Clean Architecture']);
-  await app.choose('select.store', 'kobo');
+  await app.click('.store-chip[data-store="kobo"]');
   assert.deepEqual(app.titles(), ['Clean Architecture']);
   assert.equal(app.text('.counts'), 'Kindle 2冊・楽天Kobo 1冊・表示 1冊');
 });
@@ -193,7 +193,7 @@ test('a saved shelf that was changed to point elsewhere is not shown', async () 
 
 test('a broken saved shelf starts empty instead of failing', async () => {
   const app = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': '{broken' } });
-  assert.equal(app.text('h1'), 'まとめ本棚');
+  assert.equal(app.text('h1'), '電子書籍まとめ本棚');
   assert.equal(app.all('.book').length, 0);
 });
 
@@ -244,7 +244,7 @@ test('the search and the menus are named for screen readers', async () => {
   const app = await openApp();
   assert.equal(app.doc.querySelector('input[type=search]').getAttribute('aria-label'), '書名・著者で探す');
   assert.equal(app.doc.querySelector('select.sort').getAttribute('aria-label'), '並べ替え');
-  assert.equal(app.doc.querySelector('select.store').getAttribute('aria-label'), 'ストアで絞り込む');
+  assert.equal(app.doc.querySelector('.segmented').getAttribute('aria-label'), 'ストアで絞り込む');
   assert.equal(app.doc.querySelector('select.grouping').getAttribute('aria-label'), 'まとめ方');
 });
 
@@ -288,7 +288,7 @@ test('books of one series from both stores become one tile', async () => {
   ]));
   assert.deepEqual(app.all('.bundle-name').map((el) => el.textContent.trim()), ['架空不動産']);
   assert.equal(app.text('.bundle .count-badge'), '3冊');
-  assert.deepEqual(app.all('.store-counts .badge').map((el) => el.textContent), ['Kindle 2', '楽天Kobo 2']);
+  assert.deepEqual(app.all('.store-counts .badge').map((el) => el.textContent), ['Kindle 2冊', '楽天Kobo 2冊']);
   assert.deepEqual(app.all('.bundle img.cover').map((el) => el.getAttribute('src')), ['https://tshop.r10s.jp/1.jpg']);
   await app.click('.bundle-open');
   assert.deepEqual(app.all('.series .book').map((el) => [...el.querySelectorAll('.links a')].map((a) => a.textContent)), [['楽天Kobo'], ['Kindle', '楽天Kobo'], ['Kindle']]);
@@ -355,7 +355,7 @@ test('the chosen grouping is still selected after coming back from a series', as
   await app.click('button.back');
   assert.equal(app.doc.querySelector('select.grouping').value, 'author');
   assert.equal(app.doc.querySelector('select.sort').value, 'author');
-  assert.equal(app.doc.querySelector('select.store').value, 'all');
+  assert.equal(app.doc.querySelector('.store-chip[aria-pressed="true"]').dataset.store, 'all');
 });
 
 test('a search lists the matching volumes themselves', async () => {
@@ -375,4 +375,68 @@ test('a shelf saved by an older version opens the reader instead of the sales pa
   });
   const app = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': saved } });
   assert.deepEqual(app.all('.book .links a').map((a) => a.href), ['https://read.amazon.co.jp/?asin=B000000001']);
+});
+
+test('every question mark opens a short answer on the spot, one at a time', async () => {
+  const app = await openApp();
+  const buttons = app.all('.help-button');
+  assert.ok(buttons.length >= 6);
+  buttons.forEach((b) => assert.match(b.getAttribute('aria-label'), /^「.+」の説明$/));
+  assert.equal(app.all('.help-bubble').length, 0);
+  await app.click('.help-button[data-help="grouping"]');
+  assert.equal(app.all('.help-bubble').length, 1);
+  assert.match(app.text('.help-bubble'), /シリーズ/);
+  assert.equal(app.doc.querySelector('.help-button[data-help="grouping"]').getAttribute('aria-expanded'), 'true');
+  await app.click('.help-button[data-help="saving"]');
+  assert.equal(app.all('.help-bubble').length, 1);
+  assert.match(app.text('.help-bubble'), /ブラウザ/);
+  await app.click('.help-close');
+  assert.equal(app.all('.help-bubble').length, 0);
+});
+
+test('a question mark answer closes with the Escape key', async () => {
+  const app = await openApp();
+  await app.click('.help-button[data-help="import"]');
+  app.window.dispatchEvent(new app.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  await app.pause();
+  assert.equal(app.all('.help-bubble').length, 0);
+});
+
+test('the store filter shows each store and how many books it has', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, twoKindleBooks);
+  assert.deepEqual(app.all('.store-chip').map((b) => b.textContent.trim()), ['すべて', 'Kindle 2', '楽天Kobo 0']);
+  assert.equal(app.doc.querySelector('.store-chip[data-store="all"]').getAttribute('aria-pressed'), 'true');
+  await app.click('.store-chip[data-store="kindle"]');
+  assert.equal(app.doc.querySelector('.store-chip[data-store="kindle"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(app.doc.querySelector('.store-chip[data-store="all"]').getAttribute('aria-pressed'), 'false');
+});
+
+test('the shelf starts sorted by recently opened books', async () => {
+  const app = await openApp();
+  assert.equal(app.doc.querySelector('select.sort').value, 'recent');
+  const recent = JSON.stringify({
+    format: 'hondana-import',
+    version: 1,
+    store: 'kindle',
+    order: 'recent',
+    items: [
+      { asin: 'B000000002', title: 'んー最後の名前の本' },
+      { asin: 'B000000001', title: 'あー最初の名前の本' },
+    ],
+  });
+  await app.post(KINDLE, recent);
+  assert.deepEqual(app.titles(), ['んー最後の名前の本', 'あー最初の名前の本']);
+  await app.choose('select.sort', 'title');
+  assert.deepEqual(app.titles(), ['あー最初の名前の本', 'んー最後の名前の本']);
+});
+
+test('the import area says how newly bought books get onto the shelf', async () => {
+  const app = await openApp();
+  assert.match(app.text('.refresh-hint'), /新しく買った本/);
+});
+
+test('the footer links to the open source licenses', async () => {
+  const app = await openApp();
+  assert.equal(app.doc.querySelector('a.licenses').getAttribute('href'), 'licenses.html');
 });

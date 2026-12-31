@@ -58,6 +58,7 @@ pub struct HoldingDraft {
     pub cover_url: Option<HttpsUrl>,
     pub percent_read: Option<Percent>,
     pub open_url: HttpsUrl,
+    pub recent_rank: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -104,5 +105,9 @@ impl Holding {
 
     pub fn open_url(&self) -> &HttpsUrl {
         &self.0.open_url
+    }
+
+    pub fn recent_rank(&self) -> Option<u32> {
+        self.0.recent_rank
     }
 }

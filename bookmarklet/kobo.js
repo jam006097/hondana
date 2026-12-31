@@ -6,12 +6,12 @@ const HONDANA_KOBO_HOST = 'books.rakuten.co.jp';
 const HONDANA_KOBO_LIBRARY_PATH = '/e-book/kobo/library';
 const HONDANA_KOBO_PAGE_SIZE = 100;
 const HONDANA_KOBO_MAX_PAGES = 200;
-const HONDANA_KOBO_SORT_BY_PURCHASE = '4';
+const HONDANA_KOBO_SORT_BY_UPDATE = '2';
 
 function hondanaKoboListPath(pageNumber) {
   const params = new URLSearchParams({
     kw: '',
-    sort: HONDANA_KOBO_SORT_BY_PURCHASE,
+    sort: HONDANA_KOBO_SORT_BY_UPDATE,
     pn: String(pageNumber),
     pc: String(HONDANA_KOBO_PAGE_SIZE),
     sync: '0',
@@ -41,7 +41,7 @@ async function hondanaCollectKobo(env) {
       break;
     }
   }
-  return { format: 'hondana-import', version: 1, store: 'kobo', items };
+  return { format: 'hondana-import', version: 1, store: 'kobo', order: 'recent', items };
 }
 
 function hondanaShape(value) {

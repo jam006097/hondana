@@ -12,6 +12,10 @@
 | [0008](0008-desktop-keep-login-and-shelf.md) | デスクトップ版は、ログイン状態と本棚の一覧をこのパソコンに残す |
 | [0009](0009-automatic-security-updates.md) | セキュリティの更新は Dependabot と週1回の cargo-audit で自動で届け、デスクトップ版は署名つきの自動更新にする |
 | [0010](0010-develop-in-docker.md) | Mac での開発は、クラウドに合わせた Docker の中で行う |
-| [0011](0011-open-the-reader-not-the-shop.md) | 本のボタンは購入ページではなく、読む場所を開く |
+| [0011](0011-open-the-reader-not-the-shop.md) | 本のボタンは購入ページではなく、読む場所を開く（Kindle の開き方は 0015 で置き換え） |
+| [0012](0012-name-and-look.md) | アプリ名は「電子書籍まとめ本棚」、見た目はシンプルにし、迷う所に「？」を置く |
+| [0013](0013-oss-licenses.md) | 依存のライセンスは許容型だけにし、全文を「ライセンス」ページで表示する |
+| [0014](0014-recent-first.md) | 本棚は「最近開いた順」で始める |
+| [0015](0015-quick-open-and-quiet-check.md) | 本はすぐ開き、新しく買った本は聞いてから反映する（デスクトップ版） |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

@@ -1,6 +1,8 @@
-use hondana_domain::{Author, Bundle, Grouping, Holding, Percent, ShelfEntry, ShelfGroup, SortKey, Store};
+use hondana_domain::{Author, Bundle, Grouping, Holding, Percent, ShelfEntry, ShelfGroup, SortKey, Store, StoreChange};
 
 const STACKED_COVERS: usize = 3;
+
+pub const APP_NAME: &str = "電子書籍まとめ本棚";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LinkModel {
@@ -98,7 +100,7 @@ fn store_counts(bundle: &Bundle) -> Vec<StoreCountModel> {
         .map(|store| (store, bundle.count(store)))
         .filter(|(_, count)| *count > 0)
         .map(|(store, count)| StoreCountModel {
-            label: format!("{} {count}", store.label()),
+            label: format!("{} {count}冊", store.label()),
             css_class: store_class(store),
         })
         .collect()
@@ -167,11 +169,13 @@ pub fn counts_text(kindle: usize, kobo: usize, shown: usize) -> String {
     format!("Kindle {kindle}冊・楽天Kobo {kobo}冊・表示 {shown}冊")
 }
 
+pub const SORT_CHOICES: [(&str, &str); 3] = [("recent", "最近開いた順"), ("title", "書名順"), ("author", "著者順")];
+
 pub fn sort_from_value(value: &str) -> SortKey {
-    if value == "author" {
-        SortKey::Author
-    } else {
-        SortKey::Title
+    match value {
+        "title" => SortKey::Title,
+        "author" => SortKey::Author,
+        _ => SortKey::Recent,
     }
 }
 
@@ -247,11 +251,18 @@ impl StoreWindow {
     }
 
     pub fn title(store: Store) -> String {
-        format!("{}にログイン（まとめ本棚）", store.label())
+        format!("{}にログイン（{APP_NAME}）", store.label())
     }
 
-    pub const READER_TITLE: &'static str = "楽天Kobo（まとめ本棚）";
-    pub const OPENING_BOOK: &'static str = "楽天Koboのリーダーを開いています…";
+    pub const READER_TITLE: &'static str = "楽天Kobo（電子書籍まとめ本棚）";
+    pub const KINDLE_READER_TITLE: &'static str = "Kindle（電子書籍まとめ本棚）";
+
+    pub fn opening_book(store: Store) -> String {
+        match store {
+            Store::Kindle => String::from("Kindleで本を開いています…"),
+            Store::Kobo => String::from("楽天Koboで本を開いています。準備に数秒かかることがあります…"),
+        }
+    }
 
     pub fn login_to_read_notice(store: Store) -> String {
         format!(
@@ -366,5 +377,181 @@ impl UpdateNotice {
 
     pub fn available(version: &str) -> String {
         format!("新しい版（{version}）があります")
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreFilterModel {
+    pub value: &'static str,
+    pub label: String,
+    pub store: Option<Store>,
+}
+
+pub fn store_filters(kindle: usize, kobo: usize) -> Vec<StoreFilterModel> {
+    let all = StoreFilterModel {
+        value: "all",
+        label: String::from("すべて"),
+        store: None,
+    };
+    let per_store = [(Store::Kindle, kindle), (Store::Kobo, kobo)].map(|(store, count)| StoreFilterModel {
+        value: store_value(store),
+        label: format!("{} {count}", store.label()),
+        store: Some(store),
+    });
+    std::iter::once(all).chain(per_store).collect()
+}
+
+fn store_value(store: Store) -> &'static str {
+    match store {
+        Store::Kindle => "kindle",
+        Store::Kobo => "kobo",
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HelpText {
+    pub title: &'static str,
+    pub body: &'static str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HelpTopic {
+    Import,
+    Login,
+    Grouping,
+    StoreFilter,
+    OpenBook,
+    Saving,
+    Clear,
+    Privacy,
+}
+
+impl HelpTopic {
+    pub const ALL: [Self; 8] = [
+        Self::Import,
+        Self::Login,
+        Self::Grouping,
+        Self::StoreFilter,
+        Self::OpenBook,
+        Self::Saving,
+        Self::Clear,
+        Self::Privacy,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Import => "import",
+            Self::Login => "login",
+            Self::Grouping => "grouping",
+            Self::StoreFilter => "store-filter",
+            Self::OpenBook => "open-book",
+            Self::Saving => "saving",
+            Self::Clear => "clear",
+            Self::Privacy => "privacy",
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Import => "読み込み",
+            Self::Login => "ログイン",
+            Self::Grouping => "まとめ方",
+            Self::StoreFilter => "ストアの絞り込み",
+            Self::OpenBook => "本の開き方",
+            Self::Saving => "保存",
+            Self::Clear => "本棚を空にする",
+            Self::Privacy => "安心して使えるしくみ",
+        }
+    }
+
+    pub fn button_label(self) -> String {
+        format!("「{}」の説明", self.name())
+    }
+
+    pub fn help(self, desktop: bool) -> HelpText {
+        HelpText {
+            title: self.name(),
+            body: self.body(desktop),
+        }
+    }
+
+    fn body(self, desktop: bool) -> &'static str {
+        match (self, desktop) {
+            (Self::Import, false) => {
+                "ストアの本棚ページで、登録したブックマークを押すだけです。このページに本の一覧が届き、表紙つきで並びます。"
+            }
+            (Self::Import, true) => {
+                "「読み込む」を押すと、ストアの本棚から一覧を読んでここに並べます。新しく本を買ったときも、もう一度押すだけです。"
+            }
+            (Self::Login, false) => {
+                "ストアへのログインは、いつものブラウザで公式ページにご自分でします。このページがログイン情報を見たり預かったりすることはありません。"
+            }
+            (Self::Login, true) => {
+                "初めてのときやログインが切れたときだけ、開いた窓で公式ページにご自分でログインします。ログイン状態はこのパソコンにだけ残ります。"
+            }
+            (Self::Grouping, _) => {
+                "同じシリーズの巻を1つの札にまとめます。札を押すと中の巻が開きます。作者ごとにまとめたり、1冊ずつ並べたりもできます。"
+            }
+            (Self::StoreFilter, _) => {
+                "どのストアの本を出すかを選びます。数字はそのストアで持っている冊数です。両方で持っている本は1枚のカードにまとまります。"
+            }
+            (Self::OpenBook, false) => {
+                "表紙を押すと、ストアの公式リーダーが新しいタブで開きます。両方のストアで持っている本は、下の小さなボタンでストアを選べます。"
+            }
+            (Self::OpenBook, true) => {
+                "表紙を押すと、アプリの中でその本がすぐ開きます。楽天Koboは準備に数秒かかることがあります。両方で持っている本は下のボタンで選べます。"
+            }
+            (Self::Saving, false) => {
+                "オンにすると本の一覧をこのブラウザに保存し、次に開いたときもすぐ並びます。オフにすると保存した一覧を消します。外へは送りません。"
+            }
+            (Self::Saving, true) => {
+                "オンにすると本の一覧をこのパソコンに保存し、次に起動したときもすぐ並びます。オフにすると保存した一覧を消します。外へは送りません。"
+            }
+            (Self::Clear, _) => {
+                "ここに並んでいる一覧を消します。ストアの本や購入には何も起きません。もう一度読み込めば元に戻ります。間違えないよう2回押して消します。"
+            }
+            (Self::Privacy, false) => {
+                "ログイン情報は扱いません。本の一覧はこのブラウザの中だけで使い、どこにも送りません。サーバーもありません。"
+            }
+            (Self::Privacy, true) => {
+                "ログイン情報はアプリが見ることも保存することもありません。本の一覧はこのパソコンの中だけで使い、どこにも送りません。"
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NewBooks;
+
+impl NewBooks {
+    pub const ACCEPT: &'static str = "反映する";
+    pub const DECLINE: &'static str = "今はしない";
+    pub const CHECK_EVERY_MINUTES: u64 = 30;
+    pub const FIRST_CHECK_AFTER_SECONDS: u64 = 20;
+
+    pub fn check_every() -> std::time::Duration {
+        std::time::Duration::from_secs(Self::CHECK_EVERY_MINUTES.saturating_mul(60))
+    }
+
+    pub fn first_check_after() -> std::time::Duration {
+        std::time::Duration::from_secs(Self::FIRST_CHECK_AFTER_SECONDS)
+    }
+
+    pub fn question(store: Store, change: StoreChange) -> String {
+        let label = store.label();
+        let StoreChange { added, gone } = change;
+        match (added, gone) {
+            (_, 0) => format!("{label}で新しい本が{added}冊見つかりました。本棚に反映しますか？"),
+            (0, _) => format!("{label}の本棚から{gone}冊なくなっていました。本棚に反映しますか？"),
+            _ => format!("{label}で新しい本が{added}冊、なくなった本が{gone}冊ありました。本棚に反映しますか？"),
+        }
+    }
+}
+
+pub fn refresh_hint(desktop: bool) -> &'static str {
+    if desktop {
+        "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。"
+    } else {
+        "新しく買った本は、もう一度ストアのページでブックマークを押すと加わります。"
     }
 }

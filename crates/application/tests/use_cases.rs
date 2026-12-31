@@ -124,3 +124,18 @@ fn a_search_looks_at_single_books_whatever_the_grouping() {
     assert_eq!(count("冒険"), 2);
     assert_eq!(count(" 　"), 1);
 }
+
+#[test]
+fn a_quiet_reading_reports_what_would_change_without_saving() {
+    use hondana_application::preview_import;
+    use hondana_domain::StoreChange;
+    let mut repo = FakeRepository::default();
+    import_holdings(&mut repo, Store::Kobo, vec![holding(Store::Kobo, "k1", "既刊")]).unwrap();
+    let before = repo.saved.clone();
+    let fresh = vec![holding(Store::Kobo, "k1", "既刊"), holding(Store::Kobo, "k2", "新刊")];
+    assert_eq!(
+        preview_import(&repo, Store::Kobo, &fresh).unwrap(),
+        StoreChange { added: 1, gone: 0 }
+    );
+    assert_eq!(repo.saved, before);
+}

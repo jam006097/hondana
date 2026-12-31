@@ -1,4 +1,6 @@
-use hondana_domain::{Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, ViewQuery, group_entries};
+use hondana_domain::{
+    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange, ViewQuery, group_entries,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositoryError(String);
@@ -31,6 +33,14 @@ pub fn import_holdings<R: LibraryRepository>(
     library.replace_store(store, holdings);
     repository.save(&library)?;
     Ok(library.count(store))
+}
+
+pub fn preview_import<R: LibraryRepository>(
+    repository: &R,
+    store: Store,
+    fresh: &[Holding],
+) -> Result<StoreChange, RepositoryError> {
+    Ok(repository.load()?.change_for(store, fresh))
 }
 
 pub fn view_shelf<R: LibraryRepository>(repository: &R, query: &ViewQuery) -> Result<Vec<ShelfEntry>, RepositoryError> {

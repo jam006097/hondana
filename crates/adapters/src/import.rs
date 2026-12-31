@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::reading_place::reading_place;
 
+const RECENT_ORDER: &str = "recent";
 const FORMAT: &str = "hondana-import";
 const VERSION: u32 = 1;
 const KINDLE_ORIGIN: &str = "https://read.amazon.co.jp";
@@ -51,6 +52,8 @@ struct Envelope {
     format: String,
     version: u32,
     store: String,
+    #[serde(default)]
+    order: Option<String>,
     items: Vec<Value>,
 }
 
@@ -142,12 +145,17 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
         _ => return Err(ImportError::UnknownStore),
     };
     let total = envelope.items.len();
+    let recent_order = envelope.order.as_deref() == Some(RECENT_ORDER);
     let holdings: Vec<Holding> = envelope
         .items
         .into_iter()
-        .filter_map(|item| match store {
-            Store::Kindle => kindle_holding(item),
-            Store::Kobo => kobo_holding(item),
+        .zip(0_u32..)
+        .filter_map(|(item, place)| {
+            let rank = recent_order.then_some(place);
+            match store {
+                Store::Kindle => kindle_holding(item, rank),
+                Store::Kobo => kobo_holding(item, rank),
+            }
         })
         .collect();
     Ok(ImportResult {
@@ -183,7 +191,7 @@ fn to_percent(raw: f64) -> Option<Percent> {
         .and_then(|v| Percent::new(v).ok())
 }
 
-fn kindle_holding(raw: Value) -> Option<Holding> {
+fn kindle_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
     let item: KindleItem = serde_json::from_value(raw).ok()?;
     if !is_asin(&item.asin) {
         return None;
@@ -196,11 +204,12 @@ fn kindle_holding(raw: Value) -> Option<Holding> {
         authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kindle)),
         cover_url: official_cover(Store::Kindle, item.product_url),
         percent_read: item.percentage_read.and_then(to_percent),
+        recent_rank,
     })
     .ok()
 }
 
-fn kobo_holding(raw: Value) -> Option<Holding> {
+fn kobo_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
     let item: KoboItem = serde_json::from_value(raw).ok()?;
     if !is_kobo_id(&item.id) {
         return None;
@@ -213,6 +222,7 @@ fn kobo_holding(raw: Value) -> Option<Holding> {
         authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kobo)),
         cover_url: official_cover(Store::Kobo, item.cover_url),
         percent_read: None,
+        recent_rank,
     })
     .ok()
 }

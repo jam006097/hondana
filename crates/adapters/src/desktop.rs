@@ -1,4 +1,4 @@
-use hondana_domain::Store;
+use hondana_domain::{HttpsUrl, Store, official_store_link};
 use serde::Deserialize;
 
 use crate::import::is_kobo_id;
@@ -20,6 +20,13 @@ pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'
 
 pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";
 pub const KOBO_READER_WINDOW: &str = "store-kobo-reader";
+pub const KINDLE_READER_WINDOW: &str = "store-kindle-reader";
+
+pub fn kindle_reader_link(raw: &str) -> Result<HttpsUrl, CollectError> {
+    official_store_link(raw)
+        .filter(|url| Store::Kindle.is_official_link(url))
+        .ok_or(CollectError::NotAStorePage)
+}
 const PAGE_LOADED: &str = "complete";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

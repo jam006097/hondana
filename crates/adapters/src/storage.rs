@@ -22,6 +22,8 @@ struct StoredHolding {
     cover_url: Option<String>,
     percent_read: Option<u8>,
     open_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    recent_rank: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +76,7 @@ fn to_stored(holding: &Holding) -> StoredHolding {
         cover_url: holding.cover_url().map(|u| u.as_str().to_owned()),
         percent_read: holding.percent_read().map(Percent::value),
         open_url: holding.open_url().as_str().to_owned(),
+        recent_rank: holding.recent_rank(),
     }
 }
 
@@ -88,6 +91,7 @@ fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
         cover_url: stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?,
         percent_read: stored.percent_read.map(Percent::new).transpose()?,
         open_url: HttpsUrl::parse(&open_url)?,
+        recent_rank: stored.recent_rank,
     })?)
 }
 

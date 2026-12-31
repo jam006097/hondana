@@ -49,7 +49,8 @@ fn counts_text_shows_each_store_and_shown_total() {
 #[test]
 fn select_values_map_to_query_parts() {
     assert_eq!(sort_from_value("author"), SortKey::Author);
-    assert_eq!(sort_from_value("anything"), SortKey::Title);
+    assert_eq!(sort_from_value("title"), SortKey::Title);
+    assert_eq!(sort_from_value("anything"), SortKey::Recent);
     assert_eq!(store_from_value("kindle"), Some(Store::Kindle));
     assert_eq!(store_from_value("kobo"), Some(Store::Kobo));
     assert_eq!(store_from_value("all"), None);
@@ -80,7 +81,10 @@ fn login_window_wording_names_the_store() {
     assert_eq!(StoreWindow::login_label(Store::Kobo), "楽天Koboにログイン");
     assert_eq!(StoreWindow::collect_label(Store::Kindle), "Kindleから読み込む");
     assert_eq!(StoreWindow::collect_label(Store::Kobo), "楽天Koboから読み込む");
-    assert_eq!(StoreWindow::title(Store::Kindle), "Kindleにログイン（まとめ本棚）");
+    assert_eq!(
+        StoreWindow::title(Store::Kindle),
+        "Kindleにログイン（電子書籍まとめ本棚）"
+    );
     assert_eq!(
         StoreWindow::login_needed_notice(Store::Kindle),
         "開いた窓でKindleにログインしてから、もう一度「Kindleから読み込む」を押してください"
@@ -362,12 +366,124 @@ fn a_series_shows_how_many_books_each_store_has() {
         vec![kindle_book("B1", "架空の冒険 1"), kindle_book("B2", "架空の冒険 2")],
     );
     library.replace_store(Store::Kobo, vec![kobo_book("k2", "架空の冒険（２）")]);
-    let both = vec!["Kindle 2".to_owned(), "楽天Kobo 1".to_owned()];
+    let both = vec!["Kindle 2冊".to_owned(), "楽天Kobo 1冊".to_owned()];
     assert_eq!(store_labels(&library), [("2冊".to_owned(), both)]);
 
     library.replace_store(Store::Kobo, Vec::new());
     assert_eq!(
         store_labels(&library),
-        [("2冊".to_owned(), vec!["Kindle 2".to_owned()])]
+        [("2冊".to_owned(), vec!["Kindle 2冊".to_owned()])]
+    );
+}
+
+#[test]
+fn the_app_is_called_by_what_it_does() {
+    use hondana_adapters::presenter::APP_NAME;
+    assert_eq!(APP_NAME, "電子書籍まとめ本棚");
+    assert!(StoreWindow::READER_TITLE.ends_with("（電子書籍まとめ本棚）"));
+    assert!(StoreWindow::KINDLE_READER_TITLE.ends_with("（電子書籍まとめ本棚）"));
+}
+
+#[test]
+fn every_question_mark_has_a_title_and_an_answer_for_both_versions() {
+    use hondana_adapters::presenter::HelpTopic;
+    for topic in HelpTopic::ALL {
+        for desktop in [false, true] {
+            let help = topic.help(desktop);
+            assert!(!help.title.is_empty(), "{topic:?}");
+            assert!(help.body.chars().count() >= 20, "{topic:?}");
+            assert!(help.body.chars().count() <= 160, "{topic:?} は短く: {}", help.body);
+        }
+        assert!(topic.button_label().starts_with('「'), "{topic:?}");
+        assert!(topic.button_label().ends_with("」の説明"), "{topic:?}");
+    }
+}
+
+#[test]
+fn help_speaks_about_the_version_in_use() {
+    use hondana_adapters::presenter::HelpTopic;
+    assert!(HelpTopic::Import.help(false).body.contains("ブックマーク"));
+    assert!(HelpTopic::Import.help(true).body.contains("読み込む"));
+    assert!(HelpTopic::Saving.help(false).body.contains("ブラウザ"));
+    assert!(HelpTopic::Saving.help(true).body.contains("パソコン"));
+    assert!(HelpTopic::Privacy.help(true).body.contains("ログイン情報"));
+    assert!(HelpTopic::Privacy.help(false).body.contains("ログイン情報"));
+}
+
+#[test]
+fn help_topics_have_distinct_keys() {
+    use hondana_adapters::presenter::HelpTopic;
+    let keys: std::collections::BTreeSet<&str> = HelpTopic::ALL.iter().map(|t| t.key()).collect();
+    assert_eq!(keys.len(), HelpTopic::ALL.len());
+}
+
+#[test]
+fn store_filters_show_how_many_books_each_has() {
+    use hondana_adapters::presenter::store_filters;
+    let chips = store_filters(3, 2);
+    let shown: Vec<(&str, String)> = chips.iter().map(|c| (c.value, c.label.clone())).collect();
+    assert_eq!(
+        shown,
+        vec![
+            ("all", String::from("すべて")),
+            ("kindle", String::from("Kindle 3")),
+            ("kobo", String::from("楽天Kobo 2")),
+        ]
+    );
+    assert_eq!(
+        chips.iter().map(|c| c.store).collect::<Vec<_>>(),
+        vec![None, Some(Store::Kindle), Some(Store::Kobo)]
+    );
+}
+
+#[test]
+fn opening_a_book_says_what_is_happening_so_waiting_does_not_look_broken() {
+    assert_eq!(StoreWindow::opening_book(Store::Kindle), "Kindleで本を開いています…");
+    assert_eq!(
+        StoreWindow::opening_book(Store::Kobo),
+        "楽天Koboで本を開いています。準備に数秒かかることがあります…"
+    );
+}
+
+#[test]
+fn sort_choices_start_with_recently_opened() {
+    use hondana_adapters::presenter::SORT_CHOICES;
+    assert_eq!(SORT_CHOICES.first(), Some(&("recent", "最近開いた順")));
+    for (value, _) in SORT_CHOICES {
+        assert_eq!(sort_from_value(value) == SortKey::default(), value == "recent");
+    }
+}
+
+#[test]
+fn a_quiet_check_asks_before_changing_the_shelf() {
+    use hondana_adapters::presenter::NewBooks;
+    use hondana_domain::StoreChange;
+    assert_eq!(
+        NewBooks::question(Store::Kindle, StoreChange { added: 2, gone: 0 }),
+        "Kindleで新しい本が2冊見つかりました。本棚に反映しますか？"
+    );
+    assert_eq!(
+        NewBooks::question(Store::Kobo, StoreChange { added: 0, gone: 3 }),
+        "楽天Koboの本棚から3冊なくなっていました。本棚に反映しますか？"
+    );
+    assert_eq!(
+        NewBooks::question(Store::Kobo, StoreChange { added: 1, gone: 1 }),
+        "楽天Koboで新しい本が1冊、なくなった本が1冊ありました。本棚に反映しますか？"
+    );
+    assert_eq!(NewBooks::ACCEPT, "反映する");
+    assert_eq!(NewBooks::DECLINE, "今はしない");
+    assert!(NewBooks::check_every() >= std::time::Duration::from_mins(15));
+}
+
+#[test]
+fn the_import_area_says_new_purchases_need_another_read() {
+    use hondana_adapters::presenter::refresh_hint;
+    assert_eq!(
+        refresh_hint(true),
+        "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。"
+    );
+    assert_eq!(
+        refresh_hint(false),
+        "新しく買った本は、もう一度ストアのページでブックマークを押すと加わります。"
     );
 }

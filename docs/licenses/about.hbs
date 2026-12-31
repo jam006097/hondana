@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="referrer" content="no-referrer" />
+<title>オープンソースのライセンス｜電子書籍まとめ本棚</title>
+<link rel="stylesheet" href="licenses.css" />
+</head>
+<body>
+<p><a href="./">‹ 本棚に戻る</a></p>
+<h1>オープンソースのライセンス</h1>
+<p>電子書籍まとめ本棚は、次のオープンソースソフトウェアを使っています。それぞれの著作権表示とライセンスの全文を載せます。</p>
+<p>MPL-2.0 のソフトウェアは変更せずに使っており、ソースコードは各パッケージの配布元（crates.io）から入手できます。</p>
+<h2>ライセンスの種類</h2>
+<ul class="overview">
+{{#each overview}}<li><a href="#{{id}}">{{name}}</a>（{{count}}）</li>
+{{/each}}</ul>
+<h2>ライセンスの全文</h2>
+{{#each licenses}}
+<section class="license" id="{{id}}">
+<h3>{{name}}</h3>
+<p class="used-by">使っているもの: {{#each used_by}}<a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a>{{#unless @last}}、{{/unless}}{{/each}}</p>
+<pre>{{text}}</pre>
+</section>
+{{/each}}
+</body>
+</html>

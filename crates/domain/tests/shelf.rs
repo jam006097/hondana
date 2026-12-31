@@ -187,3 +187,95 @@ fn volumes_sort_by_number_not_by_letters() {
         .collect();
     assert_eq!(titles, vec!["架空の冒険 1", "架空の冒険 2", "架空の冒険 10"]);
 }
+
+#[test]
+fn a_new_reading_of_a_store_counts_books_added_and_gone_by_their_store_id() {
+    use hondana_domain::StoreChange;
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        vec![
+            kindle("A", "一巻").build().unwrap(),
+            kindle("B", "二巻").build().unwrap(),
+        ],
+    );
+    let fresh = vec![
+        kindle("B", "二巻").build().unwrap(),
+        kindle("C", "三巻").build().unwrap(),
+        kindle("D", "四巻").build().unwrap(),
+    ];
+    assert_eq!(
+        library.change_for(Store::Kindle, &fresh),
+        StoreChange { added: 2, gone: 1 }
+    );
+    assert_eq!(
+        library.change_for(Store::Kobo, &fresh),
+        StoreChange { added: 0, gone: 0 }
+    );
+    assert!(StoreChange { added: 0, gone: 0 }.is_nothing());
+    assert!(!StoreChange { added: 0, gone: 1 }.is_nothing());
+}
+
+#[test]
+fn recently_opened_books_come_first_and_books_without_a_place_follow_by_title() {
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        vec![
+            kindle("K2", "前に読んだ本").recent(1).build().unwrap(),
+            kindle("K1", "きのう読んだ本").recent(0).build().unwrap(),
+            kindle("K9", "あ・古い保存").build().unwrap(),
+        ],
+    );
+    library.replace_store(
+        Store::Kobo,
+        vec![kobo("R1", "楽天で最近の本").recent(0).build().unwrap()],
+    );
+    let query = ViewQuery {
+        sort: SortKey::Recent,
+        ..ViewQuery::default()
+    };
+    let titles: Vec<String> = library
+        .view(&query)
+        .iter()
+        .map(|e| e.title().as_str().to_owned())
+        .collect();
+    assert_eq!(
+        titles,
+        vec!["きのう読んだ本", "楽天で最近の本", "前に読んだ本", "あ・古い保存"]
+    );
+}
+
+#[test]
+fn the_shelf_starts_with_recently_opened_books() {
+    assert_eq!(SortKey::default(), SortKey::Recent);
+}
+
+#[test]
+fn a_book_in_both_stores_takes_its_most_recent_place() {
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        vec![
+            kindle("K1", "他の本").recent(0).build().unwrap(),
+            kindle("K2", "両方の本").recent(5).build().unwrap(),
+        ],
+    );
+    library.replace_store(
+        Store::Kobo,
+        vec![
+            kobo("R0", "楽天の本").recent(1).build().unwrap(),
+            kobo("R1", "両方の本").recent(0).build().unwrap(),
+        ],
+    );
+    let query = ViewQuery {
+        sort: SortKey::Recent,
+        ..ViewQuery::default()
+    };
+    let titles: Vec<String> = library
+        .view(&query)
+        .iter()
+        .map(|e| e.title().as_str().to_owned())
+        .collect();
+    assert_eq!(titles, vec!["両方の本", "他の本", "楽天の本"]);
+}

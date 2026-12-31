@@ -232,3 +232,28 @@ fn import_errors_tell_the_user_what_to_do() {
     );
     assert_eq!(ImportError::UnknownStore.to_string(), "対応していないストアです");
 }
+
+#[test]
+fn a_list_in_recent_order_remembers_each_book_place() {
+    let json = r#"{"format":"hondana-import","version":1,"store":"kindle","order":"recent","items":[
+        {"asin":"B000000001","title":"きのう読んだ"},
+        {"asin":"bad","title":"読めない"},
+        {"asin":"B000000002","title":"先週読んだ"}]}"#;
+    let result = hondana_adapters::parse_import(json).unwrap();
+    let places: Vec<Option<u32>> = result
+        .holdings
+        .iter()
+        .map(hondana_domain::Holding::recent_rank)
+        .collect();
+    assert_eq!(places, vec![Some(0), Some(2)]);
+}
+
+#[test]
+fn a_list_without_an_order_has_no_recent_place() {
+    let json = r#"{"format":"hondana-import","version":1,"store":"kobo","items":[{"id":"abc","title":"本"}]}"#;
+    let result = hondana_adapters::parse_import(json).unwrap();
+    assert_eq!(
+        result.holdings.first().and_then(hondana_domain::Holding::recent_rank),
+        None
+    );
+}

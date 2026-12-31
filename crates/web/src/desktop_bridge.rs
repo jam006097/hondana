@@ -5,6 +5,9 @@ use wasm_bindgen_futures::JsFuture;
 const OPEN_STORE_WINDOW: &str = "open_store_window";
 const COLLECT_FROM_STORE: &str = "collect_from_store";
 const OPEN_KOBO_BOOK: &str = "open_kobo_book";
+const OPEN_KINDLE_BOOK: &str = "open_kindle_book";
+const PEEK_STORE: &str = "peek_store";
+const PREPARE_KOBO_READER: &str = "prepare_kobo_reader";
 const OPEN_STORE_PAGE: &str = "open_store_page";
 const CHECK_FOR_UPDATE: &str = "check_for_update";
 const INSTALL_UPDATE: &str = "install_update";
@@ -67,6 +70,21 @@ pub async fn collect_from_store(store_code: &str) -> Result<String, String> {
         .await?
         .as_string()
         .ok_or_else(|| NO_REPLY.to_owned())
+}
+
+pub async fn peek_store(store_code: &str) -> Result<String, String> {
+    call(PEEK_STORE, "store", store_code)
+        .await?
+        .as_string()
+        .ok_or_else(|| NO_REPLY.to_owned())
+}
+
+pub async fn open_kindle_book(url: &str) -> Result<(), String> {
+    call(OPEN_KINDLE_BOOK, "url", url).await.map(|_| ())
+}
+
+pub async fn prepare_kobo_reader() {
+    let _ready = call_without_arguments(PREPARE_KOBO_READER).await;
 }
 
 pub async fn open_kobo_book(book_id: &str) -> Result<(), String> {

@@ -100,3 +100,10 @@ test('when nothing is found, closes the app tab and copies only the shape of the
 test('shape keeps keys and types but never values', () => {
   assert.deepEqual(hondanaShape({ a: [1, 2], b: null, c: { d: true, e: 'secret' } }), { a: ['number'], b: 'null', c: { d: 'boolean', e: 'string' } });
 });
+
+test('asks for the most recently updated books first and says the list is in that order', async () => {
+  const { env, calls } = fakeEnv();
+  const payload = await hondanaCollectKobo(env);
+  assert.ok(calls.fetched.every((path) => new URLSearchParams(path.split('?')[1]).get('sort') === '2'));
+  assert.equal(payload.order, 'recent');
+});

@@ -66,3 +66,29 @@ fn needing_to_log_in_says_to_press_the_book_again() {
         CollectError::WindowGone
     );
 }
+
+#[test]
+fn a_kindle_book_opens_in_the_app_only_at_the_kindle_reader() {
+    use hondana_adapters::desktop::{CollectError, KINDLE_READER_WINDOW, KOBO_READER_WINDOW, kindle_reader_link};
+    assert_eq!(
+        kindle_reader_link("https://read.amazon.co.jp/kindle-library/manga-wr/B000000001")
+            .map(|u| u.as_str().to_owned()),
+        Ok(String::from(
+            "https://read.amazon.co.jp/kindle-library/manga-wr/B000000001"
+        ))
+    );
+    assert_eq!(
+        kindle_reader_link("https://www.amazon.co.jp/dp/B000000001"),
+        Err(CollectError::NotAStorePage)
+    );
+    assert_eq!(
+        kindle_reader_link("https://books.rakuten.co.jp/e-book/kobo/library/"),
+        Err(CollectError::NotAStorePage)
+    );
+    assert_eq!(
+        kindle_reader_link("http://read.amazon.co.jp/?asin=B000000001"),
+        Err(CollectError::NotAStorePage)
+    );
+    assert!(KINDLE_READER_WINDOW.starts_with("store-"));
+    assert_ne!(KINDLE_READER_WINDOW, KOBO_READER_WINDOW);
+}
