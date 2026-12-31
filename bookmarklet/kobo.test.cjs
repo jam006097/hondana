@@ -10,7 +10,7 @@ function page(items, endNum, sumCount) {
 
 const firstPage = page(
   [
-    { productId: 'a1b2c3', title: '架空の本 第1巻', contributors: '山田 太郎／佐藤 花子', imageUrl: 'https://thumbnail.image.rakuten.co.jp/x.jpg', isbn: 'ignored' },
+    { productId: 'a1b2c3', title: '架空の本 第1巻', contributors: '山田 太郎／佐藤 花子', imageUrl: 'https://tshop.r10s.jp/x.jpg', isbn: 'ignored' },
     { productId: 'd4e5f6', title: '架空の本 第2巻', contributors: '山田 太郎' },
   ],
   2,
@@ -53,15 +53,14 @@ test('reads every page of the library list until the last item', async () => {
   assert.deepEqual(payload.items.map((i) => i.id), ['a1b2c3', 'd4e5f6', 'g7h8i9']);
 });
 
-test('keeps only what the shelf shows and builds the product url', async () => {
+test('keeps only what the shelf shows and no sales page link', async () => {
   const { env } = fakeEnv();
   const [first] = (await hondanaCollectKobo(env)).items;
   assert.deepEqual(first, {
     id: 'a1b2c3',
     title: '架空の本 第1巻',
     authors: '山田 太郎／佐藤 花子',
-    url: 'https://books.rakuten.co.jp/rk/a1b2c3/',
-    coverUrl: 'https://thumbnail.image.rakuten.co.jp/x.jpg',
+    coverUrl: 'https://tshop.r10s.jp/x.jpg',
   });
 });
 

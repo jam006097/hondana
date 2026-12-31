@@ -1,4 +1,4 @@
-use hondana_domain::{Holding, Library, ShelfEntry, Store, ViewQuery};
+use hondana_domain::{Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, ViewQuery, group_entries};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RepositoryError(String);
@@ -35,6 +35,16 @@ pub fn import_holdings<R: LibraryRepository>(
 
 pub fn view_shelf<R: LibraryRepository>(repository: &R, query: &ViewQuery) -> Result<Vec<ShelfEntry>, RepositoryError> {
     Ok(repository.load()?.view(query))
+}
+
+pub fn view_groups<R: LibraryRepository>(
+    repository: &R,
+    query: &ViewQuery,
+    grouping: Grouping,
+) -> Result<Vec<ShelfGroup>, RepositoryError> {
+    let searching = !query.search.trim().is_empty();
+    let shown_as = if searching { Grouping::Separate } else { grouping };
+    Ok(group_entries(view_shelf(repository, query)?, shown_as))
 }
 
 pub fn clear_library<R: LibraryRepository>(repository: &mut R) -> Result<(), RepositoryError> {

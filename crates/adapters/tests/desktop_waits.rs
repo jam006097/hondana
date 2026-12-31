@@ -138,3 +138,12 @@ fn errors_reach_the_screen_as_plain_text() {
         serde_json::to_string(&CollectError::TooSlow.to_string()).unwrap()
     );
 }
+
+#[test]
+fn a_reply_lost_while_the_page_changes_is_not_a_closed_window() {
+    use hondana_adapters::desktop::{page_reply, read_page_state};
+    let lost = page_reply(None, true).unwrap();
+    assert_eq!(read_page_state(Store::Kobo, &lost), PageState::Loading);
+    assert_eq!(page_reply(None, false), Err(CollectError::WindowGone));
+    assert_eq!(page_reply(Some("42".to_owned()), true), Ok("42".to_owned()));
+}

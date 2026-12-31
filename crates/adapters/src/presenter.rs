@@ -1,10 +1,14 @@
-use hondana_domain::{Author, Holding, ShelfEntry, SortKey, Store};
+use hondana_domain::{Author, Bundle, Grouping, Holding, Percent, ShelfEntry, ShelfGroup, SortKey, Store};
+
+const STACKED_COVERS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LinkModel {
     pub label: String,
+    pub store_name: &'static str,
     pub href: String,
     pub css_class: &'static str,
+    pub kobo_book: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -12,7 +16,32 @@ pub struct BookCardModel {
     pub title: String,
     pub authors: String,
     pub cover_src: Option<String>,
+    pub progress: Option<String>,
     pub links: Vec<LinkModel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct StoreCountModel {
+    pub label: String,
+    pub css_class: &'static str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BundleModel {
+    pub key: String,
+    pub name: String,
+    pub count_label: String,
+    pub authors: String,
+    pub summary: String,
+    pub stores: Vec<StoreCountModel>,
+    pub covers: Vec<String>,
+    pub cards: Vec<BookCardModel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ShelfItemModel {
+    Book(BookCardModel),
+    Bundle(BundleModel),
 }
 
 fn store_class(store: Store) -> &'static str {
@@ -24,29 +53,103 @@ fn store_class(store: Store) -> &'static str {
 
 fn link_model(holding: &Holding) -> LinkModel {
     let store = holding.store();
-    let label = match holding.percent_read() {
-        Some(percent) => format!("{}で開く（{}%）", store.label(), percent.value()),
-        None => format!("{}で開く", store.label()),
+    let label = match (store, holding.percent_read()) {
+        (Store::Kindle, Some(percent)) => format!("Kindleで開く（{}%）", percent.value()),
+        (Store::Kindle, None) => String::from("Kindleで開く"),
+        (Store::Kobo, _) => String::from("楽天Koboで開く"),
     };
     LinkModel {
         label,
+        store_name: store.label(),
+        kobo_book: (store == Store::Kobo).then(|| holding.item_id().as_str().to_owned()),
         href: holding.open_url().as_str().to_owned(),
         css_class: store_class(store),
     }
 }
 
+fn author_names(entry: &ShelfEntry) -> String {
+    let names: Vec<&str> = entry.authors().iter().map(Author::as_str).collect();
+    names.join("、")
+}
+
+fn reading_progress(entry: &ShelfEntry) -> Option<String> {
+    let furthest = entry
+        .holdings()
+        .iter()
+        .filter_map(Holding::percent_read)
+        .map(Percent::value)
+        .max()?;
+    Some(format!("{furthest}%"))
+}
+
 pub fn card_model(entry: &ShelfEntry) -> BookCardModel {
     BookCardModel {
         title: entry.title().as_str().to_owned(),
-        authors: entry
-            .authors()
-            .iter()
-            .map(Author::as_str)
-            .collect::<Vec<_>>()
-            .join("、"),
+        authors: author_names(entry),
         cover_src: entry.cover_url().map(|url| url.as_str().to_owned()),
+        progress: reading_progress(entry),
         links: entry.holdings().iter().map(link_model).collect(),
     }
+}
+
+fn store_counts(bundle: &Bundle) -> Vec<StoreCountModel> {
+    Store::ALL
+        .into_iter()
+        .map(|store| (store, bundle.count(store)))
+        .filter(|(_, count)| *count > 0)
+        .map(|(store, count)| StoreCountModel {
+            label: format!("{} {count}", store.label()),
+            css_class: store_class(store),
+        })
+        .collect()
+}
+
+fn bundle_model(bundle: &Bundle, authors: String) -> ShelfItemModel {
+    let count_label = format!("{}冊", bundle.entries().len());
+    let summary = if authors.is_empty() {
+        count_label.clone()
+    } else {
+        format!("{count_label}・{authors}")
+    };
+    let covers = bundle.entries().iter().filter_map(ShelfEntry::cover_url);
+    ShelfItemModel::Bundle(BundleModel {
+        key: format!("{}\n{authors}", bundle.name()),
+        name: bundle.name().to_owned(),
+        count_label,
+        authors,
+        summary,
+        stores: store_counts(bundle),
+        covers: covers.take(STACKED_COVERS).map(|url| url.as_str().to_owned()).collect(),
+        cards: bundle.entries().iter().map(card_model).collect(),
+    })
+}
+
+pub fn find_bundle<'a>(items: &'a [ShelfItemModel], key: &str) -> Option<&'a BundleModel> {
+    items.iter().find_map(|item| match item {
+        ShelfItemModel::Bundle(bundle) if bundle.key == key => Some(bundle),
+        ShelfItemModel::Bundle(_) | ShelfItemModel::Book(_) => None,
+    })
+}
+
+pub fn shelf_item_model(group: &ShelfGroup) -> ShelfItemModel {
+    match group {
+        ShelfGroup::Single(entry) => ShelfItemModel::Book(card_model(entry)),
+        ShelfGroup::Series(bundle) => {
+            let authors = bundle.entries().first().map_or_else(String::new, author_names);
+            bundle_model(bundle, authors)
+        }
+        ShelfGroup::Author(bundle) => bundle_model(bundle, String::new()),
+    }
+}
+
+pub fn shown_books(items: &[ShelfItemModel]) -> usize {
+    items
+        .iter()
+        .map(|item| match item {
+            ShelfItemModel::Book(_) => 1,
+            ShelfItemModel::Bundle(bundle) => bundle.cards.len(),
+        })
+        .sum()
 }
 
 pub fn import_message(store: Store, count: usize, skipped: usize) -> String {
@@ -69,6 +172,20 @@ pub fn sort_from_value(value: &str) -> SortKey {
         SortKey::Author
     } else {
         SortKey::Title
+    }
+}
+
+pub const GROUPING_CHOICES: [(&str, &str); 3] = [
+    ("series", "シリーズでまとめる"),
+    ("author", "作者でまとめる"),
+    ("none", "まとめない"),
+];
+
+pub fn grouping_from_value(value: &str) -> Grouping {
+    match value {
+        "author" => Grouping::Author,
+        "none" => Grouping::Separate,
+        _ => Grouping::Series,
     }
 }
 
@@ -131,6 +248,16 @@ impl StoreWindow {
 
     pub fn title(store: Store) -> String {
         format!("{}にログイン（まとめ本棚）", store.label())
+    }
+
+    pub const READER_TITLE: &'static str = "楽天Kobo（まとめ本棚）";
+    pub const OPENING_BOOK: &'static str = "楽天Koboのリーダーを開いています…";
+
+    pub fn login_to_read_notice(store: Store) -> String {
+        format!(
+            "開いた窓で{}にログインしてから、もう一度本を押してください",
+            store.label()
+        )
     }
 
     pub fn collecting_notice(store: Store) -> String {
@@ -196,6 +323,14 @@ impl Notice {
             text: text.into(),
             tone: Tone::Error,
         }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
+    pub fn is_error(&self) -> bool {
+        self.tone == Tone::Error
     }
 
     pub fn css_class(&self) -> &'static str {

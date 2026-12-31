@@ -14,7 +14,7 @@ fn kobo_payload(items: &str) -> String {
 #[test]
 fn kindle_item_becomes_holding() {
     let json = kindle_payload(
-        r#"{"asin":"B07ABCDEF1","title":"テスト駆動開発","authors":"Kent Beck:和田 卓人","productUrl":"https://m.media-amazon.com/images/I/x.jpg","percentageRead":42.4}"#,
+        r#"{"asin":"B07ABCDEF1","title":"テスト駆動開発","authors":"Kent Beck:和田 卓人","productUrl":"https://m.media-amazon.com/images/I/x.jpg","percentageRead":42.4,"readerUrl":"https://read.amazon.co.jp/kindle-library/manga-wr/B07ABCDEF1"}"#,
     );
     let result = parse_import(&json).unwrap();
     assert_eq!(result.store, Store::Kindle);
@@ -29,7 +29,10 @@ fn kindle_item_becomes_holding() {
             .collect::<Vec<_>>(),
         vec!["Kent Beck", "和田 卓人"]
     );
-    assert_eq!(h.open_url().as_str(), "https://www.amazon.co.jp/dp/B07ABCDEF1");
+    assert_eq!(
+        h.open_url().as_str(),
+        "https://read.amazon.co.jp/kindle-library/manga-wr/B07ABCDEF1"
+    );
     assert_eq!(
         h.cover_url().unwrap().as_str(),
         "https://m.media-amazon.com/images/I/x.jpg"
@@ -75,22 +78,36 @@ fn kindle_out_of_range_progress_is_dropped() {
 #[test]
 fn kobo_item_becomes_holding() {
     let json = kobo_payload(
-        r#"{"id":"abc123","title":"楽天の本","authors":["著者"],"url":"https://books.rakuten.co.jp/rk/abc123/","coverUrl":"https://thumbnail.image.rakuten.co.jp/x.jpg"}"#,
+        r#"{"id":"abc123","title":"楽天の本","authors":["著者"],"coverUrl":"https://thumbnail.image.rakuten.co.jp/x.jpg"}"#,
     );
     let result = parse_import(&json).unwrap();
     assert_eq!(result.store, Store::Kobo);
     let h = &result.holdings[0];
-    assert_eq!(h.open_url().as_str(), "https://books.rakuten.co.jp/rk/abc123/");
+    assert_eq!(
+        h.open_url().as_str(),
+        "https://books.rakuten.co.jp/e-book/kobo/library/"
+    );
     assert_eq!(h.cover_url().unwrap().host(), "thumbnail.image.rakuten.co.jp");
 }
 
 #[test]
-fn kobo_link_outside_rakuten_books_is_skipped() {
+fn a_kobo_list_cannot_choose_where_its_books_open() {
     let json = kobo_payload(
         r#"{"id":"a","title":"本","url":"https://evil.example/"},{"id":"b","title":"本","url":"javascript:alert(1)"}"#,
     );
     let result = parse_import(&json).unwrap();
-    assert_eq!((result.holdings.len(), result.skipped), (0, 2));
+    let links: Vec<&str> = result.holdings.iter().map(|h| h.open_url().as_str()).collect();
+    assert_eq!(links, vec!["https://books.rakuten.co.jp/e-book/kobo/library/"; 2]);
+}
+
+#[test]
+fn a_kindle_book_without_a_usable_reader_link_opens_in_the_web_reader_by_its_asin() {
+    let json = kindle_payload(
+        r#"{"asin":"B07ABCDEF1","title":"なし"},{"asin":"B07ABCDEF1","title":"よそ","readerUrl":"https://evil.example/?asin=B07ABCDEF1"},{"asin":"B07ABCDEF1","title":"購入ページ","readerUrl":"https://www.amazon.co.jp/dp/B07ABCDEF1"},{"asin":"B07ABCDEF1","title":"危険","readerUrl":"javascript:alert(1)"},{"asin":"B07ABCDEF1","title":"別の本","readerUrl":"https://read.amazon.co.jp/?asin=B07ABCDEF2"}"#,
+    );
+    let result = parse_import(&json).unwrap();
+    let links: Vec<&str> = result.holdings.iter().map(|h| h.open_url().as_str()).collect();
+    assert_eq!(links, vec!["https://read.amazon.co.jp/?asin=B07ABCDEF1"; 5]);
 }
 
 #[test]
@@ -140,9 +157,7 @@ fn message_must_come_from_the_store_it_claims() {
 
 #[test]
 fn kobo_contributors_text_is_split_on_slashes_and_commas() {
-    let json = kobo_payload(
-        r#"{"id":"a1b2c3","title":"架空の本","authors":"山田 太郎／佐藤 花子/鈴木、田中","url":"https://books.rakuten.co.jp/rk/a1b2c3/"}"#,
-    );
+    let json = kobo_payload(r#"{"id":"a1b2c3","title":"架空の本","authors":"山田 太郎／佐藤 花子/鈴木、田中"}"#);
     let h = &parse_import(&json).unwrap().holdings[0];
     assert_eq!(
         h.authors()
@@ -155,7 +170,7 @@ fn kobo_contributors_text_is_split_on_slashes_and_commas() {
 
 #[test]
 fn kobo_item_with_non_alphanumeric_id_is_skipped() {
-    let json = kobo_payload(r#"{"id":"../x","title":"本","url":"https://books.rakuten.co.jp/rk/x/"}"#);
+    let json = kobo_payload(r#"{"id":"../x","title":"本"}"#);
     let result = parse_import(&json).unwrap();
     assert_eq!((result.holdings.len(), result.skipped), (0, 1));
 }

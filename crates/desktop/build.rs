@@ -4,6 +4,7 @@ const APP_COMMANDS: &[&str] = &[
     "open_store_page",
     "open_store_window",
     "collect_from_store",
+    "open_kobo_book",
     "check_for_update",
     "install_update",
 ];

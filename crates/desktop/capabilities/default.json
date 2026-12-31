@@ -10,6 +10,7 @@
     "allow-open-store-page",
     "allow-open-store-window",
     "allow-collect-from-store",
+    "allow-open-kobo-book",
     "allow-check-for-update",
     "allow-install-update"
   ]

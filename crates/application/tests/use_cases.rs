@@ -1,7 +1,9 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_application::{LibraryRepository, RepositoryError, clear_library, import_holdings, view_shelf};
-use hondana_domain::{Holding, Library, Store, ViewQuery};
+use hondana_application::{
+    LibraryRepository, RepositoryError, clear_library, import_holdings, view_groups, view_shelf,
+};
+use hondana_domain::{Grouping, Holding, Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
 
 #[derive(Default)]
@@ -89,4 +91,36 @@ fn clear_removes_everything() {
     import_holdings(&mut repo, Store::Kindle, vec![holding(Store::Kindle, "B1", "A")]).unwrap();
     clear_library(&mut repo).unwrap();
     assert_eq!(view_shelf(&repo, &ViewQuery::default()).unwrap().len(), 0);
+}
+
+#[test]
+fn the_shelf_can_be_viewed_in_groups() {
+    let mut repo = FakeRepository::default();
+    let volumes = vec![
+        holding(Store::Kindle, "B1", "架空の冒険 1"),
+        holding(Store::Kindle, "B2", "架空の冒険 2"),
+    ];
+    import_holdings(&mut repo, Store::Kindle, volumes).unwrap();
+    let query = ViewQuery::default();
+    assert_eq!(view_groups(&repo, &query, Grouping::Series).unwrap().len(), 1);
+    assert_eq!(view_groups(&repo, &query, Grouping::Separate).unwrap().len(), 2);
+}
+
+#[test]
+fn a_search_looks_at_single_books_whatever_the_grouping() {
+    let mut repo = FakeRepository::default();
+    let volumes = vec![
+        holding(Store::Kindle, "B1", "架空の冒険 1"),
+        holding(Store::Kindle, "B2", "架空の冒険 2"),
+    ];
+    import_holdings(&mut repo, Store::Kindle, volumes).unwrap();
+    let count = |search: &str| {
+        let query = ViewQuery {
+            search: search.to_owned(),
+            ..ViewQuery::default()
+        };
+        view_groups(&repo, &query, Grouping::Series).unwrap().len()
+    };
+    assert_eq!(count("冒険"), 2);
+    assert_eq!(count(" 　"), 1);
 }

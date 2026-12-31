@@ -17,7 +17,7 @@ KindleとKoboに分かれた電子書籍を、1つの本棚に整列して表示
 - KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。
 
 ## 開発
-ルールと決定事項は [CLAUDE.md](CLAUDE.md)、設計判断は [docs/adr](docs/adr/README.md) にあります。
+Mac での開発は Docker の中で行います（[docs/docker.md](docs/docker.md)）。ルールと決定事項は [CLAUDE.md](CLAUDE.md)、設計判断は [docs/adr](docs/adr/README.md) にあります。
 
 ```sh
 bash scripts/verify.sh   # fmt・制約・clippy・テスト・wasm・ブックマークレット・画面テスト

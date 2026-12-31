@@ -2,11 +2,12 @@ use hondana_domain::{Author, Holding, HoldingDraft, HttpsUrl, Percent, Store, St
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::reading_place::reading_place;
+
 const FORMAT: &str = "hondana-import";
 const VERSION: u32 = 1;
 const KINDLE_ORIGIN: &str = "https://read.amazon.co.jp";
 const KOBO_ORIGIN: &str = "https://books.rakuten.co.jp";
-const KINDLE_PRODUCT_BASE: &str = "https://www.amazon.co.jp/dp/";
 const HALF: f64 = 0.5;
 const ASIN_LENGTH: usize = 10;
 const KINDLE_AUTHOR_SEPARATORS: [char; 1] = [':'];
@@ -60,13 +61,28 @@ enum AuthorsField {
     List(Vec<String>),
 }
 
+fn separate_authors(written: &[String], separators: &[char]) -> Vec<Author> {
+    written
+        .iter()
+        .flat_map(|names| names.split(separators))
+        .filter_map(|name| Author::parse(name).ok())
+        .collect()
+}
+
+pub(crate) fn authors_from_store(store: Store, written: &[String]) -> Vec<Author> {
+    match store {
+        Store::Kindle => separate_authors(written, &KINDLE_AUTHOR_SEPARATORS),
+        Store::Kobo => separate_authors(written, &KOBO_AUTHOR_SEPARATORS),
+    }
+}
+
 impl AuthorsField {
-    fn into_authors(self, separators: &[char]) -> Vec<Author> {
-        let names: Vec<String> = match self {
-            Self::Text(text) => text.split(separators).map(str::to_owned).collect(),
+    fn into_authors(self, store: Store) -> Vec<Author> {
+        let written = match self {
+            Self::Text(text) => vec![text],
             Self::List(list) => list,
         };
-        names.iter().filter_map(|name| Author::parse(name).ok()).collect()
+        authors_from_store(store, &written)
     }
 }
 
@@ -77,6 +93,7 @@ struct KindleItem {
     title: String,
     authors: Option<AuthorsField>,
     product_url: Option<String>,
+    reader_url: Option<String>,
     percentage_read: Option<f64>,
 }
 
@@ -86,7 +103,6 @@ struct KoboItem {
     id: String,
     title: String,
     authors: Option<AuthorsField>,
-    url: String,
     cover_url: Option<String>,
 }
 
@@ -146,11 +162,17 @@ fn official_cover(store: Store, raw: Option<String>) -> Option<HttpsUrl> {
         .filter(|url| store.is_official_cover(url))
 }
 
+fn kindle_reader(asin: &str, raw: Option<String>) -> Option<HttpsUrl> {
+    raw.and_then(|r| HttpsUrl::parse(&r).ok())
+        .filter(|url| Store::Kindle.is_official_link(url) && url.as_str().ends_with(asin))
+        .or_else(|| HttpsUrl::parse(&reading_place(Store::Kindle, asin)).ok())
+}
+
 fn is_asin(raw: &str) -> bool {
     raw.len() == ASIN_LENGTH && raw.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
-fn is_kobo_id(raw: &str) -> bool {
+pub(crate) fn is_kobo_id(raw: &str) -> bool {
     !raw.is_empty() && raw.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
@@ -168,12 +190,10 @@ fn kindle_holding(raw: Value) -> Option<Holding> {
     }
     Holding::new(HoldingDraft {
         store: Store::Kindle,
-        open_url: HttpsUrl::parse(&format!("{KINDLE_PRODUCT_BASE}{}", item.asin)).ok()?,
+        open_url: kindle_reader(&item.asin, item.reader_url)?,
         item_id: StoreItemId::parse(&item.asin).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item
-            .authors
-            .map_or_else(Vec::new, |a| a.into_authors(&KINDLE_AUTHOR_SEPARATORS)),
+        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kindle)),
         cover_url: official_cover(Store::Kindle, item.product_url),
         percent_read: item.percentage_read.and_then(to_percent),
     })
@@ -187,12 +207,10 @@ fn kobo_holding(raw: Value) -> Option<Holding> {
     }
     Holding::new(HoldingDraft {
         store: Store::Kobo,
-        open_url: HttpsUrl::parse(&item.url).ok()?,
+        open_url: HttpsUrl::parse(&reading_place(Store::Kobo, &item.id)).ok()?,
         item_id: StoreItemId::parse(&item.id).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item
-            .authors
-            .map_or_else(Vec::new, |a| a.into_authors(&KOBO_AUTHOR_SEPARATORS)),
+        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kobo)),
         cover_url: official_cover(Store::Kobo, item.cover_url),
         percent_read: None,
     })

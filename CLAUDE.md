@@ -45,6 +45,12 @@
 - デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → Ki の確認を取って `scripts/deploy.sh`。
 - 更新の署名の秘密鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけ。リポジトリ・共有フォルダ・会話に出さない（検出）。公開鍵は `crates/desktop/updater.pub`。
 
+## 開発環境（ADR-0010）
+- 開発（ビルド・整形・lint・テスト・コミット前の検査）は、クラウドと同じ Ubuntu 24.04 の Docker の中で行う。Mac では `bash scripts/docker.sh <コマンド>`（例: `bash scripts/docker.sh cargo test -p hondana-domain`）。手順は `docs/docker.md`。
+- `scripts/verify.sh` とコミット前フックは、Mac で実行しても自動で Docker の中で動く。スクリプトは Linux（GNU）の書き方でよく、Mac 用の書き分けはしない。
+- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、公開（`deploy.sh`）、git の push だけ。
+- Docker に見せるのは hondana のフォルダだけ。`~/.tauri`（署名の秘密鍵）は渡さない。
+
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ブックマークレット, 画面テスト, 起動確認, cargo-audit）

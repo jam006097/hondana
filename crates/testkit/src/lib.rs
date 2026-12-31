@@ -16,12 +16,17 @@ pub fn kindle(asin: &str, title: &str) -> HoldingBuilder {
         Store::Kindle,
         asin,
         title,
-        format!("https://www.amazon.co.jp/dp/{asin}"),
+        format!("https://read.amazon.co.jp/?asin={asin}"),
     )
 }
 
 pub fn kobo(id: &str, title: &str) -> HoldingBuilder {
-    HoldingBuilder::new(Store::Kobo, id, title, format!("https://books.rakuten.co.jp/rk/{id}/"))
+    HoldingBuilder::new(
+        Store::Kobo,
+        id,
+        title,
+        String::from("https://books.rakuten.co.jp/e-book/kobo/library/"),
+    )
 }
 
 impl HoldingBuilder {

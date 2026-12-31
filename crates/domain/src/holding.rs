@@ -1,9 +1,9 @@
-use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title, normalize_text};
+use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title};
 
-const KINDLE_LINK_HOSTS: [&str; 1] = ["www.amazon.co.jp"];
+const KINDLE_READER_HOST: &str = "read.amazon.co.jp";
 const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
-const KOBO_LINK_HOSTS: [&str; 1] = ["books.rakuten.co.jp"];
-const KOBO_COVER_HOSTS: [&str; 2] = ["rakuten.co.jp", "kobo.com"];
+const KOBO_LIBRARY: &str = "https://books.rakuten.co.jp/e-book/kobo/library/";
+const KOBO_COVER_HOSTS: [&str; 3] = ["rakuten.co.jp", "r10s.jp", "kobo.com"];
 
 fn host_within(url: &HttpsUrl, domains: &[&str]) -> bool {
     let host = url.host();
@@ -30,8 +30,8 @@ impl Store {
 
     pub fn is_official_link(self, url: &HttpsUrl) -> bool {
         match self {
-            Self::Kindle => KINDLE_LINK_HOSTS.contains(&url.host()),
-            Self::Kobo => KOBO_LINK_HOSTS.contains(&url.host()),
+            Self::Kindle => url.host() == KINDLE_READER_HOST,
+            Self::Kobo => url.as_str().starts_with(KOBO_LIBRARY),
         }
     }
 
@@ -105,20 +105,4 @@ impl Holding {
     pub fn open_url(&self) -> &HttpsUrl {
         &self.0.open_url
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct DedupeKey(String);
-
-const KEY_SEPARATOR: char = '\u{1F}';
-
-pub fn dedupe_key(holding: &Holding) -> DedupeKey {
-    let first_author = holding
-        .authors()
-        .first()
-        .map_or_else(String::new, |a| normalize_text(a.as_str()));
-    DedupeKey(format!(
-        "{}{KEY_SEPARATOR}{first_author}",
-        normalize_text(holding.title().as_str())
-    ))
 }

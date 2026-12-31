@@ -43,3 +43,12 @@ fn the_committed_key_file_is_empty_or_a_public_key() {
     let key = include_str!("../updater.pub").trim();
     assert!(key.is_empty() || key.starts_with(PUBLIC_KEY_HEADER));
 }
+
+#[test]
+fn mac_builds_have_a_mac_icon() {
+    const MAC_ICON: &str = "icons/icon.icns";
+    let icons = config()["bundle"]["icon"].as_array().unwrap().clone();
+    assert!(icons.contains(&Value::from(MAC_ICON)));
+    let bytes = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(MAC_ICON)).unwrap();
+    assert!(bytes.starts_with(b"icns"));
+}

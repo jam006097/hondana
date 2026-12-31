@@ -37,9 +37,8 @@ async function hondanaRunWith(appOrigin, env, spec) {
       env.alert(count + '冊の一覧をアプリのタブに渡しました');
       return 'sent';
     }
-    await env.copy(text);
-    env.alert(count + '冊の一覧をコピーしました。アプリの「貼り付けて取り込む」に貼ってください');
-    return 'copied';
+    env.alert('アプリのタブを開けませんでした。このページのポップアップを許可してから、もう一度押してください');
+    return 'blocked';
   } catch (error) {
     env.alert('取り込めませんでした: ' + hondanaErrorText(error));
     return 'failed';

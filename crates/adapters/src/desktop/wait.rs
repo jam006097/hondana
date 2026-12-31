@@ -15,6 +15,8 @@ pub enum CollectError {
     WindowGone,
     NotOnStore,
     LoginNeeded(Store),
+    LoginNeededToRead(Store),
+    UnknownBook,
     PageTooSlow,
     TooSlow,
     OnPage(String),
@@ -31,6 +33,8 @@ impl core::fmt::Display for CollectError {
                 "ログインの窓がストアのページを表示していません。ログインして本棚を開いてから読み込んでください",
             ),
             Self::LoginNeeded(store) => f.write_str(&StoreWindow::login_needed_notice(*store)),
+            Self::LoginNeededToRead(store) => f.write_str(&StoreWindow::login_to_read_notice(*store)),
+            Self::UnknownBook => f.write_str("この本を開けませんでした。楽天Koboから読み込み直してください"),
             Self::PageTooSlow => f.write_str("ストアのページが時間内に開きませんでした。もう一度押してください"),
             Self::TooSlow => f.write_str("本棚の読み込みが時間内に終わりませんでした。もう一度押してください"),
             Self::OnPage(message) => f.write_str(message),
@@ -40,6 +44,17 @@ impl core::fmt::Display for CollectError {
 }
 
 impl std::error::Error for CollectError {}
+
+impl CollectError {
+    #[must_use]
+    pub fn while_opening_a_book(self) -> Self {
+        if let Self::LoginNeeded(store) = self {
+            Self::LoginNeededToRead(store)
+        } else {
+            self
+        }
+    }
+}
 
 impl serde::Serialize for CollectError {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -56,6 +71,14 @@ pub enum Step<T> {
 
 pub fn parse_store_code(code: &str) -> Result<Store, CollectError> {
     store_from_value(code).ok_or(CollectError::UnknownStore)
+}
+
+pub fn page_reply(reply: Option<String>, window_is_open: bool) -> Result<String, CollectError> {
+    match reply {
+        Some(raw) => Ok(raw),
+        None if window_is_open => Ok(String::new()),
+        None => Err(CollectError::WindowGone),
+    }
 }
 
 pub fn store_origin_matches(store: Store, origin: &str) -> bool {
@@ -108,6 +131,23 @@ impl CollectWait {
             Probe::Failed(message) => Step::Stop(CollectError::OnPage(message)),
             Probe::Waiting if self.probes >= MAX_PROBES => Step::Stop(CollectError::TooSlow),
             Probe::Waiting => Step::KeepWaiting,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReaderWait {
+    checks: u32,
+}
+
+impl ReaderWait {
+    pub fn observe(&mut self, state: PageState, probe: Probe) -> Step<()> {
+        self.checks = self.checks.saturating_add(1);
+        match (state, probe) {
+            (PageState::Elsewhere, _) => Step::Proceed(()),
+            (_, Probe::Failed(message)) => Step::Stop(CollectError::OnPage(message)),
+            _ if self.checks >= MAX_PAGE_CHECKS => Step::Stop(CollectError::PageTooSlow),
+            _ => Step::KeepWaiting,
         }
     }
 }

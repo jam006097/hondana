@@ -3,7 +3,7 @@
 use hondana_adapters::{InMemoryRepository, library_from_json, library_to_json};
 use hondana_application::{LibraryRepository, import_holdings};
 use hondana_domain::{Library, Store, ViewQuery};
-use hondana_testkit::kindle;
+use hondana_testkit::{kindle, kobo};
 
 fn sample() -> Library {
     let mut library = Library::default();
@@ -25,7 +25,7 @@ fn library_survives_json_round_trip() {
 
 #[test]
 fn tampered_json_is_rejected_by_domain_rules() {
-    let json = library_to_json(&sample()).replace("https://www.amazon.co.jp", "javascript:alert(1)//");
+    let json = library_to_json(&sample()).replace("https://read.amazon.co.jp", "javascript:alert(1)//");
     assert!(library_from_json(&json).is_err());
 }
 
@@ -38,7 +38,7 @@ fn in_memory_repository_round_trips() {
 
 #[test]
 fn saved_links_must_still_point_to_the_store() {
-    let json = library_to_json(&sample()).replace("https://www.amazon.co.jp/dp/", "https://evil.example/dp/");
+    let json = library_to_json(&sample()).replace("https://read.amazon.co.jp/", "https://evil.example/");
     assert!(library_from_json(&json).is_err());
 }
 
@@ -72,7 +72,7 @@ fn storage_errors_explain_themselves() {
         library_from_json(&unknown).unwrap_err().to_string(),
         "保存データに知らないストアがあります"
     );
-    let foreign = library_to_json(&sample()).replace("https://www.amazon.co.jp/dp/", "https://evil.example/dp/");
+    let foreign = library_to_json(&sample()).replace("https://read.amazon.co.jp/", "https://evil.example/");
     assert_eq!(
         library_from_json(&foreign).unwrap_err().to_string(),
         "ストアの公式ページ以外へのリンクです"
@@ -101,4 +101,27 @@ fn turning_saving_off_is_remembered_only_where_saving_is_the_default() {
     use hondana_adapters::opt_out_marker;
     assert_eq!(opt_out_marker(false), None);
     assert_eq!(opt_out_marker(true), Some("0"));
+}
+
+#[test]
+fn a_shelf_saved_with_sales_page_links_now_opens_the_reader() {
+    let mut library = sample();
+    library.replace_store(Store::Kobo, vec![kobo("abc", "別の本").build().unwrap()]);
+    let old = library_to_json(&library)
+        .replace("https://read.amazon.co.jp/?asin=", "https://www.amazon.co.jp/dp/")
+        .replace(
+            "https://books.rakuten.co.jp/e-book/kobo/library/",
+            "https://books.rakuten.co.jp/rk/abc/",
+        );
+    assert!(old.contains("/dp/B07ABCDEF1") && old.contains("/rk/abc/"));
+    assert_eq!(library_from_json(&old).unwrap(), library);
+}
+
+#[test]
+fn a_saved_sales_page_of_another_book_is_still_rejected() {
+    let json = library_to_json(&sample()).replace(
+        "https://read.amazon.co.jp/?asin=B07ABCDEF1",
+        "https://www.amazon.co.jp/dp/B07ABCDEF2",
+    );
+    assert!(library_from_json(&json).is_err());
 }

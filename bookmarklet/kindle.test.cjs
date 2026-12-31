@@ -11,7 +11,7 @@ function fakeEnv(overrides) {
       calls.fetched.push(path);
       return path.includes('paginationToken=t2')
         ? { itemsList: [{ asin: 'B000000002', title: '二冊目', authors: 'B', extra: 'x' }] }
-        : { itemsList: [{ asin: 'B000000001', title: '一冊目', authors: 'A', percentageRead: 10 }], paginationToken: 't2' };
+        : { itemsList: [{ asin: 'B000000001', title: '一冊目', authors: 'A', percentageRead: 10, webReaderUrl: 'https://read.amazon.co.jp/?asin=B000000001' }], paginationToken: 't2' };
     },
     open: (url, name) => {
       calls.opened.push({ url, name });
@@ -41,6 +41,7 @@ test('collects every page and posts one payload to the app origin', async () => 
   assert.deepEqual(payload.store, 'kindle');
   assert.deepEqual(payload.items.map((i) => i.title), ['一冊目', '二冊目']);
   assert.equal('extra' in payload.items[1], false);
+  assert.equal(payload.items[0].readerUrl, 'https://read.amazon.co.jp/?asin=B000000001');
 });
 
 test('opens the app window before any request so the popup is not blocked', async () => {
@@ -67,11 +68,12 @@ test('does nothing outside the Kindle library page', async () => {
   assert.equal(calls.opened.length, 0);
 });
 
-test('falls back to the clipboard when the window cannot be opened', async () => {
+test('says to allow pop-ups when the app tab cannot be opened', async () => {
   const { env, calls } = fakeEnv({ open: () => null });
   const result = await hondanaRunKindle('https://hondana.example', env);
-  assert.equal(result, 'copied');
-  assert.equal(JSON.parse(calls.copied[0]).items.length, 2);
+  assert.equal(result, 'blocked');
+  assert.deepEqual(calls.copied, []);
+  assert.match(calls.alerts[0], /ポップアップを許可/);
 });
 
 test('reports a failure instead of throwing', async () => {

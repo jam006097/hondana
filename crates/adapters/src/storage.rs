@@ -1,8 +1,9 @@
 use hondana_application::{LibraryRepository, RepositoryError};
-use hondana_domain::{
-    Author, DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store, StoreItemId, Title,
-};
+use hondana_domain::{DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store, StoreItemId, Title};
 use serde::{Deserialize, Serialize};
+
+use crate::import::authors_from_store;
+use crate::reading_place::instead_of_sales_page;
 
 const STORAGE_VERSION: u32 = 1;
 
@@ -77,18 +78,16 @@ fn to_stored(holding: &Holding) -> StoredHolding {
 }
 
 fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
+    let store = store_from_code(&stored.store)?;
+    let open_url = instead_of_sales_page(store, &stored.item_id, stored.open_url);
     Ok(Holding::new(HoldingDraft {
-        store: store_from_code(&stored.store)?,
+        store,
         item_id: StoreItemId::parse(&stored.item_id)?,
         title: Title::parse(&stored.title)?,
-        authors: stored
-            .authors
-            .iter()
-            .map(|a| Author::parse(a))
-            .collect::<Result<_, _>>()?,
+        authors: authors_from_store(store, &stored.authors),
         cover_url: stored.cover_url.map(|u| HttpsUrl::parse(&u)).transpose()?,
         percent_read: stored.percent_read.map(Percent::new).transpose()?,
-        open_url: HttpsUrl::parse(&stored.open_url)?,
+        open_url: HttpsUrl::parse(&open_url)?,
     })?)
 }
 

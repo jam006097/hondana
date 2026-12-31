@@ -79,7 +79,7 @@ test('the desktop version opens store pages through the app, not inside the wind
   link.dispatchEvent(event);
   await app.pause();
   assert.equal(event.defaultPrevented, true);
-  assert.deepEqual(calls[1], { command: 'open_store_page', args: { url: 'https://www.amazon.co.jp/dp/B000000001' } });
+  assert.deepEqual(calls[1], { command: 'open_store_page', args: { url: 'https://read.amazon.co.jp/?asin=B000000001' } });
 });
 
 test('the desktop version keeps the shelf on this computer by default', async () => {
@@ -230,4 +230,37 @@ test('a failed update is shown as an error and can be tried again', async () => 
   assert.equal(app.text('.notice'), '更新できませんでした。時間をおいてもう一度試してください');
   assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
   assert.equal(app.doc.querySelector('button.install-update').disabled, false);
+});
+
+const koboBook = koboPayload([{ id: 'abc123', title: '架空の漫画' }]);
+
+async function shelfWithKobo(calls, open) {
+  const app = await openApp({ tauri: fakeTauri(calls, { collect_from_store: koboBook, open_kobo_book: open }) });
+  await app.click('button.store-collect[data-store="kobo"]');
+  await app.pause();
+  calls.length = 0;
+  return app;
+}
+
+test('a Kobo book opens straight in its reader through the app', async () => {
+  const calls = [];
+  let release;
+  const app = await shelfWithKobo(calls, () => new Promise((resolve) => (release = resolve)));
+  await app.click('.book a.open-cover');
+  await app.click('.book .links a');
+  assert.deepEqual(calls, [{ command: 'open_kobo_book', args: { id: 'abc123' } }]);
+  assert.equal(app.text('.opening span'), '楽天Koboのリーダーを開いています…');
+  release(null);
+  await app.pause();
+  assert.equal(app.all('.opening').length, 0);
+});
+
+test('a Kobo book that cannot be read in a browser says so next to the shelf', async () => {
+  const app = await shelfWithKobo([], () => Promise.reject('この本はブラウザでは読めません'));
+  await app.click('.book .links a');
+  await app.pause();
+  assert.match(app.text('.opening'), /この本はブラウザでは読めません/);
+  assert.ok(app.doc.querySelector('.opening').classList.contains('notice-error'));
+  await app.click('.opening button');
+  assert.equal(app.all('.opening').length, 0);
 });

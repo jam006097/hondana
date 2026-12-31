@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use hondana_adapters::desktop::{
-    CollectError, CollectWait, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT, Step, UpdateError, library_page_url,
-    parse_store_code, read_page_state, read_probe, store_collector, store_origin_matches, store_window_label,
-    updater_pubkey,
+    CollectError, CollectWait, KOBO_READER_WINDOW, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT, ReaderWait, Step,
+    UpdateError, kobo_reader_program, library_page_url, page_reply, parse_store_code, read_page_state, read_probe,
+    store_collector, store_origin_matches, store_window_label, updater_pubkey,
 };
 use hondana_adapters::presenter::StoreWindow;
 use hondana_domain::{Store, official_store_link};
@@ -28,17 +28,21 @@ fn open_store_page(url: &str) -> Result<(), CollectError> {
     tauri_plugin_opener::open_url(link.as_str(), None::<&str>).map_err(window_failure)
 }
 
-fn store_window(app: &AppHandle, store: Store) -> Result<WebviewWindow, CollectError> {
-    if let Some(window) = app.get_webview_window(store_window_label(store)) {
+fn library_window(app: &AppHandle, label: &str, title: &str, store: Store) -> Result<WebviewWindow, CollectError> {
+    if let Some(window) = app.get_webview_window(label) {
         return Ok(window);
     }
     let start = library_page_url(store).parse().map_err(window_failure)?;
     let (width, height) = LOGIN_WINDOW_SIZE;
-    WebviewWindowBuilder::new(app, store_window_label(store), WebviewUrl::External(start))
-        .title(StoreWindow::title(store))
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
+        .title(title)
         .inner_size(width, height)
         .build()
         .map_err(window_failure)
+}
+
+fn store_window(app: &AppHandle, store: Store) -> Result<WebviewWindow, CollectError> {
+    library_window(app, store_window_label(store), &StoreWindow::title(store), store)
 }
 
 #[tauri::command]
@@ -63,11 +67,8 @@ async fn ask_page(window: &WebviewWindow, script: &str) -> Result<String, Collec
             let _delivered = sender.send(raw);
         })
         .map_err(|_| CollectError::WindowGone)?;
-    match tokio::time::timeout(PAGE_REPLY_LIMIT, receiver.recv()).await {
-        Ok(Some(raw)) => Ok(raw),
-        Ok(None) => Err(CollectError::WindowGone),
-        Err(_) => Ok(String::new()),
-    }
+    let reply = tokio::time::timeout(PAGE_REPLY_LIMIT, receiver.recv()).await;
+    page_reply(reply.unwrap_or_default(), window.url().is_ok())
 }
 
 async fn wait_for_library(window: &WebviewWindow, store: Store) -> Result<(), CollectError> {
@@ -105,6 +106,38 @@ async fn collect_from_store(app: AppHandle, store: String) -> Result<String, Col
     }
 }
 
+fn reader_window(app: &AppHandle) -> Result<WebviewWindow, CollectError> {
+    let window = library_window(app, KOBO_READER_WINDOW, StoreWindow::READER_TITLE, Store::Kobo)?;
+    if ensure_on_store(&window, Store::Kobo).is_err() {
+        let library = library_page_url(Store::Kobo).parse().map_err(window_failure)?;
+        window.navigate(library).map_err(window_failure)?;
+    }
+    window.set_focus().map_err(window_failure)?;
+    Ok(window)
+}
+
+#[tauri::command]
+async fn open_kobo_book(app: AppHandle, id: String) -> Result<(), CollectError> {
+    let program = kobo_reader_program(&id)?;
+    let window = reader_window(&app)?;
+    wait_for_library(&window, Store::Kobo)
+        .await
+        .map_err(CollectError::while_opening_a_book)?;
+    ensure_on_store(&window, Store::Kobo)?;
+    window.eval(program).map_err(|_| CollectError::WindowGone)?;
+    let mut wait = ReaderWait::default();
+    loop {
+        tokio::time::sleep(POLL_INTERVAL).await;
+        let page = read_page_state(Store::Kobo, &ask_page(&window, PAGE_STATE_SCRIPT).await?);
+        let probe = read_probe(&ask_page(&window, PROBE_SCRIPT).await?);
+        match wait.observe(page, probe) {
+            Step::Proceed(()) => return Ok(()),
+            Step::KeepWaiting => {}
+            Step::Stop(reason) => return Err(reason),
+        }
+    }
+}
+
 async fn find_update(app: &AppHandle) -> Result<Option<Update>, UpdateError> {
     if updater_pubkey(UPDATER_PUBKEY).is_none() {
         return Ok(None);
@@ -136,6 +169,7 @@ fn main() {
             open_store_page,
             open_store_window,
             collect_from_store,
+            open_kobo_book,
             check_for_update,
             install_update
         ])

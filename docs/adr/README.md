@@ -11,5 +11,7 @@
 | [0007](0007-desktop-login-windows.md) | デスクトップ版は、アプリ内のログイン窓で開いた公式の本棚ページから読む |
 | [0008](0008-desktop-keep-login-and-shelf.md) | デスクトップ版は、ログイン状態と本棚の一覧をこのパソコンに残す |
 | [0009](0009-automatic-security-updates.md) | セキュリティの更新は Dependabot と週1回の cargo-audit で自動で届け、デスクトップ版は署名つきの自動更新にする |
+| [0010](0010-develop-in-docker.md) | Mac での開発は、クラウドに合わせた Docker の中で行う |
+| [0011](0011-open-the-reader-not-the-shop.md) | 本のボタンは購入ページではなく、読む場所を開く |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

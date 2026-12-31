@@ -12,6 +12,7 @@ function hondanaPickKindleItem(item) {
     title: item.title,
     authors: item.authors,
     productUrl: item.productUrl,
+    readerUrl: item.webReaderUrl,
     percentageRead: item.percentageRead,
   };
 }

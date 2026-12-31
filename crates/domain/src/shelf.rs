@@ -1,6 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{Author, DedupeKey, Holding, HttpsUrl, Store, Title, dedupe_key, normalize_text};
+use crate::series::BookName;
+use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume, normalize_text};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
@@ -16,6 +17,12 @@ pub struct ViewQuery {
     pub search: String,
 }
 
+pub(crate) type ReadingOrder = (String, Option<Volume>, String);
+
+fn author_keys(holding: &Holding) -> BTreeSet<String> {
+    holding.authors().iter().map(|a| normalize_text(a.as_str())).collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShelfEntry {
     primary: Holding,
@@ -23,10 +30,27 @@ pub struct ShelfEntry {
 }
 
 impl ShelfEntry {
-    fn new(primary: Holding, others: Vec<Holding>) -> Self {
-        let mut holdings = vec![primary.clone()];
-        holdings.extend(others);
-        Self { primary, holdings }
+    fn new(primary: Holding) -> Self {
+        Self {
+            holdings: vec![primary.clone()],
+            primary,
+        }
+    }
+
+    fn is_same_book(&self, other: &Holding) -> bool {
+        let title = normalize_text(other.title().as_str());
+        let agrees_in_store = self
+            .holdings
+            .iter()
+            .filter(|h| h.store() == other.store())
+            .all(|h| normalize_text(h.title().as_str()) == title);
+        let mine = self.author_keys();
+        let theirs = author_keys(other);
+        agrees_in_store && (mine == theirs || !mine.is_disjoint(&theirs))
+    }
+
+    pub(crate) fn author_keys(&self) -> BTreeSet<String> {
+        self.holdings.iter().flat_map(author_keys).collect()
     }
 
     pub fn title(&self) -> &Title {
@@ -51,13 +75,25 @@ impl ShelfEntry {
         stores
     }
 
-    fn sort_key(&self, sort: SortKey) -> (bool, String, String) {
-        let title = normalize_text(self.title().as_str());
+    pub fn series(&self) -> SeriesTitle {
+        SeriesTitle::of(self.title())
+    }
+
+    pub(crate) fn reading_order(&self) -> ReadingOrder {
+        let series = self.series();
+        (
+            normalize_text(series.name()),
+            series.volume(),
+            normalize_text(self.title().as_str()),
+        )
+    }
+
+    fn sort_key(&self, sort: SortKey) -> (bool, String, ReadingOrder) {
         match sort {
-            SortKey::Title => (false, title, String::new()),
+            SortKey::Title => (false, String::new(), self.reading_order()),
             SortKey::Author => {
                 let author = self.authors().first().map(|a| normalize_text(a.as_str()));
-                (author.is_none(), author.unwrap_or_default(), title)
+                (author.is_none(), author.unwrap_or_default(), self.reading_order())
             }
         }
     }
@@ -100,25 +136,29 @@ impl Library {
         self.by_store.get(&store).map_or(&[], Vec::as_slice)
     }
 
-    pub fn view(&self, query: &ViewQuery) -> Vec<ShelfEntry> {
-        let mut order: Vec<DedupeKey> = Vec::new();
-        let mut grouped: BTreeMap<DedupeKey, Vec<Holding>> = BTreeMap::new();
+    fn books(&self) -> Vec<ShelfEntry> {
+        let mut books: Vec<ShelfEntry> = Vec::new();
+        let mut places: BTreeMap<BookName, Vec<usize>> = BTreeMap::new();
         for holding in self.by_store.values().flatten() {
-            let key = dedupe_key(holding);
-            if !grouped.contains_key(&key) {
-                order.push(key.clone());
+            let place = books.len();
+            let known = places.entry(BookName::of(holding.title())).or_default();
+            let same = known
+                .iter()
+                .copied()
+                .find(|at| books.get(*at).is_some_and(|book| book.is_same_book(holding)));
+            if let Some(book) = same.and_then(|at| books.get_mut(at)) {
+                book.holdings.push(holding.clone());
+            } else {
+                known.push(place);
+                books.push(ShelfEntry::new(holding.clone()));
             }
-            grouped.entry(key).or_default().push(holding.clone());
         }
-        let mut entries: Vec<ShelfEntry> = order
-            .into_iter()
-            .filter_map(|key| grouped.remove(&key))
-            .filter_map(|holdings| {
-                let mut rest = holdings.into_iter();
-                rest.next().map(|primary| ShelfEntry::new(primary, rest.collect()))
-            })
-            .filter(|entry| entry.matches(query))
-            .collect();
+        books
+    }
+
+    pub fn view(&self, query: &ViewQuery) -> Vec<ShelfEntry> {
+        let mut entries = self.books();
+        entries.retain(|entry| entry.matches(query));
         entries.sort_by_cached_key(|entry| entry.sort_key(query.sort));
         entries
     }

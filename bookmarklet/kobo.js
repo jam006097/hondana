@@ -25,7 +25,6 @@ function hondanaPickKoboItem(item) {
     id: item.productId,
     title: item.title,
     authors: item.contributors,
-    url: 'https://' + HONDANA_KOBO_HOST + '/rk/' + item.productId + '/',
     coverUrl: item.imageUrl,
   };
 }

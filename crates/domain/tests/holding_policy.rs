@@ -17,10 +17,21 @@ fn draft(store: Store, open_url: &str, cover_url: Option<&str>) -> HoldingDraft 
 
 #[test]
 fn holding_opens_only_the_official_store_page() {
-    assert!(Holding::new(draft(Store::Kindle, "https://www.amazon.co.jp/dp/B000000001", None)).is_ok());
-    assert!(Holding::new(draft(Store::Kobo, "https://books.rakuten.co.jp/rk/x1/", None)).is_ok());
+    assert!(Holding::new(draft(Store::Kindle, "https://read.amazon.co.jp/?asin=B000000001", None)).is_ok());
+    assert!(
+        Holding::new(draft(
+            Store::Kobo,
+            "https://books.rakuten.co.jp/e-book/kobo/library/",
+            None
+        ))
+        .is_ok()
+    );
     assert_eq!(
-        Holding::new(draft(Store::Kindle, "https://books.rakuten.co.jp/rk/x1/", None)),
+        Holding::new(draft(
+            Store::Kindle,
+            "https://books.rakuten.co.jp/e-book/kobo/library/",
+            None
+        )),
         Err(DomainError::ForeignLink)
     );
     assert_eq!(
@@ -34,13 +45,13 @@ fn look_alike_hosts_are_not_official() {
     assert_eq!(
         Holding::new(draft(
             Store::Kindle,
-            "https://www.amazon.co.jp.evil.example/dp/B1",
+            "https://read.amazon.co.jp.evil.example/?asin=B1",
             None
         )),
         Err(DomainError::ForeignLink)
     );
     assert_eq!(
-        Holding::new(draft(Store::Kindle, "https://notwww.amazon.co.jp/dp/B1", None)),
+        Holding::new(draft(Store::Kindle, "https://notread.amazon.co.jp/?asin=B1", None)),
         Err(DomainError::ForeignLink)
     );
 }
@@ -49,19 +60,19 @@ fn look_alike_hosts_are_not_official() {
 fn covers_come_only_from_the_store_image_hosts() {
     let ok = draft(
         Store::Kindle,
-        "https://www.amazon.co.jp/dp/B1",
+        "https://read.amazon.co.jp/?asin=B1",
         Some("https://m.media-amazon.com/c.jpg"),
     );
     assert!(Holding::new(ok).is_ok());
     let kobo_ok = draft(
         Store::Kobo,
-        "https://books.rakuten.co.jp/rk/x1/",
+        "https://books.rakuten.co.jp/e-book/kobo/library/",
         Some("https://thumbnail.image.rakuten.co.jp/c.jpg"),
     );
     assert!(Holding::new(kobo_ok).is_ok());
     let foreign = draft(
         Store::Kindle,
-        "https://www.amazon.co.jp/dp/B1",
+        "https://read.amazon.co.jp/?asin=B1",
         Some("https://thumbnail.image.rakuten.co.jp/c.jpg"),
     );
     assert_eq!(Holding::new(foreign), Err(DomainError::ForeignCover));
@@ -82,13 +93,16 @@ fn fixtures_build_valid_holdings_for_each_store() {
         .build()
         .unwrap();
     assert_eq!(book.store(), Store::Kindle);
-    assert_eq!(book.open_url().as_str(), "https://www.amazon.co.jp/dp/B000000001");
+    assert_eq!(book.open_url().as_str(), "https://read.amazon.co.jp/?asin=B000000001");
     assert_eq!(book.percent_read().map(hondana_domain::Percent::value), Some(42));
     let other = kobo("abc", "別の本")
         .cover("https://thumbnail.image.rakuten.co.jp/c.jpg")
         .build()
         .unwrap();
-    assert_eq!(other.open_url().as_str(), "https://books.rakuten.co.jp/rk/abc/");
+    assert_eq!(
+        other.open_url().as_str(),
+        "https://books.rakuten.co.jp/e-book/kobo/library/"
+    );
     assert_eq!(
         other.cover_url().map(HttpsUrl::as_str),
         Some("https://thumbnail.image.rakuten.co.jp/c.jpg")
@@ -99,11 +113,29 @@ fn fixtures_build_valid_holdings_for_each_store() {
 fn official_store_link_accepts_only_store_pages() {
     use hondana_domain::official_store_link;
     assert_eq!(
-        official_store_link("https://www.amazon.co.jp/dp/B000000001").map(|u| u.as_str().to_owned()),
-        Some("https://www.amazon.co.jp/dp/B000000001".to_owned())
+        official_store_link("https://read.amazon.co.jp/?asin=B000000001").map(|u| u.as_str().to_owned()),
+        Some("https://read.amazon.co.jp/?asin=B000000001".to_owned())
     );
-    assert!(official_store_link("https://books.rakuten.co.jp/rk/abc/").is_some());
+    assert!(official_store_link("https://books.rakuten.co.jp/e-book/kobo/library/").is_some());
     assert!(official_store_link("https://evil.example/").is_none());
     assert!(official_store_link("file:///etc/passwd").is_none());
     assert!(official_store_link("https://m.media-amazon.com/c.jpg").is_none());
+}
+
+#[test]
+fn a_book_already_owned_never_opens_its_sales_page() {
+    assert_eq!(
+        Holding::new(draft(Store::Kindle, "https://www.amazon.co.jp/dp/B000000001", None)),
+        Err(DomainError::ForeignLink)
+    );
+    assert_eq!(
+        Holding::new(draft(Store::Kobo, "https://books.rakuten.co.jp/rk/x1/", None)),
+        Err(DomainError::ForeignLink)
+    );
+}
+
+#[test]
+fn kindle_comics_open_in_the_comic_reader() {
+    let comic = "https://read.amazon.co.jp/kindle-library/manga-wr/B000000001";
+    assert!(Holding::new(draft(Store::Kindle, comic, None)).is_ok());
 }

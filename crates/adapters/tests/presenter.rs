@@ -28,7 +28,7 @@ fn card_model_lists_one_link_per_store() {
     assert_eq!(card.cover_src.as_deref(), Some("https://m.media-amazon.com/c.jpg"));
     let labels: Vec<&str> = card.links.iter().map(|l| l.label.as_str()).collect();
     assert_eq!(labels, vec!["Kindleで開く（42%）", "楽天Koboで開く"]);
-    assert_eq!(card.links[1].href, "https://books.rakuten.co.jp/rk/x/");
+    assert_eq!(card.links[1].href, "https://books.rakuten.co.jp/e-book/kobo/library/");
     assert_eq!(card.links[0].css_class, "badge kindle");
 }
 
@@ -162,5 +162,212 @@ fn the_privacy_line_names_where_the_list_stays() {
     assert_eq!(
         privacy_line(true),
         "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。"
+    );
+}
+
+fn shelf_items(grouping: hondana_domain::Grouping) -> Vec<hondana_adapters::presenter::ShelfItemModel> {
+    use hondana_adapters::presenter::shelf_item_model;
+    use hondana_domain::group_entries;
+    let mut library = Library::default();
+    let volume = |id: &str, title: &str| kindle(id, title).authors(&["山田", "佐藤"]);
+    let holdings = vec![
+        volume("B1", "架空の冒険 1")
+            .cover("https://m.media-amazon.com/1.jpg")
+            .build()
+            .unwrap(),
+        volume("B2", "架空の冒険 2").build().unwrap(),
+        kindle("B3", "別の本").build().unwrap(),
+    ];
+    library.replace_store(Store::Kindle, holdings);
+    group_entries(library.view(&ViewQuery::default()), grouping)
+        .iter()
+        .map(shelf_item_model)
+        .collect()
+}
+
+#[test]
+fn a_series_shows_its_name_count_authors_and_covers() {
+    use hondana_adapters::presenter::ShelfItemModel;
+    let items = shelf_items(hondana_domain::Grouping::Series);
+    assert!(matches!(&items[0], ShelfItemModel::Book(card) if card.title == "別の本"));
+    assert!(matches!(&items[1], ShelfItemModel::Bundle(bundle)
+        if bundle.name == "架空の冒険"
+            && bundle.summary == "2冊・山田、佐藤"
+            && bundle.count_label == "2冊"
+            && bundle.authors == "山田、佐藤"
+            && bundle.covers == ["https://m.media-amazon.com/1.jpg"]
+            && bundle.cards.len() == 2));
+}
+
+#[test]
+fn an_author_group_shows_the_author_once() {
+    use hondana_adapters::presenter::ShelfItemModel;
+    let items = shelf_items(hondana_domain::Grouping::Author);
+    assert!(matches!(&items[1], ShelfItemModel::Bundle(bundle) if bundle.name == "山田" && bundle.summary == "2冊"));
+}
+
+#[test]
+fn a_series_without_authors_shows_only_the_count() {
+    use hondana_adapters::presenter::{ShelfItemModel, shelf_item_model};
+    use hondana_domain::{Grouping, group_entries};
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        vec![
+            kindle("B1", "架空の冒険 1").build().unwrap(),
+            kindle("B2", "架空の冒険 2").build().unwrap(),
+        ],
+    );
+    let groups = group_entries(library.view(&ViewQuery::default()), Grouping::Series);
+    assert!(matches!(shelf_item_model(&groups[0]), ShelfItemModel::Bundle(bundle) if bundle.summary == "2冊"));
+}
+
+#[test]
+fn the_shown_count_is_books_not_groups() {
+    use hondana_adapters::presenter::shown_books;
+    assert_eq!(shown_books(&shelf_items(hondana_domain::Grouping::Series)), 3);
+    assert_eq!(shown_books(&shelf_items(hondana_domain::Grouping::Separate)), 3);
+}
+
+#[test]
+fn grouping_choices_map_to_groupings_and_start_with_the_default() {
+    use hondana_adapters::presenter::{GROUPING_CHOICES, grouping_from_value};
+    use hondana_domain::Grouping;
+    let chosen: Vec<(Grouping, &str)> = GROUPING_CHOICES
+        .iter()
+        .map(|(value, label)| (grouping_from_value(value), *label))
+        .collect();
+    assert_eq!(
+        chosen,
+        vec![
+            (Grouping::Series, "シリーズでまとめる"),
+            (Grouping::Author, "作者でまとめる"),
+            (Grouping::Separate, "まとめない"),
+        ]
+    );
+    assert_eq!(grouping_from_value("anything"), Grouping::default());
+}
+
+#[test]
+fn a_bundle_stacks_at_most_three_covers_from_the_front() {
+    use hondana_adapters::presenter::{ShelfItemModel, shelf_item_model};
+    use hondana_domain::{Grouping, group_entries};
+    let mut library = Library::default();
+    let volumes = (1..=5)
+        .map(|n| {
+            kindle(&format!("B{n}"), &format!("架空の冒険 {n}"))
+                .cover(&format!("https://m.media-amazon.com/{n}.jpg"))
+                .build()
+                .unwrap()
+        })
+        .collect();
+    library.replace_store(Store::Kindle, volumes);
+    let groups = group_entries(library.view(&ViewQuery::default()), Grouping::Series);
+    let stacked = [1, 2, 3].map(|n| format!("https://m.media-amazon.com/{n}.jpg"));
+    assert!(matches!(shelf_item_model(&groups[0]), ShelfItemModel::Bundle(bundle) if bundle.covers == stacked));
+}
+
+#[test]
+fn an_opened_bundle_is_found_again_by_its_key() {
+    use hondana_adapters::presenter::{ShelfItemModel, find_bundle};
+    let items = shelf_items(hondana_domain::Grouping::Series);
+    let key = items
+        .iter()
+        .find_map(|item| match item {
+            ShelfItemModel::Bundle(bundle) => Some(bundle.key.clone()),
+            ShelfItemModel::Book(_) => None,
+        })
+        .unwrap();
+    assert_eq!(find_bundle(&items, &key).unwrap().name, "架空の冒険");
+    assert_eq!(find_bundle(&items, "架空の冒険"), None);
+}
+
+#[test]
+fn series_with_the_same_name_by_different_authors_have_different_keys() {
+    use hondana_adapters::presenter::{ShelfItemModel, shelf_item_model};
+    use hondana_domain::{Grouping, group_entries};
+    let mut library = Library::default();
+    let volumes = [
+        ("B1", 1, "山田"),
+        ("B2", 2, "山田"),
+        ("B3", 1, "佐藤"),
+        ("B4", 2, "佐藤"),
+    ]
+    .map(|(id, n, author)| {
+        kindle(id, &format!("架空の冒険 {n}"))
+            .authors(&[author])
+            .build()
+            .unwrap()
+    })
+    .to_vec();
+    library.replace_store(Store::Kindle, volumes);
+    let keys: std::collections::BTreeSet<String> = group_entries(library.view(&ViewQuery::default()), Grouping::Series)
+        .iter()
+        .map(shelf_item_model)
+        .filter_map(|item| match item {
+            ShelfItemModel::Bundle(bundle) => Some(bundle.key),
+            ShelfItemModel::Book(_) => None,
+        })
+        .collect();
+    assert_eq!(keys.len(), 2);
+}
+
+#[test]
+fn a_card_shows_reading_progress_and_only_kobo_books_open_through_the_kobo_reader() {
+    let mut library = Library::default();
+    library.replace_store(Store::Kindle, vec![kindle("B1", "本").percent(42).build().unwrap()]);
+    library.replace_store(Store::Kobo, vec![kobo("abc", "本").build().unwrap()]);
+    let card = card_model(&library.view(&ViewQuery::default())[0]);
+    assert_eq!(card.progress.as_deref(), Some("42%"));
+    let names: Vec<(&str, Option<&str>)> = card
+        .links
+        .iter()
+        .map(|link| (link.store_name, link.kobo_book.as_deref()))
+        .collect();
+    assert_eq!(names, vec![("Kindle", None), ("楽天Kobo", Some("abc"))]);
+}
+
+#[test]
+fn a_notice_knows_whether_it_is_empty_and_whether_it_is_an_error() {
+    use hondana_adapters::presenter::Notice;
+    let seen = [
+        Notice::default(),
+        Notice::info("開いています"),
+        Notice::error("開けません"),
+    ]
+    .map(|notice| (notice.is_empty(), notice.is_error()));
+    assert_eq!(seen, [(true, false), (false, false), (false, true)]);
+}
+
+fn store_labels(library: &hondana_domain::Library) -> Vec<(String, Vec<String>)> {
+    use hondana_adapters::presenter::{ShelfItemModel, shelf_item_model};
+    use hondana_domain::{Grouping, ViewQuery, group_entries};
+    group_entries(library.view(&ViewQuery::default()), Grouping::Series)
+        .iter()
+        .filter_map(|group| match shelf_item_model(group) {
+            ShelfItemModel::Bundle(series) => Some(series),
+            ShelfItemModel::Book(_) => None,
+        })
+        .map(|series| (series.count_label, series.stores.into_iter().map(|s| s.label).collect()))
+        .collect()
+}
+
+#[test]
+fn a_series_shows_how_many_books_each_store_has() {
+    let mut library = hondana_domain::Library::default();
+    let kindle_book = |id, title| hondana_testkit::kindle(id, title).authors(&["山田"]).build().unwrap();
+    let kobo_book = |id, title| hondana_testkit::kobo(id, title).authors(&["山田"]).build().unwrap();
+    library.replace_store(
+        Store::Kindle,
+        vec![kindle_book("B1", "架空の冒険 1"), kindle_book("B2", "架空の冒険 2")],
+    );
+    library.replace_store(Store::Kobo, vec![kobo_book("k2", "架空の冒険（２）")]);
+    let both = vec!["Kindle 2".to_owned(), "楽天Kobo 1".to_owned()];
+    assert_eq!(store_labels(&library), [("2冊".to_owned(), both)]);
+
+    library.replace_store(Store::Kobo, Vec::new());
+    assert_eq!(
+        store_labels(&library),
+        [("2冊".to_owned(), vec!["Kindle 2".to_owned()])]
     );
 }

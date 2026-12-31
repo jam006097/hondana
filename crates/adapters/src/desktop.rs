@@ -1,6 +1,7 @@
 use hondana_domain::Store;
 use serde::Deserialize;
 
+use crate::import::is_kobo_id;
 use crate::store_for_origin;
 
 mod update;
@@ -11,12 +12,14 @@ pub use update::{
 };
 
 pub use wait::{
-    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, Step, parse_store_code, store_origin_matches,
+    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, ReaderWait, Step, page_reply,
+    parse_store_code, store_origin_matches,
 };
 
 pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
 
 pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";
+pub const KOBO_READER_WINDOW: &str = "store-kobo-reader";
 const PAGE_LOADED: &str = "complete";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,4 +125,16 @@ pub fn store_collector(store: Store) -> String {
         Store::Kobo => KOBO_SOURCE,
     };
     collector_program(store, &[COMMON_SOURCE, store_source, DESKTOP_SOURCE].concat())
+}
+
+const KOBO_READER_SOURCE: &str = include_str!("../../../bookmarklet/kobo-reader.js");
+
+pub fn kobo_reader_program(book_id: &str) -> Result<String, CollectError> {
+    if !is_kobo_id(book_id) {
+        return Err(CollectError::UnknownBook);
+    }
+    let sources = [COMMON_SOURCE, DESKTOP_SOURCE, KOBO_READER_SOURCE].concat();
+    Ok(format!(
+        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);hondanaOpenKoboBook(window,hondanaKoboReaderEnv(),\"{book_id}\");}})()"
+    ))
 }

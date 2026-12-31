@@ -12,7 +12,7 @@
 ## 仕組み
 - `open_store_window`: ストアごとの窓（`store-kindle` / `store-kobo`）を開く。開いていれば前に出す。ログイン状態は WebView 自身がこのパソコンに残す。
 - `collect_from_store`: 窓がなければ開き、ページが本棚のオリジンで読み込み終わるまで待つ（ログインページが5秒続いたら窓を前に出してログインを頼む）。その後、窓が本棚のオリジン（`https://read.amazon.co.jp` / `https://books.rakuten.co.jp`）を表示している時だけ、固定の JS（`adapters::desktop::store_collector`）を実行し、0.5秒ごとに結果を取りに行く（最大5分）。ログインページでは何もしない。
-- `open_store_page`: 本の「Kindleで開く」などを、公式ページか確かめてから既定のブラウザで開く。
+- `open_store_page`: 本の「Kindleで開く」などを、公式の読む場所（ADR-0011）か確かめてから既定のブラウザで開く。
 - 3つのコマンドは `main` の窓だけが呼べる。ストアの窓にはどの権限もない。
 
 ## Mac で動かす（初回）
@@ -21,7 +21,7 @@ cd ~/work/hondana && git pull
 rustup target add wasm32-unknown-unknown
 cargo install --locked trunk tauri-cli
 bash scripts/install-hooks.sh
-bash scripts/verify.sh                    # 全部のテスト（Mac では起動確認は飛ばす）
+bash scripts/verify.sh                    # 全部のテスト（Docker の中で動く。docs/docker.md）
 cd crates/desktop && cargo tauri dev      # 起動
 ```
 
@@ -38,7 +38,7 @@ cd crates/desktop && cargo tauri dev      # 起動
 3. その窓で Amazon にログインできる（WebKit の窓でログインを止められないか）。
 4. もう一度「Kindleから読み込む」で本が並ぶ。冊数が本棚とだいたい合う。
 5. アプリを閉じて開き直すと、本棚がすぐ出る。「Kindleから読み込む」がログインなしで通る。
-6. 本の「Kindleで開く」で既定のブラウザに商品ページが開く。
+6. 本の「Kindleで開く」で既定のブラウザに Kindle のリーダーが開く（漫画と文字の本の両方）。
 7〜9. 楽天Koboで 2〜5 と同じ。
 
 ## 配布について

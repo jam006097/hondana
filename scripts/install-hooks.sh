@@ -5,6 +5,7 @@ hook=.git/hooks/pre-commit
 cat > "$hook" <<'HOOK'
 #!/usr/bin/env bash
 set -euo pipefail
+[ "$(uname -s)" != "Darwin" ] || exec bash scripts/docker.sh bash .git/hooks/pre-commit
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 cargo fmt --all --check
 bash scripts/check-constraints.sh

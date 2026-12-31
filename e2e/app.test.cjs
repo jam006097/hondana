@@ -26,13 +26,16 @@ test('shows books sent from the Kindle library page with links to the store', as
   assert.equal(app.text('.notice'), 'Kindleから2冊を取り込みました');
   assert.deepEqual(app.titles(), ['テスト駆動開発', 'リファクタリング']);
   const links = app.all('.book .links a');
-  assert.deepEqual(links.map((a) => a.textContent.trim()), ['Kindleで開く', 'Kindleで開く（30%）']);
+  assert.deepEqual(links.map((a) => a.getAttribute('aria-label')), ['Kindleで開く', 'Kindleで開く（30%）']);
   links.forEach((a) => {
-    assert.match(a.href, /^https:\/\/www\.amazon\.co\.jp\/dp\/B00000000[12]$/);
+    assert.match(a.href, /^https:\/\/read\.amazon\.co\.jp\/\?asin=B00000000[12]$/);
     assert.equal(a.rel, 'noopener noreferrer');
     assert.equal(a.target, '_blank');
   });
   assert.equal(app.all('img.cover')[0].getAttribute('src'), 'https://m.media-amazon.com/a.jpg');
+  assert.deepEqual(app.all('.book a.open-cover').map((a) => a.href), links.map((a) => a.href));
+  assert.deepEqual(app.all('.book .progress').map((el) => el.textContent.trim()), ['30%']);
+  assert.deepEqual(app.all('.cover-blank').map((el) => el.textContent.trim()), ['テスト駆動開発']);
 });
 
 test('merges the same book from both stores into one card', async () => {
@@ -40,7 +43,7 @@ test('merges the same book from both stores into one card', async () => {
   await app.post(KINDLE, kindlePayload([{ asin: 'B000000002', title: 'テスト駆動開発', authors: 'Kent Beck' }]));
   await app.post(KOBO, koboPayload([{ id: 'k1', title: 'テスト駆動開発', authors: ['Ｋｅｎｔ Ｂｅｃｋ'], url: 'https://books.rakuten.co.jp/rk/k1/' }]));
   assert.equal(app.all('.book').length, 1);
-  assert.deepEqual(app.all('.book .links a').map((a) => a.textContent.trim()), ['Kindleで開く', '楽天Koboで開く']);
+  assert.deepEqual(app.all('.book .links a').map((a) => a.getAttribute('aria-label')), ['Kindleで開く', '楽天Koboで開く']);
   assert.equal(app.text('.counts'), 'Kindle 1冊・楽天Kobo 1冊・表示 1冊');
 });
 
@@ -64,16 +67,22 @@ test('never renders links that are not https store pages', async () => {
     { id: 'a', title: '危ない本', url: 'javascript:alert(1)' },
     { id: 'b', title: '普通の本', url: 'https://books.rakuten.co.jp/rk/b/', coverUrl: 'https://evil.example/x.jpg' },
   ]));
-  assert.deepEqual(app.titles(), ['普通の本']);
+  assert.deepEqual(app.titles(), ['危ない本', '普通の本']);
+  app.all('.book .links a').forEach((a) => assert.equal(a.href, 'https://books.rakuten.co.jp/e-book/kobo/library/'));
   assert.equal(app.all('img.cover').length, 0);
-  assert.match(app.text('.notice'), /読めなかった1件は飛ばしました/);
   const scriptLinks = app.all('a').filter((a) => (a.getAttribute('href') || '').startsWith('javascript:'));
   assert.ok(scriptLinks.length > 0);
   assert.ok(scriptLinks.every((a) => a.classList.contains('bookmarklet')));
 });
 
-test('imports a pasted list', async () => {
+test('pasting a list is not shown to ordinary users', async () => {
   const app = await openApp();
+  assert.equal(app.all('textarea, input[type=file], .paste-import').length, 0);
+  assert.equal(app.doc.body.textContent.includes('貼り付け'), false);
+});
+
+test('imports a pasted list', async () => {
+  const app = await openApp({ hash: '/#developer' });
   await app.input('textarea', twoKindleBooks);
   await app.click('button.paste-import');
   assert.equal(app.all('.book').length, 2);
@@ -81,7 +90,7 @@ test('imports a pasted list', async () => {
 });
 
 test('reports a broken pasted list without changing the shelf', async () => {
-  const app = await openApp();
+  const app = await openApp({ hash: '/#developer' });
   await app.input('textarea', '{broken');
   await app.click('button.paste-import');
   assert.equal(app.text('.notice'), 'JSONとして読めませんでした');
@@ -162,7 +171,7 @@ test('the web version says the saved shelf lives in this browser', async () => {
 });
 
 test('imports a list from a file', async () => {
-  const app = await openApp();
+  const app = await openApp({ hash: '/#developer' });
   await app.chooseFile('input[type=file]', 'kindle.json', twoKindleBooks);
   assert.equal(app.text('.notice'), 'Kindleから2冊を取り込みました');
   assert.equal(app.all('.book').length, 2);
@@ -175,7 +184,7 @@ test('a saved shelf that was changed to point elsewhere is not shown', async () 
   const original = first.window.localStorage.getItem('hondana.library.v1');
   const untouched = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': original } });
   assert.equal(untouched.all('.book').length, 2);
-  const saved = original.replaceAll('https://www.amazon.co.jp/dp/', 'https://evil.example/dp/');
+  const saved = original.replaceAll('https://read.amazon.co.jp/', 'https://evil.example/');
   assert.notEqual(saved, original);
   const second = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': saved } });
   assert.equal(second.all('.book').length, 0);
@@ -231,11 +240,12 @@ test('errors are shown differently from good news', async () => {
   assert.equal(app.doc.querySelector('.notice').classList.contains('notice-error'), false);
 });
 
-test('the search and the two menus are named for screen readers', async () => {
+test('the search and the menus are named for screen readers', async () => {
   const app = await openApp();
   assert.equal(app.doc.querySelector('input[type=search]').getAttribute('aria-label'), '書名・著者で探す');
   assert.equal(app.doc.querySelector('select.sort').getAttribute('aria-label'), '並べ替え');
   assert.equal(app.doc.querySelector('select.store').getAttribute('aria-label'), 'ストアで絞り込む');
+  assert.equal(app.doc.querySelector('select.grouping').getAttribute('aria-label'), 'まとめ方');
 });
 
 test('a list refused from another site is still accepted when the store sends the same list', async () => {
@@ -257,4 +267,112 @@ test('the same list sent again by the bookmarklet is imported once', async () =>
 test('the web version never asks about app updates', async () => {
   const app = await openApp();
   assert.equal(app.all('.update').length, 0);
+});
+
+const seriesBooks = kindlePayload([
+  { asin: 'B000000010', title: '架空の冒険（１０） (架空コミックス)', authors: '山田', readerUrl: 'https://read.amazon.co.jp/kindle-library/manga-wr/B000000010' },
+  { asin: 'B000000002', title: '架空の冒険（２） (架空コミックス)', authors: '山田', productUrl: 'https://m.media-amazon.com/2.jpg' },
+  { asin: 'B000000003', title: '山田の随筆', authors: '山田' },
+  { asin: 'B000000004', title: '別の本', authors: '佐藤' },
+]);
+
+test('books of one series from both stores become one tile', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, kindlePayload([
+    { asin: 'B000000018', title: '架空不動産（１８） (架空コミックス) (Japanese Edition)', authors: ['山田:佐藤:'] },
+    { asin: 'B000000002', title: '架空不動産（２） (架空コミックス) (Japanese Edition)', authors: ['山田:佐藤:'] },
+  ]));
+  await app.post(KOBO, koboPayload([
+    { id: 'k1', title: '架空不動産（１）', authors: '山田/佐藤', coverUrl: 'https://tshop.r10s.jp/1.jpg' },
+    { id: 'k2', title: '架空不動産（２）', authors: '山田/佐藤' },
+  ]));
+  assert.deepEqual(app.all('.bundle-name').map((el) => el.textContent.trim()), ['架空不動産']);
+  assert.equal(app.text('.bundle .count-badge'), '3冊');
+  assert.deepEqual(app.all('.store-counts .badge').map((el) => el.textContent), ['Kindle 2', '楽天Kobo 2']);
+  assert.deepEqual(app.all('.bundle img.cover').map((el) => el.getAttribute('src')), ['https://tshop.r10s.jp/1.jpg']);
+  await app.click('.bundle-open');
+  assert.deepEqual(app.all('.series .book').map((el) => [...el.querySelectorAll('.links a')].map((a) => a.textContent)), [['楽天Kobo'], ['Kindle', '楽天Kobo'], ['Kindle']]);
+});
+
+test('a series is one tile with stacked covers and a book count', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  assert.equal(app.doc.querySelector('select.grouping').value, 'series');
+  assert.deepEqual(app.all('.bundle-name').map((el) => el.textContent.trim()), ['架空の冒険']);
+  assert.equal(app.text('.bundle .count-badge'), '2冊');
+  assert.equal(app.text('.bundle .authors'), '山田');
+  assert.deepEqual(app.all('.bundle img.cover').map((el) => el.getAttribute('src')), ['https://m.media-amazon.com/2.jpg']);
+  assert.deepEqual(app.titles(), ['別の本', '山田の随筆']);
+  assert.equal(app.text('.counts'), 'Kindle 4冊・楽天Kobo 0冊・表示 4冊');
+});
+
+test('choosing a series shows only its volumes in order, and back returns to the same place', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  app.window.scrollY = 640;
+  await app.click('.bundle-open');
+  await app.pause();
+  assert.equal(app.text('.series-name'), '架空の冒険');
+  assert.equal(app.text('.series-summary'), '2冊・山田');
+  assert.deepEqual(app.titles(), ['架空の冒険（２） (架空コミックス)', '架空の冒険（１０） (架空コミックス)']);
+  assert.equal(app.doc.querySelector('.browse').hidden, true);
+  assert.equal(app.doc.activeElement, app.doc.querySelector('.series-name'));
+  assert.deepEqual(app.scrolls, ['.shelf-panel']);
+  await app.click('button.back');
+  await app.pause();
+  assert.equal(app.all('.series-name').length, 0);
+  assert.equal(app.doc.querySelector('.browse').hidden, false);
+  assert.deepEqual(app.scrolls, ['.shelf-panel', 640]);
+});
+
+test('comics open in the reader the store named', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  await app.click('.bundle-open');
+  const hrefs = app.all('.series .links a').map((a) => a.href);
+  assert.deepEqual(hrefs, ['https://read.amazon.co.jp/?asin=B000000002', 'https://read.amazon.co.jp/kindle-library/manga-wr/B000000010']);
+});
+
+test('the grouping can be switched to authors or turned off', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  await app.choose('select.grouping', 'author');
+  assert.deepEqual(app.all('.bundle-name').map((el) => el.textContent.trim()), ['山田']);
+  assert.equal(app.text('.bundle .count-badge'), '3冊');
+  await app.choose('select.grouping', 'none');
+  assert.equal(app.all('.bundle').length, 0);
+  assert.equal(app.titles().length, 4);
+  await app.choose('select.grouping', 'series');
+  assert.equal(app.all('.bundle').length, 1);
+});
+
+test('the chosen grouping is still selected after coming back from a series', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  await app.choose('select.grouping', 'author');
+  await app.choose('select.sort', 'author');
+  await app.click('.bundle-open');
+  await app.click('button.back');
+  assert.equal(app.doc.querySelector('select.grouping').value, 'author');
+  assert.equal(app.doc.querySelector('select.sort').value, 'author');
+  assert.equal(app.doc.querySelector('select.store').value, 'all');
+});
+
+test('a search lists the matching volumes themselves', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, seriesBooks);
+  await app.input('input[type=search]', '冒険');
+  assert.equal(app.all('.bundle').length, 0);
+  assert.equal(app.titles().length, 2);
+  await app.input('input[type=search]', '');
+  assert.equal(app.all('.bundle').length, 1);
+});
+
+test('a shelf saved by an older version opens the reader instead of the sales page', async () => {
+  const saved = JSON.stringify({
+    version: 1,
+    holdings: [{ store: 'kindle', item_id: 'B000000001', title: '架空の本', authors: [], cover_url: null, percent_read: null, open_url: 'https://www.amazon.co.jp/dp/B000000001' }],
+  });
+  const app = await openApp({ storage: { 'hondana.persist': '1', 'hondana.library.v1': saved } });
+  assert.deepEqual(app.all('.book .links a').map((a) => a.href), ['https://read.amazon.co.jp/?asin=B000000001']);
 });

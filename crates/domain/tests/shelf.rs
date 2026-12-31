@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_domain::{Holding, Library, Percent, SortKey, Store, ViewQuery, dedupe_key, normalize_text};
+use hondana_domain::{Holding, Library, Percent, SortKey, Store, ViewQuery, normalize_text};
 use hondana_testkit::{kindle, kobo};
 
 fn holding(store: Store, id: &str, title: &str, authors: &[&str]) -> Holding {
@@ -21,22 +21,17 @@ fn normalize_converts_fullwidth_removes_spaces_and_lowercases() {
 }
 
 #[test]
-fn dedupe_key_uses_normalized_title_and_first_author() {
-    let a = holding(
-        Store::Kindle,
-        "B1",
-        "ＳＰＹ×ＦＡＭＩＬＹ （１）",
-        &["遠藤 達哉", "別の人"],
-    );
-    let b = holding(Store::Kobo, "k1", "SPY×FAMILY(1)", &["遠藤達哉"]);
-    assert_eq!(dedupe_key(&a), dedupe_key(&b));
+fn wave_marks_and_dashes_are_compared_as_one_kind() {
+    assert_eq!(normalize_text("架空〜医師〜"), normalize_text("架空～医師～"));
+    assert_eq!(normalize_text("投資――真理"), normalize_text("投資ーー真理"));
 }
 
 #[test]
-fn dedupe_key_without_author_uses_title_only() {
-    let a = holding(Store::Kindle, "B1", "無名の本", &[]);
-    let b = holding(Store::Kobo, "k1", "無名の本", &[]);
-    assert_eq!(dedupe_key(&a), dedupe_key(&b));
+fn books_without_authors_are_matched_by_title() {
+    let mut library = Library::default();
+    library.replace_store(Store::Kindle, vec![holding(Store::Kindle, "B1", "無名の本", &[])]);
+    library.replace_store(Store::Kobo, vec![holding(Store::Kobo, "k1", "無名の本", &[])]);
+    assert_eq!(library.view(&ViewQuery::default()).len(), 1);
 }
 
 #[test]
@@ -157,7 +152,7 @@ fn entry_keeps_reading_progress_and_open_links_per_store() {
     let held = shelf[0].holdings();
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].percent_read().map(Percent::value), Some(42));
-    assert_eq!(held[0].open_url().as_str(), "https://www.amazon.co.jp/dp/B1");
+    assert_eq!(held[0].open_url().as_str(), "https://read.amazon.co.jp/?asin=B1");
 }
 
 #[test]
@@ -172,4 +167,23 @@ fn library_counts_holdings_per_store() {
     );
     assert_eq!(library.count(Store::Kindle), 2);
     assert_eq!(library.count(Store::Kobo), 0);
+}
+
+#[test]
+fn volumes_sort_by_number_not_by_letters() {
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        vec![
+            holding(Store::Kindle, "B1", "架空の冒険 10", &[]),
+            holding(Store::Kindle, "B2", "架空の冒険 2", &[]),
+            holding(Store::Kindle, "B3", "架空の冒険 1", &[]),
+        ],
+    );
+    let titles: Vec<String> = library
+        .view(&ViewQuery::default())
+        .iter()
+        .map(|e| e.title().as_str().to_owned())
+        .collect();
+    assert_eq!(titles, vec!["架空の冒険 1", "架空の冒険 2", "架空の冒険 10"]);
 }

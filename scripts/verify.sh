@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[ "$(uname -s)" != "Darwin" ] || exec bash scripts/docker.sh bash scripts/verify.sh
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 echo "== fmt"; cargo fmt --all --check
 echo "== constraints"; bash scripts/check-constraints.sh

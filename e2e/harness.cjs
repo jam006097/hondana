@@ -25,6 +25,12 @@ async function openApp(options = {}) {
     pretendToBeVisual: true,
   });
   const { window } = dom;
+  const scrolls = [];
+  window.scrollTo = (x, y) => scrolls.push(y);
+  window.Element.prototype.scrollIntoView = function scrollIntoView() {
+    scrolls.push('.' + this.classList[this.classList.length - 1]);
+  };
+  Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
   if (options.tauri) {
     window.__TAURI__ = options.tauri(window);
   }
@@ -42,6 +48,7 @@ async function openApp(options = {}) {
   const app = {
     window,
     doc,
+    scrolls,
     text: (selector) => (doc.querySelector(selector) || { textContent: '' }).textContent.trim(),
     all: (selector) => [...doc.querySelectorAll(selector)],
     async post(origin, data) {
@@ -78,7 +85,7 @@ async function openApp(options = {}) {
       await pause(window);
     },
     pause: () => pause(window),
-    titles: () => [...doc.querySelectorAll('.book .title')].map((el) => el.textContent.trim()),
+    titles: () => [...doc.querySelectorAll('.book .title')].filter((el) => !el.closest('[hidden]')).map((el) => el.textContent.trim()),
   };
   return app;
 }
