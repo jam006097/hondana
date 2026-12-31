@@ -25,8 +25,12 @@ impl StoreWindow {
     pub fn opening_book(store: Store) -> String {
         match store {
             Store::Kindle => String::from("Kindleで本を開いています…"),
-            Store::Kobo => String::from("楽天Koboで本を開いています。準備に数秒かかることがあります…"),
-            Store::Honto => String::from("hontoで本を開いています。準備に数秒かかることがあります…"),
+            Store::Kobo => String::from(
+                "楽天Koboで本を開いています。準備に数秒かかることがあります…",
+            ),
+            Store::Honto => String::from(
+                "hontoで本を開いています。準備に数秒かかることがあります…",
+            ),
         }
     }
 
@@ -43,16 +47,21 @@ impl StoreWindow {
 
     pub fn login_needed_notice(store: Store) -> String {
         let label = store.label();
-        format!("開いた窓で{label}にログインしてから、もう一度「{label}から読み込む」を押してください")
+        format!(
+            "開いた窓で{label}にログインしてから、もう一度「{label}から読み込む」を押してください"
+        )
     }
 
     pub fn opened_notice(store: Store) -> String {
         let label = store.label();
-        format!("開いた窓で{label}にログインし、本棚が出たら「{label}から読み込む」を押してください")
+        format!(
+            "開いた窓で{label}にログインし、本棚が出たら「{label}から読み込む」を押してください"
+        )
     }
 }
 
-pub const PERSIST_LABEL: &str = "このパソコンに保存する（オフならアプリを閉じると消えます）";
+pub const PERSIST_LABEL: &str =
+    "このパソコンに保存する（オフならアプリを閉じると消えます）";
 
 pub const TAGLINE: &str = "Kindle・楽天Kobo・hontoの本を、ひとつの本棚に。";
 
@@ -86,5 +95,6 @@ impl Words {
     pub const CLEARED: &'static str = "本棚を空にしました";
     pub const CLEAR_FAILED: &'static str = "消せませんでした";
     pub const TRADEMARKS: &'static str = "KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。";
-    pub const LICENSES_LINK: &'static str = "使っているオープンソースのライセンス";
+    pub const LICENSES_LINK: &'static str =
+        "使っているオープンソースのライセンス";
 }

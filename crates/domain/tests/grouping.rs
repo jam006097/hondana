@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_domain::{Grouping, Library, ShelfGroup, SortKey, Store, ViewQuery, group_entries};
+use hondana_domain::{
+    Grouping, Library, ShelfGroup, SortKey, Store, ViewQuery, group_entries,
+};
 use hondana_testkit::{kindle, kobo};
 
 fn library(books: &[(&str, &[&str])]) -> Library {
@@ -8,27 +10,45 @@ fn library(books: &[(&str, &[&str])]) -> Library {
     let holdings = books
         .iter()
         .enumerate()
-        .map(|(index, (title, authors))| kindle(&format!("B{index}"), title).authors(authors).build().unwrap())
+        .map(|(index, (title, authors))| {
+            kindle(&format!("B{index}"), title)
+                .authors(authors)
+                .build()
+                .unwrap()
+        })
         .collect();
     library.replace_store(Store::Kindle, holdings);
     library
 }
 
-fn grouped(library: &Library, query: &ViewQuery, grouping: Grouping) -> Vec<(String, Vec<String>)> {
+fn grouped(
+    library: &Library,
+    query: &ViewQuery,
+    grouping: Grouping,
+) -> Vec<(String, Vec<String>)> {
     group_entries(library.view(query), grouping)
         .into_iter()
         .map(|group| match group {
-            ShelfGroup::Single(entry) => (String::from("-"), vec![entry.title().as_str().to_owned()]),
+            ShelfGroup::Single(entry) => {
+                (String::from("-"), vec![entry.title().as_str().to_owned()])
+            }
             ShelfGroup::Series(bundle) | ShelfGroup::Author(bundle) => (
                 bundle.name().to_owned(),
-                bundle.entries().iter().map(|e| e.title().as_str().to_owned()).collect(),
+                bundle
+                    .entries()
+                    .iter()
+                    .map(|e| e.title().as_str().to_owned())
+                    .collect(),
             ),
         })
         .collect()
 }
 
 fn row(name: &str, titles: &[&str]) -> (String, Vec<String>) {
-    (name.to_owned(), titles.iter().map(|t| (*t).to_owned()).collect())
+    (
+        name.to_owned(),
+        titles.iter().map(|t| (*t).to_owned()).collect(),
+    )
 }
 
 #[test]
@@ -72,7 +92,12 @@ fn volumes_from_both_stores_share_a_bundle() {
     let mut shelf = library(&[("架空の冒険 1", &["山田 太郎"])]);
     shelf.replace_store(
         Store::Kobo,
-        vec![kobo("k2", "架空の冒険（２）").authors(&["山田太郎"]).build().unwrap()],
+        vec![
+            kobo("k2", "架空の冒険（２）")
+                .authors(&["山田太郎"])
+                .build()
+                .unwrap(),
+        ],
     );
     assert_eq!(
         grouped(&shelf, &ViewQuery::default(), Grouping::Series),
@@ -96,8 +121,12 @@ fn one_shared_author_or_a_missing_author_is_enough_for_a_series() {
         ("架空の冒険 2", &["作画", "原作者"]),
         ("架空の冒険 3", &[]),
     ]);
-    assert_eq!(grouped(&shelf, &ViewQuery::default(), Grouping::Series).len(), 1);
-    let unknown_first = library(&[("架空の冒険 1", &[]), ("架空の冒険 2", &["山田"])]);
+    assert_eq!(
+        grouped(&shelf, &ViewQuery::default(), Grouping::Series).len(),
+        1
+    );
+    let unknown_first =
+        library(&[("架空の冒険 1", &[]), ("架空の冒険 2", &["山田"])]);
     assert_eq!(
         grouped(&unknown_first, &ViewQuery::default(), Grouping::Series).len(),
         1
@@ -136,7 +165,8 @@ fn books_without_an_author_are_not_grouped_together() {
 
 #[test]
 fn grouping_can_be_turned_off() {
-    let shelf = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 2", &["山田"])]);
+    let shelf =
+        library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 2", &["山田"])]);
     assert_eq!(
         grouped(&shelf, &ViewQuery::default(), Grouping::Separate),
         vec![row("-", &["架空の冒険 1"]), row("-", &["架空の冒険 2"])]
@@ -145,23 +175,15 @@ fn grouping_can_be_turned_off() {
 
 #[test]
 fn kanji_and_arabic_volumes_line_up_in_one_series() {
-    let shelf = library(&[
-        ("第三集: 『夜の話 他』 架空の生活 (Japanese Edition)", &["山田"]),
-        ("第一集: 「朝の話 他」 架空の生活 (Japanese Edition)", &["山田"]),
-        ("架空の生活 十", &["山田"]),
-        ("第2集: 「昼の話 他」 架空の生活 (Japanese Edition)", &["山田"]),
-    ]);
+    let first = "第一集: 「朝の話 他」 架空の生活 (Japanese Edition)";
+    let second = "第2集: 「昼の話 他」 架空の生活 (Japanese Edition)";
+    let third = "第三集: 『夜の話 他』 架空の生活 (Japanese Edition)";
+    let tenth = "架空の生活 十";
+    let bought = [third, first, tenth, second];
+    let shelf = library(&bought.map(|title| (title, &["山田"][..])));
     assert_eq!(
         grouped(&shelf, &ViewQuery::default(), Grouping::Series),
-        vec![row(
-            "架空の生活",
-            &[
-                "第一集: 「朝の話 他」 架空の生活 (Japanese Edition)",
-                "第2集: 「昼の話 他」 架空の生活 (Japanese Edition)",
-                "第三集: 『夜の話 他』 架空の生活 (Japanese Edition)",
-                "架空の生活 十",
-            ]
-        )]
+        [row("架空の生活", &[first, second, third, tenth])]
     );
 }
 
@@ -188,9 +210,11 @@ fn a_series_knows_which_volumes_between_its_first_and_last_are_missing() {
 
 #[test]
 fn a_complete_series_or_one_without_numbers_misses_nothing() {
-    let complete = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 2", &["山田"])]);
+    let complete =
+        library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 2", &["山田"])]);
     assert_eq!(first_series(&complete).missing_volumes(), Vec::<u32>::new());
-    let parts = library(&[("架空の冒険 上", &["山田"]), ("架空の冒険 下", &["山田"])]);
+    let parts =
+        library(&[("架空の冒険 上", &["山田"]), ("架空の冒険 下", &["山田"])]);
     assert_eq!(
         first_series(&parts).missing_volumes(),
         Vec::<u32>::new(),
@@ -200,9 +224,11 @@ fn a_complete_series_or_one_without_numbers_misses_nothing() {
 
 #[test]
 fn a_series_starting_late_does_not_count_the_volumes_before_it() {
-    let books = library(&[("架空の冒険 10", &["山田"]), ("架空の冒険 12", &["山田"])]);
+    let books =
+        library(&[("架空の冒険 10", &["山田"]), ("架空の冒険 12", &["山田"])]);
     assert_eq!(first_series(&books).missing_volumes(), vec![11]);
-    let huge = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 900", &["山田"])]);
+    let huge =
+        library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 900", &["山田"])]);
     assert_eq!(
         first_series(&huge).missing_volumes(),
         Vec::<u32>::new(),
@@ -218,8 +244,10 @@ fn the_gap_check_starts_at_the_fourth_volume_and_stops_past_fifty_missing() {
         ("架空の冒険 4", &["山田"]),
     ]);
     assert_eq!(first_series(&four).missing_volumes(), vec![3]);
-    let fifty = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 52", &["山田"])]);
+    let fifty =
+        library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 52", &["山田"])]);
     assert_eq!(first_series(&fifty).missing_volumes().len(), 50);
-    let too_many = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 53", &["山田"])]);
+    let too_many =
+        library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 53", &["山田"])]);
     assert_eq!(first_series(&too_many).missing_volumes(), Vec::<u32>::new());
 }

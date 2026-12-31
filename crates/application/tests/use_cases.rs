@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_application::{
-    LibraryRepository, RepositoryError, clear_library, import_holdings, view_groups, view_shelf,
+    LibraryRepository, RepositoryError, clear_library, import_holdings,
+    view_groups, view_shelf,
 };
 use hondana_domain::{Grouping, Holding, Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
@@ -39,7 +40,12 @@ fn holding(store: Store, id: &str, title: &str) -> Holding {
 #[test]
 fn import_saves_holdings_for_the_store_and_reports_count() {
     let mut repo = FakeRepository::default();
-    let count = import_holdings(&mut repo, Store::Kindle, vec![holding(Store::Kindle, "B1", "本")]).unwrap();
+    let count = import_holdings(
+        &mut repo,
+        Store::Kindle,
+        vec![holding(Store::Kindle, "B1", "本")],
+    )
+    .unwrap();
     assert_eq!(count, 1);
     assert_eq!(repo.saved.unwrap().count(Store::Kindle), 1);
 }
@@ -47,10 +53,23 @@ fn import_saves_holdings_for_the_store_and_reports_count() {
 #[test]
 fn import_keeps_other_stores() {
     let mut repo = FakeRepository::default();
-    import_holdings(&mut repo, Store::Kobo, vec![holding(Store::Kobo, "k1", "楽天")]).unwrap();
-    import_holdings(&mut repo, Store::Kindle, vec![holding(Store::Kindle, "B1", "アマゾン")]).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kobo,
+        vec![holding(Store::Kobo, "k1", "楽天")],
+    )
+    .unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kindle,
+        vec![holding(Store::Kindle, "B1", "アマゾン")],
+    )
+    .unwrap();
     let saved = repo.saved.unwrap();
-    assert_eq!((saved.count(Store::Kindle), saved.count(Store::Kobo)), (1, 1));
+    assert_eq!(
+        (saved.count(Store::Kindle), saved.count(Store::Kobo)),
+        (1, 1)
+    );
 }
 
 #[test]
@@ -69,7 +88,10 @@ fn view_returns_filtered_entries() {
     import_holdings(
         &mut repo,
         Store::Kindle,
-        vec![holding(Store::Kindle, "B1", "A"), holding(Store::Kindle, "B2", "B")],
+        vec![
+            holding(Store::Kindle, "B1", "A"),
+            holding(Store::Kindle, "B2", "B"),
+        ],
     )
     .unwrap();
     let query = ViewQuery {
@@ -89,7 +111,12 @@ fn view_of_empty_repository_is_empty() {
 #[test]
 fn clear_removes_everything() {
     let mut repo = FakeRepository::default();
-    import_holdings(&mut repo, Store::Kindle, vec![holding(Store::Kindle, "B1", "A")]).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kindle,
+        vec![holding(Store::Kindle, "B1", "A")],
+    )
+    .unwrap();
     clear_library(&mut repo).unwrap();
     assert_eq!(view_shelf(&repo, &ViewQuery::default()).unwrap().len(), 0);
 }
@@ -103,8 +130,16 @@ fn the_shelf_can_be_viewed_in_groups() {
     ];
     import_holdings(&mut repo, Store::Kindle, volumes).unwrap();
     let query = ViewQuery::default();
-    assert_eq!(view_groups(&repo, &query, Grouping::Series).unwrap().len(), 1);
-    assert_eq!(view_groups(&repo, &query, Grouping::Separate).unwrap().len(), 2);
+    assert_eq!(
+        view_groups(&repo, &query, Grouping::Series).unwrap().len(),
+        1
+    );
+    assert_eq!(
+        view_groups(&repo, &query, Grouping::Separate)
+            .unwrap()
+            .len(),
+        2
+    );
 }
 
 #[test]
@@ -131,9 +166,17 @@ fn a_quiet_reading_reports_what_would_change_without_saving() {
     use hondana_application::preview_import;
     use hondana_domain::StoreChange;
     let mut repo = FakeRepository::default();
-    import_holdings(&mut repo, Store::Kobo, vec![holding(Store::Kobo, "k1", "既刊")]).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kobo,
+        vec![holding(Store::Kobo, "k1", "既刊")],
+    )
+    .unwrap();
     let before = repo.saved.clone();
-    let fresh = vec![holding(Store::Kobo, "k1", "既刊"), holding(Store::Kobo, "k2", "新刊")];
+    let fresh = vec![
+        holding(Store::Kobo, "k1", "既刊"),
+        holding(Store::Kobo, "k2", "新刊"),
+    ];
     assert_eq!(
         preview_import(&repo, Store::Kobo, &fresh).unwrap(),
         StoreChange { added: 1, gone: 0 }
@@ -146,13 +189,24 @@ fn a_quiet_refresh_saves_only_when_something_changed() {
     use hondana_application::refresh_known_books;
     let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
     let mut repo = FakeRepository::default();
-    import_holdings(&mut repo, Store::Kindle, vec![ordered("A", 0), ordered("B", 1)]).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kindle,
+        vec![ordered("A", 0), ordered("B", 1)],
+    )
+    .unwrap();
     repo.fail_on_save = true;
     let same = [ordered("A", 0), ordered("B", 1)];
-    assert_eq!(refresh_known_books(&mut repo, Store::Kindle, &same), Ok(false));
+    assert_eq!(
+        refresh_known_books(&mut repo, Store::Kindle, &same),
+        Ok(false)
+    );
     repo.fail_on_save = false;
     let read_since = [ordered("B", 0), ordered("A", 1)];
-    assert_eq!(refresh_known_books(&mut repo, Store::Kindle, &read_since), Ok(true));
+    assert_eq!(
+        refresh_known_books(&mut repo, Store::Kindle, &read_since),
+        Ok(true)
+    );
     let shelf = view_shelf(&repo, &ViewQuery::default()).unwrap();
     assert_eq!(shelf[0].title().as_str(), "B");
 }
@@ -162,12 +216,17 @@ fn opening_a_book_is_remembered() {
     use hondana_application::record_opening;
     use hondana_domain::StoreItemId;
     let mut repo = FakeRepository::default();
-    let books = vec![holding(Store::Honto, "1", "あ"), holding(Store::Honto, "2", "い")];
+    let books = vec![
+        holding(Store::Honto, "1", "あ"),
+        holding(Store::Honto, "2", "い"),
+    ];
     import_holdings(&mut repo, Store::Honto, books).unwrap();
     let second = StoreItemId::parse("2").unwrap();
     assert_eq!(record_opening(&mut repo, Store::Honto, &second), Ok(true));
     assert_eq!(
-        view_shelf(&repo, &ViewQuery::default()).unwrap()[0].title().as_str(),
+        view_shelf(&repo, &ViewQuery::default()).unwrap()[0]
+            .title()
+            .as_str(),
         "い"
     );
     assert_eq!(record_opening(&mut repo, Store::Kobo, &second), Ok(false));
@@ -179,13 +238,21 @@ fn accepting_new_books_keeps_what_was_opened_while_asking() {
     use hondana_domain::StoreItemId;
     let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
     let mut repo = FakeRepository::default();
-    import_holdings(&mut repo, Store::Kindle, vec![ordered("A", 0), ordered("B", 1)]).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kindle,
+        vec![ordered("A", 0), ordered("B", 1)],
+    )
+    .unwrap();
     let found = vec![ordered("A", 0), ordered("NEW", 1), ordered("B", 2)];
     refresh_known_books(&mut repo, Store::Kindle, &found).unwrap();
-    record_opening(&mut repo, Store::Kindle, &StoreItemId::parse("B").unwrap()).unwrap();
+    record_opening(&mut repo, Store::Kindle, &StoreItemId::parse("B").unwrap())
+        .unwrap();
     assert_eq!(import_holdings(&mut repo, Store::Kindle, found), Ok(3));
     assert_eq!(
-        view_shelf(&repo, &ViewQuery::default()).unwrap()[0].title().as_str(),
+        view_shelf(&repo, &ViewQuery::default()).unwrap()[0]
+            .title()
+            .as_str(),
         "B"
     );
 }

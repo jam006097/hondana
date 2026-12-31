@@ -1,0 +1,66 @@
+use hondana_adapters::presenter::{
+    BookCardModel, ShelfItemModel, recent_row, shelf_item_model,
+};
+use hondana_application::{view_groups, view_shelf};
+use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
+use leptos::prelude::*;
+
+use super::state::AppState;
+
+#[derive(Clone, Copy)]
+pub(super) struct Choices {
+    pub(super) search: RwSignal<String>,
+    pub(super) sort: RwSignal<SortKey>,
+    pub(super) store: RwSignal<Option<Store>>,
+    pub(super) grouping: RwSignal<Grouping>,
+    pub(super) show_samples: RwSignal<bool>,
+}
+
+impl Choices {
+    pub(super) fn new() -> Self {
+        Self {
+            search: RwSignal::new(String::new()),
+            sort: RwSignal::new(SortKey::default()),
+            store: RwSignal::new(None),
+            grouping: RwSignal::new(Grouping::default()),
+            show_samples: RwSignal::new(false),
+        }
+    }
+
+    fn query(self) -> ViewQuery {
+        ViewQuery {
+            sort: self.sort.get(),
+            store: self.store.get(),
+            search: self.search.get(),
+            show_samples: self.show_samples.get(),
+        }
+    }
+
+    fn browsing(self) -> bool {
+        self.search.with(|s| s.trim().is_empty()) && self.store.get().is_none()
+    }
+
+    pub(super) fn items(self, app: AppState) -> Memo<Vec<ShelfItemModel>> {
+        Memo::new(move |_| {
+            app.revision.track();
+            let query = self.query();
+            let groups = app.repo.with_value(|r| {
+                view_groups(r, &query, self.grouping.get()).unwrap_or_default()
+            });
+            groups.iter().map(shelf_item_model).collect()
+        })
+    }
+
+    pub(super) fn recent(self, app: AppState) -> Memo<Vec<BookCardModel>> {
+        Memo::new(move |_| {
+            app.revision.track();
+            if !self.browsing() {
+                return Vec::new();
+            }
+            let entries = app.repo.with_value(|r| {
+                view_shelf(r, &ViewQuery::default()).unwrap_or_default()
+            });
+            recent_row(&entries)
+        })
+    }
+}

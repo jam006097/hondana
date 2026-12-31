@@ -1,61 +1,92 @@
-use hondana_adapters::presenter::{HelpTopic, Notice, PERSIST_LABEL, Words, clear_button_label};
-use hondana_application::clear_library;
-use leptos::ev;
+use hondana_adapters::presenter::{
+    HelpTopic, Notice, PERSIST_LABEL, Words, clear_button_label,
+};
+use hondana_application::{RepositoryError, clear_library};
 use leptos::prelude::*;
 
 use super::help::Help;
 use super::state::AppState;
 use crate::device_storage::BrowserRepository;
 
+fn outcome(
+    result: Option<Result<(), RepositoryError>>,
+    done: &'static str,
+    failed: &'static str,
+) -> Notice {
+    match result {
+        Some(Ok(())) => Notice::info(done),
+        Some(Err(error)) => Notice::error(error.to_string()),
+        None => Notice::error(failed),
+    }
+}
+
+fn keep_saving(shelf: AppState, persist: RwSignal<bool>, on: bool) {
+    let result = shelf.repo.try_update_value(|r| r.set_persist(on));
+    if matches!(result, Some(Ok(()))) {
+        persist.set(on);
+    }
+    let done = if on {
+        Words::SAVING_ON
+    } else {
+        Words::SAVING_OFF
+    };
+    shelf
+        .notice
+        .set(outcome(result, done, Words::SETTING_FAILED));
+}
+
+fn clear_when_armed(shelf: AppState, armed: RwSignal<bool>) {
+    if !armed.get_untracked() {
+        armed.set(true);
+        return;
+    }
+    armed.set(false);
+    let result = shelf.repo.try_update_value(clear_library);
+    let notice = outcome(result, Words::CLEARED, Words::CLEAR_FAILED);
+    shelf.notice.set(notice);
+    shelf.pending.set(None);
+    shelf.refresh();
+}
+
 #[component]
 pub(super) fn SettingsPanel(shelf: AppState) -> impl IntoView {
-    let persist = RwSignal::new(shelf.repo.with_value(BrowserRepository::persists));
-    let toggle_persist = move |event: ev::Event| {
-        let on = event_target_checked(&event);
-        let result = shelf.repo.try_update_value(|r| r.set_persist(on));
-        match result {
-            Some(Ok(())) => {
-                persist.set(on);
-                shelf
-                    .notice
-                    .set(Notice::info(if on { Words::SAVING_ON } else { Words::SAVING_OFF }));
-            }
-            Some(Err(error)) => shelf.notice.set(Notice::error(error.to_string())),
-            None => shelf.notice.set(Notice::error(Words::SETTING_FAILED)),
-        }
-    };
-
-    let clear_armed = RwSignal::new(false);
-    let clear_all = move |_| {
-        if !clear_armed.get_untracked() {
-            clear_armed.set(true);
-            return;
-        }
-        clear_armed.set(false);
-        let result = shelf.repo.try_update_value(clear_library);
-        shelf.notice.set(match result {
-            Some(Ok(())) => Notice::info(Words::CLEARED),
-            Some(Err(error)) => Notice::error(error.to_string()),
-            None => Notice::error(Words::CLEAR_FAILED),
-        });
-        shelf.pending.set(None);
-        shelf.refresh();
-    };
-
+    let armed = RwSignal::new(false);
     view! {
         <section class="card settings">
             <h2>{Words::SETTINGS_HEADING}</h2>
             <div class="setting-row">
-                <label class="switch-label">
-                    <input class="persist switch" type="checkbox" role="switch" prop:checked=move || persist.get() on:change=toggle_persist />
-                    <span>{PERSIST_LABEL}</span>
-                </label>
-                <Help shelf=shelf topic=HelpTopic::Saving />
+                <SavingSwitch shelf=shelf />
+                <Help shelf=shelf topic=HelpTopic::SAVING />
             </div>
             <div class="setting-row">
-                <button class="danger" on:click=clear_all>{move || clear_button_label(clear_armed.get())}</button>
-                <Help shelf=shelf topic=HelpTopic::Clear />
+                <button
+                    class="danger"
+                    on:click=move |_| clear_when_armed(shelf, armed)
+                >
+                    {move || clear_button_label(armed.get())}
+                </button>
+                <Help shelf=shelf topic=HelpTopic::CLEAR />
             </div>
         </section>
+    }
+}
+
+#[component]
+fn SavingSwitch(shelf: AppState) -> impl IntoView {
+    let persist =
+        RwSignal::new(shelf.repo.with_value(BrowserRepository::persists));
+    view! {
+        <label class="switch-label">
+            <input
+                class="persist switch"
+                type="checkbox"
+                role="switch"
+                prop:checked=move || persist.get()
+                on:change=move |event| {
+                    keep_saving(shelf, persist, event_target_checked(&event));
+                }
+            />
+            <span>{PERSIST_LABEL}</span>
+        </label>
     }
 }

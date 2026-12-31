@@ -1,6 +1,7 @@
 use hondana_adapters::presenter::Words;
 use hondana_adapters::{
-    InMemoryRepository, PERSIST_OFF, PERSIST_ON, library_from_json, library_to_json, persists_by_choice,
+    InMemoryRepository, PERSIST_OFF, PERSIST_ON, library_from_json,
+    library_to_json, persists_by_choice,
 };
 use hondana_application::{LibraryRepository, RepositoryError};
 use hondana_domain::Library;
@@ -17,8 +18,20 @@ fn read(key: &str) -> Option<String> {
     device_storage()?.get_item(key).ok().flatten()
 }
 
-fn write_error() -> RepositoryError {
-    RepositoryError::new(Words::SAVE_FAILED)
+fn on_storage<E>(
+    work: impl FnOnce(&Storage) -> Result<(), E>,
+) -> Result<(), RepositoryError> {
+    device_storage()
+        .and_then(|storage| work(&storage).ok())
+        .ok_or_else(|| RepositoryError::new(Words::SAVE_FAILED))
+}
+
+fn write(key: &str, value: &str) -> Result<(), RepositoryError> {
+    on_storage(|storage| storage.set_item(key, value))
+}
+
+fn forget(key: &str) -> Result<(), RepositoryError> {
+    on_storage(|storage| storage.remove_item(key))
 }
 
 #[derive(Debug)]
@@ -46,15 +59,12 @@ impl BrowserRepository {
     }
 
     pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
-        let storage = device_storage().ok_or_else(write_error)?;
         if on {
-            storage.set_item(PERSIST_KEY, PERSIST_ON).map_err(|_| write_error())?;
-            storage
-                .set_item(LIBRARY_KEY, &library_to_json(&self.memory.load()?))
-                .map_err(|_| write_error())?;
+            write(PERSIST_KEY, PERSIST_ON)?;
+            write(LIBRARY_KEY, &library_to_json(&self.memory.load()?))?;
         } else {
-            storage.remove_item(LIBRARY_KEY).map_err(|_| write_error())?;
-            storage.set_item(PERSIST_KEY, PERSIST_OFF).map_err(|_| write_error())?;
+            forget(LIBRARY_KEY)?;
+            write(PERSIST_KEY, PERSIST_OFF)?;
         }
         self.persist = on;
         Ok(())
@@ -69,10 +79,7 @@ impl LibraryRepository for BrowserRepository {
     fn save(&mut self, library: &Library) -> Result<(), RepositoryError> {
         self.memory.save(library)?;
         if self.persist {
-            let storage = device_storage().ok_or_else(write_error)?;
-            storage
-                .set_item(LIBRARY_KEY, &library_to_json(library))
-                .map_err(|_| write_error())?;
+            write(LIBRARY_KEY, &library_to_json(library))?;
         }
         Ok(())
     }

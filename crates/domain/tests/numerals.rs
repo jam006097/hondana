@@ -15,19 +15,11 @@ fn unnumbered(name: &str) -> (String, Option<Volume>) {
     (name.to_owned(), None)
 }
 
+const KANJI_DIGITS: [&str; 10] =
+    ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
 fn kanji_digit(value: u32) -> &'static str {
-    match value {
-        1 => "一",
-        2 => "二",
-        3 => "三",
-        4 => "四",
-        5 => "五",
-        6 => "六",
-        7 => "七",
-        8 => "八",
-        9 => "九",
-        _ => "",
-    }
+    KANJI_DIGITS.get(usize::try_from(value).unwrap()).unwrap()
 }
 
 fn kanji_place(value: u32, unit: &str) -> String {
@@ -66,13 +58,24 @@ fn digits_side_by_side_need_a_volume_word() {
     assert_eq!(split("架空の城 第二三巻"), numbered("架空の城", 23));
     assert_eq!(split("架空の城 一〇巻"), numbered("架空の城", 10));
     assert_eq!(split("架空の城 第一〇五巻"), numbered("架空の城", 105));
-    assert_eq!(split("架空の城 山田 一二三"), unnumbered("架空の城 山田 一二三"));
-    assert_eq!(split("架空の城 第一二三四巻"), unnumbered("架空の城 第一二三四巻"));
+    assert_eq!(
+        split("架空の城 山田 一二三"),
+        unnumbered("架空の城 山田 一二三")
+    );
+    assert_eq!(
+        split("架空の城 第一二三四巻"),
+        unnumbered("架空の城 第一二三四巻")
+    );
 }
 
 #[test]
 fn malformed_kanji_numbers_are_not_volumes() {
-    for title in ["架空の城 十十", "架空の城 二三十", "架空の城 十百", "架空の城 十二三"] {
+    for title in [
+        "架空の城 十十",
+        "架空の城 二三十",
+        "架空の城 十百",
+        "架空の城 十二三",
+    ] {
         assert_eq!(split(title), unnumbered(title));
     }
 }
@@ -128,7 +131,10 @@ fn a_volume_at_the_start_is_followed_by_the_series() {
         split("第一集: 「朝の話 他」 架空の生活 (Japanese Edition)"),
         numbered("架空の生活", 1)
     );
-    assert_eq!(split("第2集: 『昼の話 他』 架空の生活"), numbered("架空の生活", 2));
+    assert_eq!(
+        split("第2集: 『昼の話 他』 架空の生活"),
+        numbered("架空の生活", 2)
+    );
     assert_eq!(split("第三巻　架空の生活"), numbered("架空の生活", 3));
     assert_eq!(split("第四話：架空の生活"), numbered("架空の生活", 4));
     assert_eq!(split("第五集 「朝の話」"), unnumbered("第五集 「朝の話」"));

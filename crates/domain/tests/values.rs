@@ -1,8 +1,13 @@
-use hondana_domain::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title};
+use hondana_domain::{
+    Author, DomainError, HttpsUrl, Percent, StoreItemId, Title,
+};
 
 #[test]
 fn title_keeps_trimmed_text() {
-    assert_eq!(Title::parse("  架空の猫の日記 ").unwrap().as_str(), "架空の猫の日記");
+    assert_eq!(
+        Title::parse("  架空の猫の日記 ").unwrap().as_str(),
+        "架空の猫の日記"
+    );
 }
 
 #[test]
@@ -27,7 +32,8 @@ fn store_item_id_rejects_blank() {
 
 #[test]
 fn https_url_accepts_https() {
-    let url = HttpsUrl::parse("https://www.amazon.co.jp/dp/B000000000").unwrap();
+    let url =
+        HttpsUrl::parse("https://www.amazon.co.jp/dp/B000000000").unwrap();
     assert_eq!(url.as_str(), "https://www.amazon.co.jp/dp/B000000000");
     assert_eq!(url.host(), "www.amazon.co.jp");
 }
@@ -41,14 +47,20 @@ fn https_url_rejects_other_schemes() {
         "https://",
         "https:///path",
     ] {
-        assert_eq!(HttpsUrl::parse(raw), Err(DomainError::NotHttpsUrl), "{raw}");
+        assert_eq!(
+            HttpsUrl::parse(raw),
+            Err(DomainError::NotHttpsUrl),
+            "{raw}"
+        );
     }
 }
 
 #[test]
 fn https_url_host_drops_port_and_userinfo_free() {
     assert_eq!(
-        HttpsUrl::parse("https://books.rakuten.co.jp:443/rk/x").unwrap().host(),
+        HttpsUrl::parse("https://books.rakuten.co.jp:443/rk/x")
+            .unwrap()
+            .host(),
         "books.rakuten.co.jp"
     );
     assert_eq!(
@@ -75,7 +87,11 @@ fn https_url_rejects_spaces_control_and_quote_characters() {
         "https://www.amazon.co.jp/\\x",
         "https://www.amazon.co.jp/`x",
     ] {
-        assert_eq!(HttpsUrl::parse(raw), Err(DomainError::NotHttpsUrl), "{raw:?}");
+        assert_eq!(
+            HttpsUrl::parse(raw),
+            Err(DomainError::NotHttpsUrl),
+            "{raw:?}"
+        );
     }
 }
 
@@ -90,7 +106,8 @@ fn every_domain_error_explains_itself_in_japanese() {
         DomainError::ForeignLink,
         DomainError::ForeignCover,
     ];
-    let messages: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    let messages: Vec<String> =
+        errors.iter().map(ToString::to_string).collect();
     assert!(messages.iter().all(|m| !m.is_empty()));
     assert_eq!(messages[5], "ストアの公式ページ以外へのリンクです");
     let mut unique = messages.clone();

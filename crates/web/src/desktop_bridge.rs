@@ -30,21 +30,33 @@ fn invoke_function() -> Option<Function> {
 fn arguments(named: &[(&str, &str)]) -> Object {
     let args = Object::new();
     for (name, value) in named {
-        let _set = Reflect::set(&args, &JsValue::from_str(name), &JsValue::from_str(value));
+        let _set = Reflect::set(
+            &args,
+            &JsValue::from_str(name),
+            &JsValue::from_str(value),
+        );
     }
     args
 }
 
 async fn settle(reply: Result<JsValue, JsValue>) -> Result<JsValue, String> {
     let promise = Promise::resolve(&reply.map_err(|_| NO_REPLY.to_owned())?);
-    JsFuture::from(promise)
-        .await
-        .map_err(|error| error.as_string().unwrap_or_else(|| NO_REPLY.to_owned()))
+    JsFuture::from(promise).await.map_err(|error| {
+        error.as_string().unwrap_or_else(|| NO_REPLY.to_owned())
+    })
 }
 
-async fn call(command: &str, named: &[(&str, &str)]) -> Result<JsValue, String> {
+async fn call(
+    command: &str,
+    named: &[(&str, &str)],
+) -> Result<JsValue, String> {
     let invoke = invoke_function().ok_or_else(|| NO_REPLY.to_owned())?;
-    settle(invoke.call2(&JsValue::NULL, &JsValue::from_str(command), &arguments(named))).await
+    settle(invoke.call2(
+        &JsValue::NULL,
+        &JsValue::from_str(command),
+        &arguments(named),
+    ))
+    .await
 }
 
 async fn call_without_arguments(command: &str) -> Result<JsValue, String> {
@@ -53,7 +65,10 @@ async fn call_without_arguments(command: &str) -> Result<JsValue, String> {
 }
 
 pub async fn check_for_update() -> Option<String> {
-    call_without_arguments(CHECK_FOR_UPDATE).await.ok()?.as_string()
+    call_without_arguments(CHECK_FOR_UPDATE)
+        .await
+        .ok()?
+        .as_string()
 }
 
 pub async fn install_update() -> Result<(), String> {
@@ -61,7 +76,9 @@ pub async fn install_update() -> Result<(), String> {
 }
 
 pub async fn open_store_window(store_code: &str) -> Result<(), String> {
-    call(OPEN_STORE_WINDOW, &[("store", store_code)]).await.map(|_| ())
+    call(OPEN_STORE_WINDOW, &[("store", store_code)])
+        .await
+        .map(|_| ())
 }
 
 pub async fn collect_from_store(store_code: &str) -> Result<String, String> {
@@ -86,14 +103,19 @@ pub async fn prepare_reader(store_code: &str) {
     let _ready = call(PREPARE_READER, &[("store", store_code)]).await;
 }
 
-pub async fn open_in_reader(store_code: &str, book_id: &str) -> Result<(), String> {
+pub async fn open_in_reader(
+    store_code: &str,
+    book_id: &str,
+) -> Result<(), String> {
     call(OPEN_IN_READER, &[("store", store_code), ("id", book_id)])
         .await
         .map(|_| ())
 }
 
 pub fn open_store_page(url: &str) {
-    let Some(invoke) = invoke_function() else { return };
+    let Some(invoke) = invoke_function() else {
+        return;
+    };
     let _pending = invoke.call2(
         &JsValue::NULL,
         &JsValue::from_str(OPEN_STORE_PAGE),

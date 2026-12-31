@@ -19,6 +19,7 @@ bash scripts/docker.sh                              # Docker の中のシェル�
 bash scripts/docker.sh cargo test -p hondana-domain # 1つだけ実行する
 ```
 - `docker/Dockerfile` を変えると、次の実行で自動的に作り直される。
+- TypeScript の道具（`node_modules`）は Docker の中の `hondana-node` に置き、Mac のフォルダには入れない。`package-lock.json` が変わると自動で入れ直す。
 - 作業フォルダは Mac と同じものが見える。編集はどちらからでもよい。
 - `git commit` は Mac で打ってよい（検査は Docker の中で動く）。push は Mac で行う。
 

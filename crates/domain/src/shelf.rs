@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use crate::{Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume, normalize_text};
+use crate::{
+    Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume,
+    normalize_text,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
@@ -21,7 +24,11 @@ pub struct ViewQuery {
 pub(crate) type ReadingOrder = (String, Option<Volume>, String);
 
 fn author_keys(holding: &Holding) -> BTreeSet<String> {
-    holding.authors().iter().map(|a| normalize_text(a.as_str())).collect()
+    holding
+        .authors()
+        .iter()
+        .map(|a| normalize_text(a.as_str()))
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +98,8 @@ impl ShelfEntry {
     }
 
     pub fn stores(&self) -> Vec<Store> {
-        let mut stores: Vec<Store> = self.holdings.iter().map(Holding::store).collect();
+        let mut stores: Vec<Store> =
+            self.holdings.iter().map(Holding::store).collect();
         stores.dedup();
         stores
     }
@@ -113,7 +121,10 @@ impl ShelfEntry {
         self.holdings.iter().filter_map(Holding::recent_rank).min()
     }
 
-    pub(crate) fn sort_key(&self, sort: SortKey) -> (bool, u32, String, ReadingOrder) {
+    pub(crate) fn sort_key(
+        &self,
+        sort: SortKey,
+    ) -> (bool, u32, String, ReadingOrder) {
         match sort {
             SortKey::Recent => {
                 let rank = self.recent_rank();
@@ -126,16 +137,22 @@ impl ShelfEntry {
             }
             SortKey::Title => (false, 0, String::new(), self.reading_order()),
             SortKey::Author => {
-                let author = self.authors().first().map(|a| normalize_text(a.as_str()));
-                (author.is_none(), 0, author.unwrap_or_default(), self.reading_order())
+                let author =
+                    self.authors().first().map(|a| normalize_text(a.as_str()));
+                (
+                    author.is_none(),
+                    0,
+                    author.unwrap_or_default(),
+                    self.reading_order(),
+                )
             }
         }
     }
 
     pub(crate) fn matches(&self, query: &ViewQuery) -> bool {
-        let in_store = query
-            .store
-            .is_none_or(|store| self.holdings.iter().any(|h| h.store() == store));
+        let in_store = query.store.is_none_or(|store| {
+            self.holdings.iter().any(|h| h.store() == store)
+        });
         let needle = normalize_text(&query.search);
         let found = needle.is_empty()
             || normalize_text(self.title().as_str()).contains(&needle)

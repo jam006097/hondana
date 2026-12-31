@@ -4,13 +4,7 @@ cd "$(dirname "$0")/.."
 hook=.git/hooks/pre-commit
 cat > "$hook" <<'HOOK'
 #!/usr/bin/env bash
-set -euo pipefail
-[ "$(uname -s)" != "Darwin" ] || exec bash scripts/docker.sh bash .git/hooks/pre-commit
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
-cargo fmt --all --check
-bash scripts/check-constraints.sh
-cargo clippy --workspace --all-targets --quiet -- -D warnings
-cargo test --workspace --quiet > /dev/null
+exec bash "$(git rev-parse --show-toplevel)/scripts/pre-commit.sh"
 HOOK
 chmod +x "$hook"
-echo "pre-commit フックを入れました（fmt・制約・clippy・テストが通らないとコミットできません）"
+echo "pre-commit フックを入れました（fmt・制約・桁と行数と複雑さ・TypeScript・clippy・テストが通らないとコミットできません）"

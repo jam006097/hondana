@@ -1,5 +1,6 @@
 use hondana_domain::{
-    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange, StoreItemId, ViewQuery, group_entries,
+    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange,
+    StoreItemId, ViewQuery, group_entries,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,7 +76,10 @@ pub fn preview_import<R: LibraryRepository>(
     Ok(repository.load()?.change_for(store, fresh))
 }
 
-pub fn view_shelf<R: LibraryRepository>(repository: &R, query: &ViewQuery) -> Result<Vec<ShelfEntry>, RepositoryError> {
+pub fn view_shelf<R: LibraryRepository>(
+    repository: &R,
+    query: &ViewQuery,
+) -> Result<Vec<ShelfEntry>, RepositoryError> {
     Ok(repository.load()?.view(query))
 }
 
@@ -85,10 +89,16 @@ pub fn view_groups<R: LibraryRepository>(
     grouping: Grouping,
 ) -> Result<Vec<ShelfGroup>, RepositoryError> {
     let searching = !query.search.trim().is_empty();
-    let shown_as = if searching { Grouping::Separate } else { grouping };
+    let shown_as = if searching {
+        Grouping::Separate
+    } else {
+        grouping
+    };
     Ok(group_entries(view_shelf(repository, query)?, shown_as))
 }
 
-pub fn clear_library<R: LibraryRepository>(repository: &mut R) -> Result<(), RepositoryError> {
+pub fn clear_library<R: LibraryRepository>(
+    repository: &mut R,
+) -> Result<(), RepositoryError> {
     repository.save(&Library::default())
 }

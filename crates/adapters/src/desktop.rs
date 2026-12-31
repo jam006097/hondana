@@ -1,28 +1,32 @@
 use hondana_domain::{HttpsUrl, Store, official_store_link};
 use serde::Deserialize;
 
-use crate::import::is_listed_id;
 use crate::store_for_origin;
 
+mod program;
 mod reader;
 mod update;
 mod wait;
 
-pub use update::{
-    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease, update_manifest, update_platform, updater_pubkey,
+pub use program::{
+    PAGE_STATE_SCRIPT, PROBE_SCRIPT, READER_LOOK_SCRIPT, reader_program,
+    store_collector,
 };
 
-pub use reader::{ReaderErrand, ReaderWindowMove, judge_reader_look, reader_window_move};
+pub use update::{
+    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease,
+    update_manifest, update_platform, updater_pubkey,
+};
+
+pub use reader::{
+    ReaderErrand, ReaderWindowMove, judge_reader_look, reader_window_move,
+};
 
 pub use wait::{
-    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, MAX_READER_CHECKS, READER_POLL, ReaderWait,
-    Step, page_reply, parse_store_code, store_origin_matches,
+    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES,
+    MAX_READER_CHECKS, READER_POLL, ReaderWait, Step, page_reply,
+    parse_store_code, store_origin_matches,
 };
-
-pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
-
-pub const READER_LOOK_SCRIPT: &str = include_str!("../../../bookmarklet/reader-look.js");
-pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify({origin:location.origin,ready:document.readyState})";
 
 pub fn reader_window_label(store: Store) -> &'static str {
     match store {
@@ -43,8 +47,9 @@ pub fn waiting_reader_store(label: &str) -> Option<Store> {
 pub fn kindle_reader_link(raw: &str) -> Result<HttpsUrl, CollectError> {
     official_store_link(raw)
         .filter(|url| Store::Kindle.is_official_link(url))
-        .ok_or(CollectError::NotAStorePage)
+        .ok_or(CollectError::NOT_A_STORE_PAGE)
 }
+
 const PAGE_LOADED: &str = "complete";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,21 +120,6 @@ pub fn library_page_url(store: Store) -> &'static str {
     }
 }
 
-fn spec_name(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "HONDANA_KINDLE_SPEC",
-        Store::Kobo => "HONDANA_KOBO_SPEC",
-        Store::Honto => "HONDANA_HONTO_SPEC",
-    }
-}
-
-pub fn collector_program(store: Store, sources: &str) -> String {
-    let spec = spec_name(store);
-    format!(
-        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);hondanaCollectForDesktop(window,hondanaBrowserEnv(),{spec});}})()"
-    )
-}
-
 pub fn read_probe(raw: &str) -> Probe {
     let Ok(Some(text)) = serde_json::from_str::<Option<String>>(raw) else {
         return Probe::Waiting;
@@ -143,40 +133,4 @@ pub fn read_probe(raw: &str) -> Probe {
         ("failed", _, Some(message)) => Probe::Failed(message),
         _ => Probe::Waiting,
     }
-}
-
-const COMMON_SOURCE: &str = include_str!("../../../bookmarklet/common.js");
-const KINDLE_SOURCE: &str = include_str!("../../../bookmarklet/kindle.js");
-const KOBO_SOURCE: &str = include_str!("../../../bookmarklet/kobo.js");
-const HONTO_SOURCE: &str = include_str!("../../../bookmarklet/honto.js");
-const DESKTOP_SOURCE: &str = include_str!("../../../bookmarklet/desktop.js");
-
-pub fn store_collector(store: Store) -> String {
-    let store_source = match store {
-        Store::Kindle => KINDLE_SOURCE,
-        Store::Kobo => KOBO_SOURCE,
-        Store::Honto => HONTO_SOURCE,
-    };
-    collector_program(store, &[COMMON_SOURCE, store_source, DESKTOP_SOURCE].concat())
-}
-
-const KOBO_READER_SOURCE: &str = include_str!("../../../bookmarklet/kobo-reader.js");
-const HONTO_READER_SOURCE: &str = include_str!("../../../bookmarklet/honto-reader.js");
-
-pub fn reader_program(store: Store, book_id: &str) -> Result<String, CollectError> {
-    if !is_listed_id(store, book_id) {
-        return Err(CollectError::UnknownBook);
-    }
-    let (source, open) = match store {
-        Store::Kindle => return Err(CollectError::UnknownBook),
-        Store::Kobo => (KOBO_READER_SOURCE, "hondanaOpenKoboBook(window,hondanaKoboReaderEnv()"),
-        Store::Honto => (
-            HONTO_READER_SOURCE,
-            "hondanaOpenHontoBook(window,hondanaHontoReaderEnv()",
-        ),
-    };
-    let sources = [COMMON_SOURCE, DESKTOP_SOURCE, source].concat();
-    Ok(format!(
-        "(()=>{{{sources}\nwindow.__hondanaDesktopProbe=()=>hondanaDesktopProbe(window);{open},\"{book_id}\");}})()"
-    ))
 }

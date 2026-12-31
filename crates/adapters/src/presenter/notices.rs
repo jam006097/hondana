@@ -1,8 +1,14 @@
 use hondana_domain::{Store, StoreChange};
 
-pub fn import_message(store: Store, count: usize, samples: usize, skipped: usize) -> String {
+pub fn import_message(
+    store: Store,
+    count: usize,
+    samples: usize,
+    skipped: usize,
+) -> String {
     let remarks: Vec<String> = [
-        (samples > 0).then(|| format!("ほかにサンプル{samples}冊。初めは隠しています")),
+        (samples > 0)
+            .then(|| format!("ほかにサンプル{samples}冊。初めは隠しています")),
         (skipped > 0).then(|| format!("読めなかった{skipped}件は飛ばしました")),
     ]
     .into_iter()
@@ -85,7 +91,8 @@ pub struct UpdateNotice;
 
 impl UpdateNotice {
     pub const BUTTON: &'static str = "更新して再起動";
-    pub const INSTALLING: &'static str = "更新しています。終わるとアプリが再起動します…";
+    pub const INSTALLING: &'static str =
+        "更新しています。終わるとアプリが再起動します…";
 
     pub fn available(version: &str) -> String {
         format!("新しい版（{version}）があります")
@@ -102,7 +109,9 @@ impl NewBooks {
     pub const FIRST_CHECK_AFTER_SECONDS: u64 = 20;
 
     pub fn check_every() -> std::time::Duration {
-        std::time::Duration::from_secs(Self::CHECK_EVERY_MINUTES.saturating_mul(60))
+        std::time::Duration::from_secs(
+            Self::CHECK_EVERY_MINUTES.saturating_mul(60),
+        )
     }
 
     pub fn first_check_after() -> std::time::Duration {
@@ -113,9 +122,15 @@ impl NewBooks {
         let label = store.label();
         let StoreChange { added, gone } = change;
         match (added, gone) {
-            (_, 0) => format!("{label}で新しい本が{added}冊見つかりました。本棚に反映しますか？"),
-            (0, _) => format!("{label}の本棚から{gone}冊なくなっていました。本棚に反映しますか？"),
-            _ => format!("{label}で新しい本が{added}冊、なくなった本が{gone}冊ありました。本棚に反映しますか？"),
+            (_, 0) => format!(
+                "{label}で新しい本が{added}冊見つかりました。本棚に反映しますか？"
+            ),
+            (0, _) => format!(
+                "{label}の本棚から{gone}冊なくなっていました。本棚に反映しますか？"
+            ),
+            _ => format!(
+                "{label}で新しい本が{added}冊、なくなった本が{gone}冊ありました。本棚に反映しますか？"
+            ),
         }
     }
 }

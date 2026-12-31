@@ -9,4 +9,5 @@ terminal=()
 if [ -t 0 ] && [ -t 1 ]; then terminal=(--interactive --tty); fi
 exec docker run --rm --init ${terminal[@]+"${terminal[@]}"} \
   --volume "$PWD:/work/hondana" --volume hondana-home:/root \
+  --volume hondana-node:/work/hondana/node_modules \
   "$image" "$@"

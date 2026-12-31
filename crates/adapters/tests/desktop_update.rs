@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::desktop::{
-    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease, update_manifest, update_platform, updater_pubkey,
+    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease,
+    update_manifest, update_platform, updater_pubkey,
 };
 use hondana_adapters::presenter::UpdateNotice;
 
@@ -15,7 +16,10 @@ fn without_a_public_key_the_app_does_not_check_for_updates() {
 #[test]
 fn updates_come_from_the_app_own_site_over_https() {
     assert_eq!(UPDATE_BASE_URL, "https://hondana-efk.pages.dev/desktop");
-    assert_eq!(UPDATE_ENDPOINT, "https://hondana-efk.pages.dev/desktop/latest.json");
+    assert_eq!(
+        UPDATE_ENDPOINT,
+        "https://hondana-efk.pages.dev/desktop/latest.json"
+    );
 }
 
 #[test]
@@ -48,8 +52,12 @@ fn a_release_version_must_be_plain_numbers() {
 #[test]
 fn the_update_list_follows_the_tauri_format() {
     let release = UpdateRelease::new("0.2.0", "x86_64").unwrap();
-    let manifest: serde_json::Value =
-        serde_json::from_str(&update_manifest(&release, "dW50cnVzdGVk", "2026-12-31T00:00:00Z")).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(&update_manifest(
+        &release,
+        "dW50cnVzdGVk",
+        "2026-12-31T00:00:00Z",
+    ))
+    .unwrap();
     assert_eq!(
         manifest,
         serde_json::json!({
@@ -67,7 +75,10 @@ fn the_update_list_follows_the_tauri_format() {
 
 #[test]
 fn update_errors_explain_what_happened() {
-    assert_eq!(UpdateError::CheckFailed.to_string(), "新しい版を確かめられませんでした");
+    assert_eq!(
+        UpdateError::CheckFailed.to_string(),
+        "新しい版を確かめられませんでした"
+    );
     assert_eq!(UpdateError::NoUpdate.to_string(), "新しい版はありません");
     assert_eq!(
         UpdateError::InstallFailed.to_string(),
@@ -81,7 +92,10 @@ fn update_errors_explain_what_happened() {
 
 #[test]
 fn the_update_banner_names_the_version() {
-    assert_eq!(UpdateNotice::available("0.2.0"), "新しい版（0.2.0）があります");
+    assert_eq!(
+        UpdateNotice::available("0.2.0"),
+        "新しい版（0.2.0）があります"
+    );
     assert_eq!(UpdateNotice::BUTTON, "更新して再起動");
     assert_eq!(
         UpdateNotice::INSTALLING,

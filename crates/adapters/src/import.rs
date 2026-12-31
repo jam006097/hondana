@@ -1,4 +1,7 @@
-use hondana_domain::{Author, Edition, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title};
+use hondana_domain::{
+    Author, Edition, Holding, HoldingDraft, HttpsUrl, Percent, Store,
+    StoreItemId, Title,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -30,9 +33,13 @@ impl core::fmt::Display for ImportError {
         let message = match self {
             Self::InvalidJson => "JSONとして読めませんでした",
             Self::UnknownFormat => "このアプリ用の取り込みデータではありません",
-            Self::UnsupportedVersion => "取り込みデータの版が違います。アプリを最新にしてください",
+            Self::UnsupportedVersion => {
+                "取り込みデータの版が違います。アプリを最新にしてください"
+            }
             Self::UnknownStore => "対応していないストアです",
-            Self::OriginMismatch => "送り元のページとデータのストアが一致しません",
+            Self::OriginMismatch => {
+                "送り元のページとデータのストアが一致しません"
+            }
         };
         f.write_str(message)
     }
@@ -78,10 +85,15 @@ fn separate_authors(written: &[String], separators: &[char]) -> Vec<Author> {
         .collect()
 }
 
-pub(crate) fn authors_from_store(store: Store, written: &[String]) -> Vec<Author> {
+pub(crate) fn authors_from_store(
+    store: Store,
+    written: &[String],
+) -> Vec<Author> {
     match store {
         Store::Kindle => separate_authors(written, &KINDLE_AUTHOR_SEPARATORS),
-        Store::Kobo | Store::Honto => separate_authors(written, &KOBO_AUTHOR_SEPARATORS),
+        Store::Kobo | Store::Honto => {
+            separate_authors(written, &KOBO_AUTHOR_SEPARATORS)
+        }
     }
 }
 
@@ -128,7 +140,10 @@ pub fn store_for_origin(origin: &str) -> Option<Store> {
     }
 }
 
-pub fn parse_from_store(store: Store, json: &str) -> Result<ImportResult, ImportError> {
+pub fn parse_from_store(
+    store: Store,
+    json: &str,
+) -> Result<ImportResult, ImportError> {
     let result = parse_import(json)?;
     if result.store == store {
         Ok(result)
@@ -137,20 +152,43 @@ pub fn parse_from_store(store: Store, json: &str) -> Result<ImportResult, Import
     }
 }
 
+fn store_named(name: &str) -> Result<Store, ImportError> {
+    match name {
+        "kindle" => Ok(Store::Kindle),
+        "kobo" => Ok(Store::Kobo),
+        "honto" => Ok(Store::Honto),
+        _ => Err(ImportError::UnknownStore),
+    }
+}
+
+impl Envelope {
+    fn open(json: &str) -> Result<Self, ImportError> {
+        let envelope: Self =
+            serde_json::from_str(json).map_err(|_| ImportError::InvalidJson)?;
+        if envelope.format != FORMAT {
+            Err(ImportError::UnknownFormat)
+        } else if envelope.version != VERSION {
+            Err(ImportError::UnsupportedVersion)
+        } else {
+            Ok(envelope)
+        }
+    }
+}
+
+fn holding_from(
+    store: Store,
+    item: Value,
+    rank: Option<u32>,
+) -> Option<Holding> {
+    match store {
+        Store::Kindle => kindle_holding(item, rank),
+        Store::Kobo | Store::Honto => listed_holding(store, item, rank),
+    }
+}
+
 pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
-    let envelope: Envelope = serde_json::from_str(json).map_err(|_| ImportError::InvalidJson)?;
-    if envelope.format != FORMAT {
-        return Err(ImportError::UnknownFormat);
-    }
-    if envelope.version != VERSION {
-        return Err(ImportError::UnsupportedVersion);
-    }
-    let store = match envelope.store.as_str() {
-        "kindle" => Store::Kindle,
-        "kobo" => Store::Kobo,
-        "honto" => Store::Honto,
-        _ => return Err(ImportError::UnknownStore),
-    };
+    let envelope = Envelope::open(json)?;
+    let store = store_named(&envelope.store)?;
     let total = envelope.items.len();
     let recent_order = envelope.order.as_deref() == Some(RECENT_ORDER);
     let holdings: Vec<Holding> = envelope
@@ -158,12 +196,7 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
         .into_iter()
         .zip(0_u32..)
         .filter_map(|(item, place)| {
-            let rank = recent_order.then_some(place);
-            match store {
-                Store::Kindle => kindle_holding(item, rank),
-                Store::Kobo => listed_holding(Store::Kobo, item, rank),
-                Store::Honto => listed_holding(Store::Honto, item, rank),
-            }
+            holding_from(store, item, recent_order.then_some(place))
         })
         .collect();
     Ok(ImportResult {
@@ -180,12 +213,17 @@ fn official_cover(store: Store, raw: Option<String>) -> Option<HttpsUrl> {
 
 fn kindle_reader(asin: &str, raw: Option<String>) -> Option<HttpsUrl> {
     raw.and_then(|r| HttpsUrl::parse(&r).ok())
-        .filter(|url| Store::Kindle.is_official_link(url) && url.as_str().ends_with(asin))
+        .filter(|url| {
+            Store::Kindle.is_official_link(url) && url.as_str().ends_with(asin)
+        })
         .or_else(|| HttpsUrl::parse(&reading_place(Store::Kindle, asin)).ok())
 }
 
 fn is_asin(raw: &str) -> bool {
-    raw.len() == ASIN_LENGTH && raw.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    raw.len() == ASIN_LENGTH
+        && raw
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
 }
 
 fn is_kobo_id(raw: &str) -> bool {
@@ -193,7 +231,9 @@ fn is_kobo_id(raw: &str) -> bool {
 }
 
 fn is_honto_id(raw: &str) -> bool {
-    !raw.is_empty() && raw.len() <= HONTO_ID_MAX_LENGTH && raw.chars().all(|c| c.is_ascii_digit())
+    !raw.is_empty()
+        && raw.len() <= HONTO_ID_MAX_LENGTH
+        && raw.chars().all(|c| c.is_ascii_digit())
 }
 
 pub(crate) fn is_listed_id(store: Store, raw: &str) -> bool {
@@ -204,7 +244,11 @@ pub(crate) fn is_listed_id(store: Store, raw: &str) -> bool {
 }
 
 pub(crate) fn edition(sample: bool) -> Edition {
-    if sample { Edition::Sample } else { Edition::Owned }
+    if sample {
+        Edition::Sample
+    } else {
+        Edition::Owned
+    }
 }
 
 fn to_percent(raw: f64) -> Option<Percent> {
@@ -224,7 +268,9 @@ fn kindle_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
         open_url: kindle_reader(&item.asin, item.reader_url)?,
         item_id: StoreItemId::parse(&item.asin).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kindle)),
+        authors: item
+            .authors
+            .map_or_else(Vec::new, |a| a.into_authors(Store::Kindle)),
         cover_url: official_cover(Store::Kindle, item.product_url),
         percent_read: item.percentage_read.and_then(to_percent),
         recent_rank,
@@ -235,7 +281,11 @@ fn kindle_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
     .ok()
 }
 
-fn listed_holding(store: Store, raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
+fn listed_holding(
+    store: Store,
+    raw: Value,
+    recent_rank: Option<u32>,
+) -> Option<Holding> {
     let item: ListedItem = serde_json::from_value(raw).ok()?;
     if !is_listed_id(store, &item.id) {
         return None;
@@ -245,7 +295,9 @@ fn listed_holding(store: Store, raw: Value, recent_rank: Option<u32>) -> Option<
         open_url: HttpsUrl::parse(&reading_place(store, &item.id)).ok()?,
         item_id: StoreItemId::parse(&item.id).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(store)),
+        authors: item
+            .authors
+            .map_or_else(Vec::new, |a| a.into_authors(store)),
         cover_url: official_cover(store, item.cover_url),
         percent_read: None,
         recent_rank,

@@ -1,5 +1,8 @@
 use hondana_application::{LibraryRepository, RepositoryError};
-use hondana_domain::{DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store, StoreItemId, Title};
+use hondana_domain::{
+    DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store,
+    StoreItemId, Title,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::import::{authors_from_store, edition};
@@ -45,7 +48,9 @@ impl core::fmt::Display for StorageError {
         match self {
             Self::InvalidJson => f.write_str("保存データが壊れています"),
             Self::UnsupportedVersion => f.write_str("保存データの版が違います"),
-            Self::UnknownStore => f.write_str("保存データに知らないストアがあります"),
+            Self::UnknownStore => {
+                f.write_str("保存データに知らないストアがあります")
+            }
             Self::Domain(error) => error.fmt(f),
         }
     }
@@ -79,7 +84,11 @@ fn to_stored(holding: &Holding) -> StoredHolding {
         store: store_code(holding.store()).to_owned(),
         item_id: holding.item_id().as_str().to_owned(),
         title: holding.title().as_str().to_owned(),
-        authors: holding.authors().iter().map(|a| a.as_str().to_owned()).collect(),
+        authors: holding
+            .authors()
+            .iter()
+            .map(|a| a.as_str().to_owned())
+            .collect(),
         cover_url: holding.cover_url().map(|u| u.as_str().to_owned()),
         percent_read: holding.percent_read().map(Percent::value),
         open_url: holding.open_url().as_str().to_owned(),
@@ -92,8 +101,9 @@ fn to_stored(holding: &Holding) -> StoredHolding {
 
 fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
     let store = store_from_code(&stored.store)?;
-    let open_url = instead_of_sales_page(store, &stored.item_id, stored.open_url);
-    Ok(Holding::new(HoldingDraft {
+    let open_url =
+        instead_of_sales_page(store, &stored.item_id, stored.open_url);
+    Holding::new(HoldingDraft {
         store,
         item_id: StoreItemId::parse(&stored.item_id)?,
         title: Title::parse(&stored.title)?,
@@ -105,7 +115,8 @@ fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
         store_place: stored.store_place,
         opened_here: stored.opened_here,
         edition: edition(stored.sample),
-    })?)
+    })
+    .map_err(StorageError::from)
 }
 
 pub fn library_to_json(library: &Library) -> String {
@@ -121,7 +132,8 @@ pub fn library_to_json(library: &Library) -> String {
 }
 
 pub fn library_from_json(json: &str) -> Result<Library, StorageError> {
-    let stored: StoredLibrary = serde_json::from_str(json).map_err(|_| StorageError::InvalidJson)?;
+    let stored: StoredLibrary =
+        serde_json::from_str(json).map_err(|_| StorageError::InvalidJson)?;
     if stored.version != STORAGE_VERSION {
         return Err(StorageError::UnsupportedVersion);
     }

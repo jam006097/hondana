@@ -1,7 +1,8 @@
 use serde_json::json;
 
 pub const UPDATE_BASE_URL: &str = "https://hondana-efk.pages.dev/desktop";
-pub const UPDATE_ENDPOINT: &str = "https://hondana-efk.pages.dev/desktop/latest.json";
+pub const UPDATE_ENDPOINT: &str =
+    "https://hondana-efk.pages.dev/desktop/latest.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UpdateError {
@@ -15,7 +16,9 @@ impl core::fmt::Display for UpdateError {
         f.write_str(match self {
             Self::CheckFailed => "新しい版を確かめられませんでした",
             Self::NoUpdate => "新しい版はありません",
-            Self::InstallFailed => "更新できませんでした。時間をおいてもう一度試してください",
+            Self::InstallFailed => {
+                "更新できませんでした。時間をおいてもう一度試してください"
+            }
         })
     }
 }
@@ -23,7 +26,10 @@ impl core::fmt::Display for UpdateError {
 impl std::error::Error for UpdateError {}
 
 impl serde::Serialize for UpdateError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
 }
@@ -44,9 +50,9 @@ pub fn update_platform(arch: &str) -> Option<&'static str> {
 fn is_release_version(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
     parts.len() == 3
-        && parts
-            .iter()
-            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
+        && parts.iter().all(|part| {
+            !part.is_empty() && part.chars().all(|c| c.is_ascii_digit())
+        })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +79,11 @@ impl UpdateRelease {
     }
 }
 
-pub fn update_manifest(release: &UpdateRelease, signature: &str, pub_date: &str) -> String {
+pub fn update_manifest(
+    release: &UpdateRelease,
+    signature: &str,
+    pub_date: &str,
+) -> String {
     json!({
         "version": release.version,
         "pub_date": pub_date,

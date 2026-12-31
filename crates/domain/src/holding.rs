@@ -2,7 +2,11 @@ use crate::decoration::full_version_title;
 use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title};
 
 const KINDLE_READER_HOST: &str = "read.amazon.co.jp";
-const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
+const KINDLE_COVER_HOSTS: [&str; 3] = [
+    "media-amazon.com",
+    "images-amazon.com",
+    "ssl-images-amazon.com",
+];
 const KOBO_LIBRARY: &str = "https://books.rakuten.co.jp/e-book/kobo/library/";
 const KOBO_COVER_HOSTS: [&str; 3] = ["rakuten.co.jp", "r10s.jp", "kobo.com"];
 const HONTO_BOOKSHELF: &str = "https://honto.jp/my";
@@ -10,9 +14,12 @@ const HONTO_COVER_HOSTS: [&str; 1] = ["honto.jp"];
 
 fn host_within(url: &HttpsUrl, domains: &[&str]) -> bool {
     let host = url.host();
-    domains
-        .iter()
-        .any(|domain| host == *domain || host.strip_suffix(domain).is_some_and(|rest| rest.ends_with('.')))
+    domains.iter().any(|domain| {
+        host == *domain
+            || host
+                .strip_suffix(domain)
+                .is_some_and(|rest| rest.ends_with('.'))
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -51,9 +58,9 @@ impl Store {
 }
 
 pub fn official_store_link(raw: &str) -> Option<HttpsUrl> {
-    HttpsUrl::parse(raw)
-        .ok()
-        .filter(|url| Store::ALL.iter().any(|store| store.is_official_link(url)))
+    HttpsUrl::parse(raw).ok().filter(|url| {
+        Store::ALL.iter().any(|store| store.is_official_link(url))
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -104,7 +111,8 @@ impl Holding {
             return Err(DomainError::ForeignCover);
         }
         Ok(Self {
-            titled_as_sample: full_version_title(draft.title.as_str()).is_some(),
+            titled_as_sample: full_version_title(draft.title.as_str())
+                .is_some(),
             draft,
         })
     }

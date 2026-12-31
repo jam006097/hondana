@@ -33,12 +33,20 @@ impl Bundle {
             .entries
             .iter()
             .filter(|entry| !entry.is_sample())
-            .filter_map(|entry| entry.series().volume().and_then(crate::Volume::whole_number))
+            .filter_map(|entry| {
+                entry
+                    .series()
+                    .volume()
+                    .and_then(crate::Volume::whole_number)
+            })
             .collect();
-        let (Some(first), Some(last)) = (owned.first().copied(), owned.last().copied()) else {
+        let (Some(first), Some(last)) =
+            (owned.first().copied(), owned.last().copied())
+        else {
             return Vec::new();
         };
-        let missing: Vec<u32> = (first..=last).filter(|n| !owned.contains(n)).collect();
+        let missing: Vec<u32> =
+            (first..=last).filter(|n| !owned.contains(n)).collect();
         if last < SMALLEST_GAP_CHECKED || missing.len() > LARGEST_GAP_CHECKED {
             return Vec::new();
         }
@@ -48,12 +56,17 @@ impl Bundle {
     pub fn count(&self, store: Store) -> usize {
         self.entries
             .iter()
-            .filter(|entry| !entry.is_sample() && entry.stores().contains(&store))
+            .filter(|entry| {
+                !entry.is_sample() && entry.stores().contains(&store)
+            })
             .count()
     }
 
     pub fn sample_count(&self) -> usize {
-        self.entries.iter().filter(|entry| entry.is_sample()).count()
+        self.entries
+            .iter()
+            .filter(|entry| entry.is_sample())
+            .count()
     }
 
     pub fn owned_count(&self) -> usize {
@@ -84,7 +97,9 @@ impl Gathering {
     }
 
     fn accepts(&self, authors: &BTreeSet<String>) -> bool {
-        self.authors.is_empty() || authors.is_empty() || !self.authors.is_disjoint(authors)
+        self.authors.is_empty()
+            || authors.is_empty()
+            || !self.authors.is_disjoint(authors)
     }
 
     fn add(&mut self, entry: ShelfEntry) {
@@ -120,10 +135,9 @@ fn gather(
         };
         let authors = entry.author_keys();
         let known = places.entry(normalize_text(&name)).or_default();
-        let joined = known
-            .iter()
-            .copied()
-            .find(|at| gatherings.get(*at).is_some_and(|g| g.accepts(&authors)));
+        let joined = known.iter().copied().find(|at| {
+            gatherings.get(*at).is_some_and(|g| g.accepts(&authors))
+        });
         if let Some(gathering) = joined.and_then(|at| gatherings.get_mut(at)) {
             gathering.add(entry);
         } else {
@@ -131,14 +145,24 @@ fn gather(
             gatherings.push(Gathering::start(name, entry));
         }
     }
-    gatherings.into_iter().filter_map(|g| g.finish(bundled)).collect()
+    gatherings
+        .into_iter()
+        .filter_map(|g| g.finish(bundled))
+        .collect()
 }
 
 fn first_author(entry: &ShelfEntry) -> Option<String> {
-    entry.authors().first().map(Author::as_str).map(str::to_owned)
+    entry
+        .authors()
+        .first()
+        .map(Author::as_str)
+        .map(str::to_owned)
 }
 
-pub fn group_entries(entries: Vec<ShelfEntry>, grouping: Grouping) -> Vec<ShelfGroup> {
+pub fn group_entries(
+    entries: Vec<ShelfEntry>,
+    grouping: Grouping,
+) -> Vec<ShelfGroup> {
     match grouping {
         Grouping::Series => gather(
             entries,
@@ -146,6 +170,8 @@ pub fn group_entries(entries: Vec<ShelfEntry>, grouping: Grouping) -> Vec<ShelfG
             ShelfGroup::Series,
         ),
         Grouping::Author => gather(entries, first_author, ShelfGroup::Author),
-        Grouping::Separate => entries.into_iter().map(ShelfGroup::Single).collect(),
+        Grouping::Separate => {
+            entries.into_iter().map(ShelfGroup::Single).collect()
+        }
     }
 }

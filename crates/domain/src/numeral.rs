@@ -22,11 +22,15 @@ const SIGN_RANGES: [(char, char); 3] = [('Ⅰ', 'Ⅻ'), ('ⅰ', 'ⅻ'), ('①', 
 const MAX_DIGITS: usize = 3;
 
 pub(crate) fn is_numeral(c: char) -> bool {
-    to_halfwidth(c).is_ascii_digit() || c == TEN || c == HUNDRED || kanji_digit(c).is_some()
+    to_halfwidth(c).is_ascii_digit()
+        || c == TEN
+        || c == HUNDRED
+        || kanji_digit(c).is_some()
 }
 
 pub(crate) fn arabic(text: &str) -> Option<u32> {
-    let is_short_number = text.len() <= MAX_DIGITS && text.chars().all(|c| c.is_ascii_digit());
+    let is_short_number =
+        text.len() <= MAX_DIGITS && text.chars().all(|c| c.is_ascii_digit());
     is_short_number.then(|| text.parse().ok()).flatten()
 }
 
@@ -34,7 +38,9 @@ pub(crate) fn sign(c: char) -> Option<u32> {
     SIGN_RANGES
         .iter()
         .find(|(first, last)| (*first..=*last).contains(&c))
-        .and_then(|(first, _)| u32::from(c).checked_sub(u32::from(*first))?.checked_add(1))
+        .and_then(|(first, _)| {
+            u32::from(c).checked_sub(u32::from(*first))?.checked_add(1)
+        })
 }
 
 pub(crate) fn number(text: &str) -> Option<u32> {
@@ -71,7 +77,11 @@ fn place(text: &str, unit: char, worth: u32) -> Option<(u32, &str)> {
     let Some((count, rest)) = text.split_once(unit) else {
         return Some((0, text));
     };
-    let times = if count.is_empty() { 1 } else { single_kanji(count)? };
+    let times = if count.is_empty() {
+        1
+    } else {
+        single_kanji(count)?
+    };
     Some((times.saturating_mul(worth), rest))
 }
 

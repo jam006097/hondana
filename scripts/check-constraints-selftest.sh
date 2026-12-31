@@ -4,15 +4,20 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$work"
+ln -s "$PWD/node_modules" "$work/node_modules"
 (cd "$work" && git init -q && git add -A >/dev/null)
 failed=0
 
-expect() {
-  local name="$1" expected="$2" plant="$3"
+expect() { expect_from check-constraints.sh "$@"; }
+expect_limit() { expect_from limits.sh "$@"; }
+expect_typescript() { expect_from typescript.sh "$@"; }
+
+expect_from() {
+  local script="$1" name="$2" expected="$3" plant="$4"
   rm -rf "$work.case" && cp -r "$work" "$work.case"
   (cd "$work.case" && eval "$plant" && git add -A >/dev/null)
   local out
-  out=$(cd "$work.case" && bash scripts/check-constraints.sh 2>&1 || true)
+  out=$(cd "$work.case" && bash "scripts/$script" 2>&1 || true)
   if grep -qF "$expected" <<<"$out"; then
     echo "ok   $name"
   else
@@ -49,6 +54,32 @@ expect "実物確認なしの版作り" "実物確認が済むまで新しい版
 expect "版作りのスクリプトの場所" "beforeBuildCommand は crates/ から見た場所" "perl -pi -e 's#bash ../scripts/#bash ../../scripts/#' crates/desktop/tauri.conf.json"
 expect "版作りの公開鍵" "版作りに公開鍵" "perl -ni -e 'print unless /HONDANA_BUNDLE_CONFIG=/' scripts/release-desktop.sh"
 expect "Linux専用の書き方" "Mac でも動く書き方にする" "echo 'cp --parents a b' >> scripts/e2e.sh"
+
+expect "手書きのJavaScript" "JavaScript は書かない" "echo 'x()' > e2e/x.cjs"
+expect "TypeScriptのコメント" "コメントは禁止" "echo '// note' >> bookmarklet/entry/run.ts"
+expect "ストアの窓のCookie" "パスワードや認証情報" "echo 'cookie' >> bookmarklet/honto-shelf.ts"
+expect "ストアの窓の外部通信" "外部のコードを読み込まず" "echo 'fetch(\"https://x.example\")' >> bookmarklet/entry/run.ts"
+expect_limit "長い行" "1行は80桁まで" "echo 'const WIDE_LINE_WIDE_LINE_WIDE_LINE: [&str; 3] = [\"aaaaaaaaaa\", \"bbbbbbbbbbbb\", \"c\"];' >> crates/domain/src/text.rs"
+expect_limit "複雑な関数" "複雑さ（循環的複雑度）は7まで" "echo 'fn f(n: u8) -> u8 { match n { 1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, _ => 0 } }' >> crates/domain/src/text.rs"
+expect_limit "24行をゆるめる" "24行まで" "perl -pi -e 's/= 24/= 240/' clippy.toml"
+long_function=$(printf 'export function long(n: number) {\\n'; printf '  console.log(n);\\n%.0s' $(seq 23); printf '}\\n')
+branchy='export const pick = (n: number) => n === 1 ? 1 : n === 2 ? 2 : n === 3 ? 3 : n === 4 ? 4 : n === 5 ? 5 : n === 6 ? 6 : n === 7 ? 7 : 8;'
+expect_typescript "長い関数" "max-lines-per-function" "printf '$long_function' > e2e/x.ts"
+expect_typescript "TypeScriptの複雑な関数" "complexity" "echo '$branchy' > e2e/x.ts"
+expect_typescript "型の間違い" "error TS" "echo 'export const n: number = \"x\";' > e2e/x.ts"
+expect_typescript "作り直していないJS" "元の TypeScript と違います" "echo 'x()' >> bookmarklet/built/look.js"
+expect_limit "TypeScriptの上限をゆるめる" "複雑さは7まで" "perl -pi -e 's/MOST_BRANCHES = 7/MOST_BRANCHES = 9/' eslint.config.ts"
+expect_limit "複雑さをゆるめる" "複雑さは7まで" "perl -pi -e 's/^most_branches=7/most_branches=70/' scripts/limits.sh"
+expect_limit "測る道具が落ちる" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(false/' scripts/limits.sh"
+expect_limit "部品ごとの設定" "部品ごとに置かない" "echo 'max_width = 200' > crates/rustfmt.toml"
+expect_limit "lint をまとめて外す" "行数の上限を外さない" "echo '#![allow(clippy::pedantic)]' >> crates/domain/tests/grouping.rs"
+expect_limit "カバレッジをゆるめる" "カバレッジは90%以上" "perl -pi -e 's/least=90/least=50/' scripts/coverage.sh"
+expect_limit "テストで行数の上限を外す" "行数の上限を外さない" "echo '#![allow(clippy::too_many_lines)]' >> crates/domain/tests/grouping.rs"
+expect_limit "測る道具が無い" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(no-such-lizard/' scripts/limits.sh"
+expect "ストアの窓の外部通信（バッククォート）" "外部のコードを読み込まず" "echo 'fetch(\`https://x.example\`)' >> bookmarklet/entry/run.ts"
+expect_typescript "ゆるい比べ方" "deepEqual で比べる" "echo 'import a from \"node:assert/strict\"; a.partialDeepStrictEqual([], []);' > e2e/x.ts"
+expect_typescript "ゆるい比べ方の取り込み" "deepEqual で比べる" "echo 'import { partialDeepStrictEqual } from \"node:assert/strict\"; partialDeepStrictEqual([], []);' > e2e/x.ts"
+expect_limit "80桁をゆるめる" "max_width は 80" "perl -pi -e 's/= 80/= 800/' rustfmt.toml"
 
 [ "$failed" -eq 0 ] && echo "制約のチェックはすべて働いています"
 exit "$failed"

@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_adapters::{InMemoryRepository, library_from_json, library_to_json};
+use hondana_adapters::{
+    InMemoryRepository, library_from_json, library_to_json,
+};
 use hondana_application::{LibraryRepository, import_holdings};
 use hondana_domain::{Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
@@ -20,31 +22,42 @@ fn sample() -> Library {
 #[test]
 fn library_survives_json_round_trip() {
     let library = sample();
-    assert_eq!(library_from_json(&library_to_json(&library)).unwrap(), library);
+    assert_eq!(
+        library_from_json(&library_to_json(&library)).unwrap(),
+        library
+    );
 }
 
 #[test]
 fn tampered_json_is_rejected_by_domain_rules() {
-    let json = library_to_json(&sample()).replace("https://read.amazon.co.jp", "javascript:alert(1)//");
+    let json = library_to_json(&sample())
+        .replace("https://read.amazon.co.jp", "javascript:alert(1)//");
     assert!(library_from_json(&json).is_err());
 }
 
 #[test]
 fn in_memory_repository_round_trips() {
     let mut repo = InMemoryRepository::default();
-    import_holdings(&mut repo, Store::Kindle, sample().holdings(Store::Kindle).to_vec()).unwrap();
+    import_holdings(
+        &mut repo,
+        Store::Kindle,
+        sample().holdings(Store::Kindle).to_vec(),
+    )
+    .unwrap();
     assert_eq!(repo.load().unwrap().view(&ViewQuery::default()).len(), 1);
 }
 
 #[test]
 fn saved_links_must_still_point_to_the_store() {
-    let json = library_to_json(&sample()).replace("https://read.amazon.co.jp/", "https://evil.example/");
+    let json = library_to_json(&sample())
+        .replace("https://read.amazon.co.jp/", "https://evil.example/");
     assert!(library_from_json(&json).is_err());
 }
 
 #[test]
 fn saved_covers_from_unknown_hosts_are_rejected() {
-    let json = library_to_json(&sample()).replace("https://m.media-amazon.com/", "https://evil.example/");
+    let json = library_to_json(&sample())
+        .replace("https://m.media-amazon.com/", "https://evil.example/");
     assert!(library_from_json(&json).is_err());
 }
 
@@ -67,12 +80,14 @@ fn storage_errors_explain_themselves() {
             .to_string(),
         "保存データの版が違います"
     );
-    let unknown = library_to_json(&sample()).replace(r#""store":"kindle""#, r#""store":"other""#);
+    let unknown = library_to_json(&sample())
+        .replace(r#""store":"kindle""#, r#""store":"other""#);
     assert_eq!(
         library_from_json(&unknown).unwrap_err().to_string(),
         "保存データに知らないストアがあります"
     );
-    let foreign = library_to_json(&sample()).replace("https://read.amazon.co.jp/", "https://evil.example/");
+    let foreign = library_to_json(&sample())
+        .replace("https://read.amazon.co.jp/", "https://evil.example/");
     assert_eq!(
         library_from_json(&foreign).unwrap_err().to_string(),
         "ストアの公式ページ以外へのリンクです"
@@ -92,9 +107,15 @@ fn the_shelf_is_kept_unless_turned_off() {
 #[test]
 fn a_shelf_saved_with_sales_page_links_now_opens_the_reader() {
     let mut library = sample();
-    library.replace_store(Store::Kobo, vec![kobo("abc", "別の本").build().unwrap()]);
+    library.replace_store(
+        Store::Kobo,
+        vec![kobo("abc", "別の本").build().unwrap()],
+    );
     let old = library_to_json(&library)
-        .replace("https://read.amazon.co.jp/?asin=", "https://www.amazon.co.jp/dp/")
+        .replace(
+            "https://read.amazon.co.jp/?asin=",
+            "https://www.amazon.co.jp/dp/",
+        )
         .replace(
             "https://books.rakuten.co.jp/e-book/kobo/library/",
             "https://books.rakuten.co.jp/rk/abc/",
@@ -117,9 +138,17 @@ fn the_recent_place_survives_saving() {
     let mut library = hondana_domain::Library::default();
     library.replace_store(
         hondana_domain::Store::Kindle,
-        vec![hondana_testkit::kindle("B000000001", "本").recent(3).build().unwrap()],
+        vec![
+            hondana_testkit::kindle("B000000001", "本")
+                .recent(3)
+                .build()
+                .unwrap(),
+        ],
     );
-    let back = hondana_adapters::library_from_json(&hondana_adapters::library_to_json(&library)).unwrap();
+    let back = hondana_adapters::library_from_json(
+        &hondana_adapters::library_to_json(&library),
+    )
+    .unwrap();
     assert_eq!(
         back.holdings(hondana_domain::Store::Kindle)
             .first()
@@ -133,7 +162,11 @@ fn honto_books_survive_saving() {
     let mut library = Library::default();
     library.replace_store(
         Store::Honto,
-        vec![hondana_testkit::honto("12345678", "架空の本").build().unwrap()],
+        vec![
+            hondana_testkit::honto("12345678", "架空の本")
+                .build()
+                .unwrap(),
+        ],
     );
     let back = library_from_json(&library_to_json(&library)).unwrap();
     assert_eq!(back.count(Store::Honto), 1);
@@ -142,15 +175,18 @@ fn honto_books_survive_saving() {
 #[test]
 fn the_saved_shelf_keeps_no_order_or_account_details_from_the_store() {
     use hondana_adapters::parse_from_store;
-    let payload = r#"{"format":"hondana-import","version":1,"store":"kindle","items":[
-        {"asin":"B000000003","title":"架空の本","authors":"山田","orderId":"D01-0000000","customerEmail":"someone@example.com","purchaseDate":"2026-01-01"}
-    ]}"#;
-    let found = parse_from_store(Store::Kindle, payload).unwrap();
+    let details = ["D01-0000000", "someone@example.com", "2026-01-01"];
+    let [order, email, date] = details;
+    let book = serde_json::json!({"asin": "B000000003", "title": "架空の本",
+        "orderId": order, "customerEmail": email, "purchaseDate": date});
+    let payload = serde_json::json!({"format": "hondana-import",
+        "version": 1, "store": "kindle", "items": [book]});
+    let found = parse_from_store(Store::Kindle, &payload.to_string()).unwrap();
     let mut repo = InMemoryRepository::default();
     import_holdings(&mut repo, Store::Kindle, found.holdings).unwrap();
     let saved = library_to_json(&repo.load().unwrap());
     assert!(saved.contains("架空の本"));
-    for detail in ["D01-0000000", "someone@example.com", "2026-01-01"] {
+    for detail in details {
         assert!(!saved.contains(detail), "{detail}");
     }
 }
@@ -174,7 +210,12 @@ fn samples_stay_samples_after_saving() {
 #[test]
 fn an_opening_the_store_has_not_caught_up_with_survives_a_restart() {
     use hondana_domain::{Store, StoreItemId, ViewQuery};
-    let ordered = |id: &str, rank| hondana_testkit::kindle(id, id).recent(rank).build().unwrap();
+    let ordered = |id: &str, rank| {
+        hondana_testkit::kindle(id, id)
+            .recent(rank)
+            .build()
+            .unwrap()
+    };
     let list = || vec![ordered("A", 0), ordered("B", 1), ordered("C", 2)];
     let mut library = hondana_domain::Library::default();
     library.replace_store(Store::Kindle, list());
@@ -183,27 +224,38 @@ fn an_opening_the_store_has_not_caught_up_with_survives_a_restart() {
     let mut restarted = hondana_adapters::library_from_json(&json).unwrap();
     assert_eq!(restarted, library);
     restarted.refresh_known(Store::Kindle, &list());
-    assert_eq!(restarted.view(&ViewQuery::default())[0].title().as_str(), "C");
+    assert_eq!(
+        restarted.view(&ViewQuery::default())[0].title().as_str(),
+        "C"
+    );
+}
+
+fn restarted(library: &hondana_domain::Library) -> hondana_domain::Library {
+    library_from_json(&library_to_json(library)).unwrap()
 }
 
 #[test]
-fn restarting_changes_nothing_on_a_shelf_with_books_opened_in_several_stores() {
-    use hondana_domain::{Store, StoreItemId};
+fn restarting_changes_nothing_after_opening_books_of_several_stores() {
+    use hondana_domain::StoreItemId;
     use hondana_testkit::{honto, kindle, kobo};
-    let mut library = hondana_domain::Library::default();
-    let kindles = ["A", "B", "C"].map(|id| kindle(id, id));
-    let kobos = ["R", "S"].map(|id| kobo(id, id));
-    let ranked = |books: Vec<hondana_testkit::HoldingBuilder>| -> Vec<_> {
-        (0..).zip(books).map(|(n, b)| b.recent(n).build().unwrap()).collect()
-    };
-    library.replace_store(Store::Kindle, ranked(kindles.to_vec()));
-    library.replace_store(Store::Kobo, ranked(kobos.to_vec()));
-    library.replace_store(Store::Honto, vec![honto("1", "H").build().unwrap()]);
-    for (store, id) in [(Store::Kindle, "C"), (Store::Honto, "1"), (Store::Kobo, "S")] {
+    let mut library = hondana_testkit::shelf([
+        kindle("A", "A").recent(0),
+        kindle("B", "B").recent(1),
+        kindle("C", "C").recent(2),
+        kobo("R", "R").recent(0),
+        kobo("S", "S").recent(1),
+        honto("1", "H"),
+    ])
+    .unwrap();
+    let opened = [
+        (Store::Kindle, "C"),
+        (Store::Honto, "1"),
+        (Store::Kobo, "S"),
+    ];
+    for (store, id) in opened {
         library.mark_opened(store, &StoreItemId::parse(id).unwrap());
     }
-    let restart = |shelf| hondana_adapters::library_from_json(&hondana_adapters::library_to_json(shelf)).unwrap();
-    let once = restart(&library);
+    let once = restarted(&library);
     assert_eq!(once, library);
-    assert_eq!(restart(&once), library);
+    assert_eq!(restarted(&once), library);
 }

@@ -2,10 +2,18 @@ use crate::normalize_text;
 use crate::numeral::{arabic, kanji_side_by_side, number};
 
 const PREFIXES: [&str; 12] = [
-    "第", "volume", "vol.", "vol", "#", "巻の", "巻ノ", "巻之", "巻", "其の", "其ノ", "その",
+    "第", "volume", "vol.", "vol", "#", "巻の", "巻ノ", "巻之", "巻", "其の",
+    "其ノ", "その",
 ];
 const COUNTERS: [char; 3] = ['巻', '集', '冊'];
-const PARTS: [(&str, u32); 6] = [("上", 1), ("中", 2), ("下", 3), ("前編", 1), ("中編", 2), ("後編", 3)];
+const PARTS: [(&str, u32); 6] = [
+    ("上", 1),
+    ("中", 2),
+    ("下", 3),
+    ("前編", 1),
+    ("中編", 2),
+    ("後編", 3),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Volume {
@@ -35,12 +43,14 @@ impl Volume {
     }
 
     pub(crate) fn from_counted_number(text: &str) -> Option<Self> {
-        Self::from_number(text).or_else(|| kanji_side_by_side(text).map(Self::whole))
+        Self::from_number(text)
+            .or_else(|| kanji_side_by_side(text).map(Self::whole))
     }
 
     pub(crate) fn from_mark(text: &str) -> Option<Self> {
         let normalized = normalize_text(text);
-        let uncounted = normalized.strip_suffix(COUNTERS).unwrap_or(&normalized);
+        let uncounted =
+            normalized.strip_suffix(COUNTERS).unwrap_or(&normalized);
         let unprefixed = PREFIXES
             .iter()
             .find_map(|prefix| uncounted.strip_prefix(prefix))

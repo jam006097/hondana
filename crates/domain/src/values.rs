@@ -58,12 +58,20 @@ impl HttpsUrl {
     const SCHEME: &'static str = "https://";
 
     pub fn parse(raw: &str) -> Result<Self, DomainError> {
-        let has_unsafe_char = raw
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '`'));
-        let rest = raw.strip_prefix(Self::SCHEME).ok_or(DomainError::NotHttpsUrl)?;
+        let has_unsafe_char = raw.chars().any(|c| {
+            c.is_whitespace()
+                || c.is_control()
+                || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '`')
+        });
+        let rest = raw
+            .strip_prefix(Self::SCHEME)
+            .ok_or(DomainError::NotHttpsUrl)?;
         let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-        let host = authority.split(':').next().unwrap_or_default().to_ascii_lowercase();
+        let host = authority
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         if has_unsafe_char || authority.contains('@') || host.is_empty() {
             return Err(DomainError::NotHttpsUrl);
         }

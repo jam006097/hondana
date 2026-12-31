@@ -1,6 +1,21 @@
 use hondana_domain::{
-    Author, DomainError, Edition, Holding, HoldingDraft, HttpsUrl, Percent, Store, StoreItemId, Title,
+    Author, DomainError, Edition, Holding, HoldingDraft, HttpsUrl, Library,
+    Percent, Store, StoreItemId, Title,
 };
+
+pub fn shelf(
+    books: impl IntoIterator<Item = HoldingBuilder>,
+) -> Result<Library, DomainError> {
+    let books = books
+        .into_iter()
+        .map(HoldingBuilder::build)
+        .collect::<Result<Vec<Holding>, _>>()?;
+    let mut library = Library::default();
+    for store in Store::ALL {
+        library.replace_store(store, books.clone());
+    }
+    Ok(library)
+}
 
 #[derive(Debug, Clone)]
 pub struct HoldingBuilder {
@@ -34,7 +49,12 @@ pub fn kobo(id: &str, title: &str) -> HoldingBuilder {
 }
 
 pub fn honto(id: &str, title: &str) -> HoldingBuilder {
-    HoldingBuilder::new(Store::Honto, id, title, String::from("https://honto.jp/my.html"))
+    HoldingBuilder::new(
+        Store::Honto,
+        id,
+        title,
+        String::from("https://honto.jp/my.html"),
+    )
 }
 
 impl HoldingBuilder {
@@ -92,7 +112,11 @@ impl HoldingBuilder {
                 .iter()
                 .map(|name| Author::parse(name))
                 .collect::<Result<_, _>>()?,
-            cover_url: self.cover.as_deref().map(HttpsUrl::parse).transpose()?,
+            cover_url: self
+                .cover
+                .as_deref()
+                .map(HttpsUrl::parse)
+                .transpose()?,
             percent_read: self.percent.map(Percent::new).transpose()?,
             open_url: HttpsUrl::parse(&self.open_url)?,
             recent_rank: self.recent,

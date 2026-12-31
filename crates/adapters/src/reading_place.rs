@@ -20,7 +20,11 @@ fn former_sales_page(store: Store, item_id: &str) -> String {
     }
 }
 
-pub(crate) fn instead_of_sales_page(store: Store, item_id: &str, saved: String) -> String {
+pub(crate) fn instead_of_sales_page(
+    store: Store,
+    item_id: &str,
+    saved: String,
+) -> String {
     if saved == former_sales_page(store, item_id) {
         reading_place(store, item_id)
     } else {

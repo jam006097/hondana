@@ -1,1 +1,3 @@
 crates/adapters/src/import.rs: replace < with <= in to_percent
+crates/domain/src/library.rs: replace < with <= in viewed_since
+crates/domain/src/library.rs: replace < with <= in Library::keep_ahead_of

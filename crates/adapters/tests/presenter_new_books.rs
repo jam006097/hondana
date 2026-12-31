@@ -26,6 +26,8 @@ fn a_quiet_check_asks_before_changing_the_shelf() {
 #[test]
 fn the_first_quiet_check_waits_until_the_app_has_settled() {
     use hondana_adapters::presenter::NewBooks;
-    assert!(NewBooks::first_check_after() >= std::time::Duration::from_secs(10));
+    assert!(
+        NewBooks::first_check_after() >= std::time::Duration::from_secs(10)
+    );
     assert!(NewBooks::first_check_after() < NewBooks::check_every());
 }

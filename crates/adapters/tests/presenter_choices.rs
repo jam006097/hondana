@@ -37,6 +37,9 @@ fn sort_choices_start_with_recently_opened() {
     use hondana_adapters::presenter::SORT_CHOICES;
     assert_eq!(SORT_CHOICES.first(), Some(&("recent", "最近開いた順")));
     for (value, _) in SORT_CHOICES {
-        assert_eq!(sort_from_value(value) == SortKey::default(), value == "recent");
+        assert_eq!(
+            sort_from_value(value) == SortKey::default(),
+            value == "recent"
+        );
     }
 }

@@ -5,7 +5,10 @@ use hondana_domain::Store;
 
 #[test]
 fn import_message_mentions_skipped_items_only_when_any() {
-    assert_eq!(import_message(Store::Kindle, 3, 0, 0), "Kindleから3冊を取り込みました");
+    assert_eq!(
+        import_message(Store::Kindle, 3, 0, 0),
+        "Kindleから3冊を取り込みました"
+    );
     assert_eq!(
         import_message(Store::Kobo, 3, 0, 2),
         "楽天Koboから3冊を取り込みました（読めなかった2件は飛ばしました）"
@@ -17,15 +20,26 @@ fn import_message_mentions_skipped_items_only_when_any() {
 }
 
 #[test]
-fn login_window_wording_names_the_store() {
+fn login_window_buttons_and_title_name_the_store() {
     assert_eq!(StoreWindow::login_label(Store::Kindle), "Kindleにログイン");
     assert_eq!(StoreWindow::login_label(Store::Kobo), "楽天Koboにログイン");
-    assert_eq!(StoreWindow::collect_label(Store::Kindle), "Kindleから読み込む");
-    assert_eq!(StoreWindow::collect_label(Store::Kobo), "楽天Koboから読み込む");
+    let read = Store::ALL.map(StoreWindow::collect_label);
+    assert_eq!(
+        read,
+        [
+            "Kindleから読み込む",
+            "楽天Koboから読み込む",
+            "hontoから読み込む"
+        ]
+    );
     assert_eq!(
         StoreWindow::title(Store::Kindle),
         "Kindleにログイン（電子書籍まとめ本棚）"
     );
+}
+
+#[test]
+fn login_window_notices_name_the_store() {
     assert_eq!(
         StoreWindow::login_needed_notice(Store::Kindle),
         "開いた窓でKindleにログインしてから、もう一度「Kindleから読み込む」を押してください"
@@ -72,7 +86,10 @@ fn notices_look_different_when_something_went_wrong() {
     use hondana_adapters::presenter::Notice;
     let fine = Notice::info("取り込みました");
     let broken = Notice::error("読めませんでした");
-    assert_eq!((fine.text(), fine.css_class()), ("取り込みました", "notice"));
+    assert_eq!(
+        (fine.text(), fine.css_class()),
+        ("取り込みました", "notice")
+    );
     assert_eq!(
         (broken.text(), broken.css_class()),
         ("読めませんでした", "notice notice-error")
@@ -113,13 +130,22 @@ fn a_notice_knows_whether_it_is_empty_and_whether_it_is_an_error() {
 fn the_app_is_called_by_what_it_does() {
     use hondana_adapters::presenter::APP_NAME;
     assert_eq!(APP_NAME, "電子書籍まとめ本棚");
-    assert_eq!(StoreWindow::reader_title(Store::Kindle), "Kindle（電子書籍まとめ本棚）");
-    assert_eq!(StoreWindow::reader_title(Store::Honto), "honto（電子書籍まとめ本棚）");
+    assert_eq!(
+        StoreWindow::reader_title(Store::Kindle),
+        "Kindle（電子書籍まとめ本棚）"
+    );
+    assert_eq!(
+        StoreWindow::reader_title(Store::Honto),
+        "honto（電子書籍まとめ本棚）"
+    );
 }
 
 #[test]
 fn opening_a_book_says_what_is_happening_so_waiting_does_not_look_broken() {
-    assert_eq!(StoreWindow::opening_book(Store::Kindle), "Kindleで本を開いています…");
+    assert_eq!(
+        StoreWindow::opening_book(Store::Kindle),
+        "Kindleで本を開いています…"
+    );
     assert_eq!(
         StoreWindow::opening_book(Store::Kobo),
         "楽天Koboで本を開いています。準備に数秒かかることがあります…"

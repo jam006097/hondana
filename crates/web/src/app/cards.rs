@@ -1,68 +1,121 @@
-use hondana_adapters::presenter::{BookCardModel, BundleModel, LinkModel};
+use hondana_adapters::presenter::{
+    BookCardModel, BundleModel, LinkModel, StoreCountModel,
+};
 use hondana_domain::Store;
 use leptos::ev;
 use leptos::prelude::*;
 
 use super::state::AppState;
 
+fn open_book(shelf: AppState, store: Store, page: String, book_id: String) {
+    match store {
+        Store::Kindle => shelf.open_kindle_book(page, book_id),
+        Store::Kobo | Store::Honto => shelf.open_in_reader(store, book_id),
+    }
+}
+
 #[component]
-pub(super) fn StoreLink(shelf: AppState, link: LinkModel, class: &'static str, children: Children) -> impl IntoView {
-    let LinkModel {
-        label,
-        href,
-        store,
-        item_id,
-        ..
-    } = link;
-    let page = href.clone();
+pub(super) fn StoreLink(
+    shelf: AppState,
+    link: LinkModel,
+    class: &'static str,
+    children: Children,
+) -> impl IntoView {
+    let href = link.href.clone();
+    let label = link.label.clone();
     let open_in_app = move |event: ev::MouseEvent| {
         event.prevent_default();
-        match store {
-            Store::Kindle => shelf.open_kindle_book(page.clone(), item_id.clone()),
-            Store::Kobo | Store::Honto => shelf.open_in_reader(store, item_id.clone()),
-        }
+        open_book(shelf, link.store, link.href.clone(), link.item_id.clone());
     };
     view! {
-        <a class=class href=href title=label.clone() aria-label=label target="_blank" rel="noopener noreferrer" on:click=open_in_app>
+        <a
+            class=class
+            href=href
+            title=label.clone()
+            aria-label=label
+            target="_blank"
+            rel="noopener noreferrer"
+            on:click=open_in_app
+        >
             {children()}
         </a>
     }
 }
 
-pub(super) fn cover_view(src: String) -> impl IntoView {
-    view! { <img class="cover" src=src alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /> }
+fn cover_view(src: String) -> impl IntoView {
+    view! {
+        <img
+            class="cover"
+            src=src
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+        />
+    }
 }
 
-pub(super) fn cover_or_title(src: Option<String>, title: &str) -> AnyView {
-    match src {
+fn blank_cover(title: &str) -> impl IntoView {
+    view! {
+        <span class="cover cover-blank" aria-hidden="true">
+            {title.to_owned()}
+        </span>
+    }
+}
+
+fn mark(class: &'static str, text: Option<String>) -> impl IntoView {
+    text.map(|text| view! { <span class=class>{text}</span> })
+}
+
+pub(super) fn store_counts(stores: Vec<StoreCountModel>) -> impl IntoView {
+    stores
+        .into_iter()
+        .map(|count| view! { <span class=count.css_class>{count.label}</span> })
+        .collect_view()
+}
+
+fn picture(shelf: AppState, card: &BookCardModel) -> AnyView {
+    let cover = match card.cover_src.clone() {
         Some(src) => cover_view(src).into_any(),
-        None => view! { <span class="cover cover-blank" aria-hidden="true">{title.to_owned()}</span> }.into_any(),
+        None => blank_cover(&card.title).into_any(),
+    };
+    let picture = view! {
+        {cover}
+        {mark("progress", card.progress.clone())}
+        {mark("sample-mark", card.sample_mark.map(str::to_owned))}
+    };
+    match card.links.first().cloned() {
+        Some(link) => view! {
+            <StoreLink shelf=shelf link=link class="open-cover">
+                {picture}
+            </StoreLink>
+        }
+        .into_any(),
+        None => picture.into_any(),
+    }
+}
+
+fn store_button(shelf: AppState, link: LinkModel) -> impl IntoView {
+    let name = link.store_name;
+    let class = link.css_class;
+    view! {
+        <StoreLink shelf=shelf link=link class=class>
+            {name}
+        </StoreLink>
     }
 }
 
 #[component]
 pub(super) fn BookCard(card: BookCardModel, shelf: AppState) -> impl IntoView {
-    let picture = view! {
-        {cover_or_title(card.cover_src, &card.title)}
-        {card.progress.map(|percent| view! { <span class="progress">{percent}</span> })}
-        {card.sample_mark.map(|mark| view! { <span class="sample-mark">{mark}</span> })}
-    };
-    let cover = match card.links.first().cloned() {
-        Some(link) => view! { <StoreLink shelf=shelf link=link class="open-cover">{picture}</StoreLink> }.into_any(),
-        None => picture.into_any(),
-    };
+    let picture = picture(shelf, &card);
     let links = card
         .links
         .into_iter()
-        .map(|link| {
-            let name = link.store_name;
-            let class = link.css_class;
-            view! { <StoreLink shelf=shelf link=link class=class>{name}</StoreLink> }
-        })
+        .map(|link| store_button(shelf, link))
         .collect_view();
     view! {
         <li class="book">
-            {cover}
+            {picture}
             <p class="title" title=card.title.clone()>{card.title.clone()}</p>
             <p class="authors">{card.authors}</p>
             <div class="links">{links}</div>
@@ -70,38 +123,34 @@ pub(super) fn BookCard(card: BookCardModel, shelf: AppState) -> impl IntoView {
     }
 }
 
-#[component]
-pub(super) fn BundleTile(bundle: BundleModel, on_open: impl Fn(String) + 'static) -> impl IntoView {
-    let BundleModel {
-        key,
-        name,
-        count_label,
-        authors,
-        covers,
-        stores,
-        missing,
-        ..
-    } = bundle;
-    let store_counts = stores
-        .into_iter()
-        .map(|count| view! { <span class=count.css_class>{count.label}</span> })
-        .collect_view();
-    let stack = if covers.is_empty() {
-        cover_or_title(None, &name)
+fn stack(covers: Vec<String>, name: &str) -> AnyView {
+    if covers.is_empty() {
+        blank_cover(name).into_any()
     } else {
         covers.into_iter().map(cover_view).collect_view().into_any()
-    };
+    }
+}
+
+#[component]
+pub(super) fn BundleTile(
+    bundle: BundleModel,
+    on_open: impl Fn(String) + 'static,
+) -> impl IntoView {
+    let key = bundle.key;
+    let stack = stack(bundle.covers, &bundle.name);
     view! {
         <li class="bundle">
             <button class="bundle-open" on:click=move |_| on_open(key.clone())>
                 <span class="stack">
                     {stack}
-                    <span class="count-badge">{count_label}</span>
+                    <span class="count-badge">{bundle.count_label}</span>
                 </span>
-                <span class="bundle-name">{name}</span>
-                <span class="authors">{authors}</span>
-                <span class="links store-counts">{store_counts}</span>
-                {missing.map(|text| view! { <span class="missing">{text}</span> })}
+                <span class="bundle-name">{bundle.name}</span>
+                <span class="authors">{bundle.authors}</span>
+                <span class="links store-counts">
+                    {store_counts(bundle.stores)}
+                </span>
+                {mark("missing", bundle.missing)}
             </button>
         </li>
     }

@@ -1,4 +1,6 @@
-use hondana_domain::{Author, Bundle, Holding, Library, Percent, ShelfEntry, ShelfGroup, Store};
+use hondana_domain::{
+    Author, Bundle, Holding, Library, Percent, ShelfEntry, ShelfGroup, Store,
+};
 
 use super::choices::store_value;
 
@@ -61,7 +63,9 @@ fn store_class(store: Store) -> &'static str {
 fn link_model(holding: &Holding) -> LinkModel {
     let store = holding.store();
     let label = match (store, holding.percent_read()) {
-        (Store::Kindle, Some(percent)) => format!("Kindleで開く（{}%）", percent.value()),
+        (Store::Kindle, Some(percent)) => {
+            format!("Kindleで開く（{}%）", percent.value())
+        }
         (Store::Kindle, None) => String::from("Kindleで開く"),
         (Store::Kobo, _) => String::from("楽天Koboで開く"),
         (Store::Honto, _) => String::from("hontoで開く"),
@@ -118,16 +122,27 @@ const MISSING_LISTED: usize = 5;
 pub const RECENT_ROW_LIMIT: usize = 8;
 
 pub fn recent_row(entries: &[ShelfEntry]) -> Vec<BookCardModel> {
-    let mut placed: Vec<&ShelfEntry> = entries.iter().filter(|e| e.recent_rank().is_some()).collect();
+    let mut placed: Vec<&ShelfEntry> = entries
+        .iter()
+        .filter(|e| e.recent_rank().is_some())
+        .collect();
     placed.sort_by_key(|e| e.recent_rank());
-    placed.into_iter().take(RECENT_ROW_LIMIT).map(card_model).collect()
+    placed
+        .into_iter()
+        .take(RECENT_ROW_LIMIT)
+        .map(card_model)
+        .collect()
 }
 
 pub fn missing_volumes_text(missing: &[u32]) -> Option<String> {
     if missing.is_empty() {
         return None;
     }
-    let listed: Vec<String> = missing.iter().take(MISSING_LISTED).map(u32::to_string).collect();
+    let listed: Vec<String> = missing
+        .iter()
+        .take(MISSING_LISTED)
+        .map(u32::to_string)
+        .collect();
     let names = listed.join("・");
     Some(if missing.len() > MISSING_LISTED {
         format!("{names}巻など{}冊が抜けています", missing.len())
@@ -144,7 +159,11 @@ fn bundle_count_label(bundle: &Bundle) -> String {
     }
 }
 
-fn bundle_model(bundle: &Bundle, authors: String, missing: Option<String>) -> ShelfItemModel {
+fn bundle_model(
+    bundle: &Bundle,
+    authors: String,
+    missing: Option<String>,
+) -> ShelfItemModel {
     let count_label = bundle_count_label(bundle);
     let summary = if authors.is_empty() {
         count_label.clone()
@@ -159,13 +178,19 @@ fn bundle_model(bundle: &Bundle, authors: String, missing: Option<String>) -> Sh
         authors,
         summary,
         stores: store_counts(bundle),
-        covers: covers.take(STACKED_COVERS).map(|url| url.as_str().to_owned()).collect(),
+        covers: covers
+            .take(STACKED_COVERS)
+            .map(|url| url.as_str().to_owned())
+            .collect(),
         cards: bundle.entries().iter().map(card_model).collect(),
         missing,
     })
 }
 
-pub fn find_bundle<'a>(items: &'a [ShelfItemModel], key: &str) -> Option<&'a BundleModel> {
+pub fn find_bundle<'a>(
+    items: &'a [ShelfItemModel],
+    key: &str,
+) -> Option<&'a BundleModel> {
     items.iter().find_map(|item| match item {
         ShelfItemModel::Bundle(bundle) if bundle.key == key => Some(bundle),
         ShelfItemModel::Bundle(_) | ShelfItemModel::Book(_) => None,
@@ -176,8 +201,15 @@ pub fn shelf_item_model(group: &ShelfGroup) -> ShelfItemModel {
     match group {
         ShelfGroup::Single(entry) => ShelfItemModel::Book(card_model(entry)),
         ShelfGroup::Series(bundle) => {
-            let authors = bundle.entries().first().map_or_else(String::new, author_names);
-            bundle_model(bundle, authors, missing_volumes_text(&bundle.missing_volumes()))
+            let authors = bundle
+                .entries()
+                .first()
+                .map_or_else(String::new, author_names);
+            bundle_model(
+                bundle,
+                authors,
+                missing_volumes_text(&bundle.missing_volumes()),
+            )
         }
         ShelfGroup::Author(bundle) => bundle_model(bundle, String::new(), None),
     }

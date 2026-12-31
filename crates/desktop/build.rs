@@ -14,7 +14,9 @@ const APP_COMMANDS: &[&str] = &[
 
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(APP_COMMANDS);
-    if let Err(error) = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)) {
+    if let Err(error) = tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(manifest),
+    ) {
         let _reported = writeln!(std::io::stderr(), "{error}");
         std::process::exit(1);
     }

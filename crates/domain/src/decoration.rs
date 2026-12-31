@@ -10,9 +10,18 @@ pub(crate) const BRACKETS: [(char, char); 7] = [
     ('《', '》'),
 ];
 const TRIAL_WORDS: [&str; 3] = ["無料", "試し読み", "お試し"];
-const SAMPLE_WORDS: [&str; 6] = ["お試し読み", "試し読み", "立ち読み", "お試し", "サンプル", "無料"];
-const WORDS_BESIDE_A_SAMPLE_WORD: [&str; 8] = ["期間限定", "増量", "特別", "電子", "まで", "版", "巻", "分"];
-const SAMPLE_OPENINGS: [&str; 3] = ["無料試し読み版", "無料お試し版", "試し読み版"];
+const SAMPLE_WORDS: [&str; 6] = [
+    "お試し読み",
+    "試し読み",
+    "立ち読み",
+    "お試し",
+    "サンプル",
+    "無料",
+];
+const WORDS_BESIDE_A_SAMPLE_WORD: [&str; 8] =
+    ["期間限定", "増量", "特別", "電子", "まで", "版", "巻", "分"];
+const SAMPLE_OPENINGS: [&str; 3] =
+    ["無料試し読み版", "無料お試し版", "試し読み版"];
 const SAMPLE_ENDINGS: [&str; 6] = [
     "無料試し読み版",
     "無料お試し版",
@@ -46,7 +55,8 @@ pub(crate) fn trailing_bracket(text: &str) -> Option<(&str, &str)> {
     BRACKETS
         .iter()
         .find_map(|(open, close)| {
-            let (before, group) = text.split_at_checked(opening_of_last(text, *open, *close)?)?;
+            let (before, group) =
+                text.split_at_checked(opening_of_last(text, *open, *close)?)?;
             Some((before, group.strip_prefix(*open)?.strip_suffix(*close)?))
         })
         .map(|(before, inside)| (before.trim_end(), inside))
@@ -85,7 +95,8 @@ fn without_one_sample_mark(title: &str) -> Option<String> {
     let bracketed = BRACKETS.iter().find_map(|(open, close)| {
         title.match_indices(*open).find_map(|(at, _)| {
             let (before, group) = title.split_at_checked(at)?;
-            let (inside, after) = group.strip_prefix(*open)?.split_once(*close)?;
+            let (inside, after) =
+                group.strip_prefix(*open)?.split_once(*close)?;
             names_a_sample(inside).then(|| format!("{before}{after}"))
         })
     });
@@ -134,18 +145,27 @@ pub(crate) fn strip_comics_label(text: &str) -> (&str, bool) {
     text.rsplit_once(char::is_whitespace)
         .filter(|(_, word)| word.ends_with(COMICS_LABEL))
         .map_or((text, false), |(before, _)| {
-            (before.trim_end().trim_end_matches(NAME_SEPARATORS).trim_end(), true)
+            (
+                before
+                    .trim_end()
+                    .trim_end_matches(NAME_SEPARATORS)
+                    .trim_end(),
+                true,
+            )
         })
 }
 
 fn is_label(inside: &str) -> bool {
-    !inside.ends_with(EDITION_END) && !inside.chars().any(|c| to_halfwidth(c).is_ascii_digit())
+    !inside.ends_with(EDITION_END)
+        && !inside.chars().any(|c| to_halfwidth(c).is_ascii_digit())
 }
 
 pub(crate) fn strip_labels(title: &str) -> (&str, bool) {
     let mut rest = title;
     while let Some((before, _)) =
-        trailing_bracket(rest).filter(|(_, inside)| rest.ends_with(LABEL_BRACKETS) && is_label(inside))
+        trailing_bracket(rest).filter(|(_, inside)| {
+            rest.ends_with(LABEL_BRACKETS) && is_label(inside)
+        })
     {
         rest = before;
     }

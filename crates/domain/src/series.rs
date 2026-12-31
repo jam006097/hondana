@@ -1,4 +1,7 @@
-use crate::decoration::{BRACKETS, NAME_SEPARATORS, strip_comics_label, trailing_bracket, without_trial_marks};
+use crate::decoration::{
+    BRACKETS, NAME_SEPARATORS, strip_comics_label, trailing_bracket,
+    without_trial_marks,
+};
 use crate::numeral::{arabic, is_numeral, sign};
 use crate::text::to_halfwidth;
 use crate::{Title, Volume, normalize_text};
@@ -30,7 +33,9 @@ impl SeriesTitle {
             .or_else(|| bracketed_volume_inside(undecorated))
             .or_else(|| counted_volume_inside(undecorated))
             .or_else(|| volume_between_words(undecorated))
-            .or_else(|| is_comics.then(|| attached_volume(undecorated)).flatten())
+            .or_else(|| {
+                is_comics.then(|| attached_volume(undecorated)).flatten()
+            })
             .unwrap_or_else(|| Self {
                 name: undecorated.to_owned(),
                 volume: None,
@@ -61,9 +66,14 @@ impl SeriesTitle {
     }
 }
 
-pub(crate) fn closing_volume(text: &str, is_comics: bool) -> Option<SeriesTitle> {
+pub(crate) fn closing_volume(
+    text: &str,
+    is_comics: bool,
+) -> Option<SeriesTitle> {
     trailing_bracket(text)
-        .and_then(|(before, inside)| SeriesTitle::numbered(before, Volume::from_mark(inside)?))
+        .and_then(|(before, inside)| {
+            SeriesTitle::numbered(before, Volume::from_mark(inside)?)
+        })
         .or_else(|| last_word_volume(text))
         .or_else(|| closing_sign(text))
         .or_else(|| text.strip_suffix(VOLUME_COUNTER).and_then(counted))
@@ -73,7 +83,8 @@ pub(crate) fn closing_volume(text: &str, is_comics: bool) -> Option<SeriesTitle>
 fn strip_trailing_brackets(title: &str) -> (&str, Option<SeriesTitle>) {
     let mut rest = title;
     while let Some((before, inside)) = trailing_bracket(rest) {
-        let numbered = Volume::from_mark(inside).and_then(|volume| SeriesTitle::numbered(before, volume));
+        let numbered = Volume::from_mark(inside)
+            .and_then(|volume| SeriesTitle::numbered(before, volume));
         if numbered.is_some() {
             return (before, numbered);
         }
@@ -94,9 +105,12 @@ fn closing_sign(text: &str) -> Option<SeriesTitle> {
 }
 
 fn leading_volume(text: &str) -> Option<SeriesTitle> {
-    let (digits, after) = text.strip_prefix(ORDINAL)?.split_once(LEADING_COUNTERS)?;
+    let (digits, after) =
+        text.strip_prefix(ORDINAL)?.split_once(LEADING_COUNTERS)?;
     let volume = Volume::from_counted_number(digits)?;
-    let rest = after.trim_start_matches(|c: char| c.is_whitespace() || NAME_SEPARATORS.contains(&c));
+    let rest = after.trim_start_matches(|c: char| {
+        c.is_whitespace() || NAME_SEPARATORS.contains(&c)
+    });
     if rest == after {
         return None;
     }
@@ -112,7 +126,10 @@ fn counted(before_counter: &str) -> Option<SeriesTitle> {
     if name.ends_with(SET_MARKS) {
         return None;
     }
-    SeriesTitle::numbered(name, Volume::from_counted_number(before_counter.strip_prefix(name)?)?)
+    SeriesTitle::numbered(
+        name,
+        Volume::from_counted_number(before_counter.strip_prefix(name)?)?,
+    )
 }
 
 fn counted_volume_inside(text: &str) -> Option<SeriesTitle> {
@@ -139,7 +156,10 @@ fn volume_between_words(text: &str) -> Option<SeriesTitle> {
     text.match_indices(char::is_whitespace).find_map(|(at, _)| {
         let (before, after) = text.split_at_checked(at)?;
         let word = after.split_whitespace().next()?;
-        SeriesTitle::numbered(before, Volume::whole(arabic(&normalize_text(word))?))
+        SeriesTitle::numbered(
+            before,
+            Volume::whole(arabic(&normalize_text(word))?),
+        )
     })
 }
 

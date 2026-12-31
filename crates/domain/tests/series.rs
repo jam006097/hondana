@@ -46,14 +46,26 @@ fn label_and_edition_names_are_not_part_of_the_series() {
         split("架空の冒険（１０） (架空コミックス) (Japanese Edition)"),
         numbered("架空の冒険", 10)
     );
-    assert_eq!(split("架空の冒険 2 (架空コミックスDIGITAL)"), numbered("架空の冒険", 2));
-    assert_eq!(split("架空の冒険 (Japanese Edition)"), unnumbered("架空の冒険"));
+    assert_eq!(
+        split("架空の冒険 2 (架空コミックスDIGITAL)"),
+        numbered("架空の冒険", 2)
+    );
+    assert_eq!(
+        split("架空の冒険 (Japanese Edition)"),
+        unnumbered("架空の冒険")
+    );
 }
 
 #[test]
 fn a_subtitle_after_the_volume_is_ignored() {
-    assert_eq!(split("架空の冒険（3） 旅立ちの章"), numbered("架空の冒険", 3));
-    assert_eq!(split("架空の冒険 第3巻 旅立ちの章"), numbered("架空の冒険", 3));
+    assert_eq!(
+        split("架空の冒険（3） 旅立ちの章"),
+        numbered("架空の冒険", 3)
+    );
+    assert_eq!(
+        split("架空の冒険 第3巻 旅立ちの章"),
+        numbered("架空の冒険", 3)
+    );
 }
 
 #[test]
@@ -98,7 +110,10 @@ fn a_comics_label_without_brackets_is_not_part_of_the_series() {
         split("架空の恋愛事情10 架空コミックス (Japanese Edition)"),
         numbered("架空の恋愛事情", 10)
     );
-    assert_eq!(split("架空の恋愛事情 架空コミックス"), unnumbered("架空の恋愛事情"));
+    assert_eq!(
+        split("架空の恋愛事情 架空コミックス"),
+        unnumbered("架空の恋愛事情")
+    );
     assert_eq!(
         split("架空のふたり　15巻: 架空コミックス (Japanese Edition)"),
         numbered("架空のふたり", 15)
@@ -155,8 +170,14 @@ fn episodes_sold_one_by_one_are_one_series() {
         split("架空の迷宮 第１１話「カエル」 (架空コミックス)"),
         numbered("架空の迷宮", 11)
     );
-    assert_eq!(split("架空の迷宮 第100話＋第101話"), numbered("架空の迷宮", 100));
-    assert_eq!(split("架空の迷宮 第10話～第17話まとめ"), numbered("架空の迷宮", 10));
+    assert_eq!(
+        split("架空の迷宮 第100話＋第101話"),
+        numbered("架空の迷宮", 100)
+    );
+    assert_eq!(
+        split("架空の迷宮 第10話～第17話まとめ"),
+        numbered("架空の迷宮", 10)
+    );
     assert_eq!(split("架空の3話"), unnumbered("架空の3話"));
     assert_eq!(split("第2話"), unnumbered("第2話"));
 }

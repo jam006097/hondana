@@ -4,12 +4,16 @@ cd "$(dirname "$0")/.."
 fail=0
 report() { echo "制約違反: $1"; fail=1; }
 
-sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js')
+sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' '*.ts')
+store_scripts=$(git ls-files --cached --others --exclude-standard -- 'bookmarklet/*.ts' 'bookmarklet/*.js' | grep -v '\.test\.ts$')
 product_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*/src/*.rs')
 
 comment_hits=$(grep -nE '^\s*(//|/\*)|[;{},]\s+//' $sources || true)
 [ -z "$comment_hits" ] || report "コメントは禁止。名前・型・テストで意図を表す。
 $comment_hits"
+
+handwritten_js=$(git ls-files --cached --others --exclude-standard -- '*.js' '*.cjs' '*.mjs' '*.jsx' | grep -vE '^bookmarklet/built/' || true)
+[ -z "$handwritten_js" ] || report "JavaScript は書かない。TypeScript で書く（bookmarklet/built は自動で作る物だけ）: $handwritten_js"
 
 domain_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/domain/Cargo.toml | grep -vE '^\[|^\s*$' || true)
 [ -z "$domain_deps" ] || report "domain は外部クレートに依存できない: $domain_deps"
@@ -34,10 +38,10 @@ crate_hits=$(grep -nE "^($banned_crates)\b" crates/*/Cargo.toml || true)
 network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' $product_sources 2>/dev/null || true)
 [ -z "$network_hits" ] || report "アプリから通信しない: $network_hits"
 
-secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' $product_sources bookmarklet/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
+secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' $product_sources $store_scripts 2>/dev/null | grep -vE 'document\.cookie' || true)
 [ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
 
-cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookmarklet/*.js 2>/dev/null || true)
+cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' $store_scripts 2>/dev/null || true)
 [ -z "$cookie_hits" ] || report "ブックマークレットはCookieや保存領域に触れない: $cookie_hits"
 
 storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' $product_sources 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
@@ -57,10 +61,10 @@ wording_hits=$(perl -CSD -ne 'print "$ARGV:$.: $_" if /[\x{3040}-\x{30ff}\x{4e00
 for_key_hits=$(grep -nE 'enumerate\(\)' $web_sources || true)
 [ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
 
-remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"]https?:|XMLHttpRequest|sendBeacon|WebSocket" bookmarklet/*.js 2>/dev/null || true)
+remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"\`]https?:|XMLHttpRequest|sendBeacon|WebSocket" $store_scripts 2>/dev/null || true)
 [ -z "$remote_code_hits" ] || report "ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（ストアのログイン状態で動くため）: $remote_code_hits"
 
-target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" bookmarklet/*.js crates/*/src/*.rs 2>/dev/null || true)
+target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" $store_scripts crates/*/src/*.rs 2>/dev/null || true)
 [ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
 
 store_data_hits=$(grep -nE '^(rusqlite|sqlx|diesel)\b' crates/*/Cargo.toml || true)

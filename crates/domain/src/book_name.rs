@@ -14,7 +14,8 @@ impl BookName {
     }
 
     pub(crate) fn of_full_version(title: &Title) -> Self {
-        full_version_title(title.as_str()).map_or_else(|| Self::of(title), |full| Self::of_text(&full))
+        full_version_title(title.as_str())
+            .map_or_else(|| Self::of(title), |full| Self::of_text(&full))
     }
 
     fn of_text(title: &str) -> Self {
