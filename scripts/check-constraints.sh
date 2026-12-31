@@ -115,6 +115,8 @@ grep -q 'live-check-status.sh' scripts/release-desktop.sh || report "実物確�
 build_hook=$(sed -nE 's/.*"beforeBuildCommand": "bash ([^"]+)".*/\1/p' crates/desktop/tauri.conf.json)
 [ -n "$build_hook" ] && [ -f "crates/$build_hook" ] || report "版作りの beforeBuildCommand は crates/ から見た場所で書く（Tauri は crates/desktop の1つ上で動かす）: $build_hook"
 
+grep -q 'pubkey.*crates/desktop/updater.pub' scripts/release-desktop.sh || report "版作りに公開鍵（crates/desktop/updater.pub）を渡す（渡さないと更新の署名で止まる）"
+
 requirement_tests=$(grep -E '^\| [A-Z][0-9]+ ' docs/domain/*.md 2>/dev/null | grep -oE '`[a-z0-9]+(_[a-z0-9]+){2,}`' | tr -d '`' | sort -u || true)
 for requirement_test in $requirement_tests; do
   grep -rqE "fn ${requirement_test}\(" crates/*/tests || report "docs/domain の要件が指すテストが無い: $requirement_test"
