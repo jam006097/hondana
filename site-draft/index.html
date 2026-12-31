@@ -50,18 +50,119 @@
 <section class="download" id="download">
   <h2>ダウンロード</h2>
   <p>【公開時に、dmg ファイルへのリンク・版・ファイルの確かめ方（SHA-256）を入れる】</p>
-  <details>
-    <summary>初めて開くときに「開発元を確認できません」と出たら</summary>
-    <p>このアプリは個人で作っているため、Apple の有料の開発者登録をしていません。そのため初めて開く時だけ、Mac が「開発元を確認できません」と止めます。次の手順で1回だけ許可すると、それからは普通に開けます。</p>
-    <ol>
-      <li>止められた表示では「完了」を押します（「ゴミ箱に入れる」は押さないでください）。</li>
-      <li>アップルメニューから「システム設定」を開き、横の一覧の「プライバシーとセキュリティ」を選びます。</li>
-      <li>下の方の「セキュリティ」の欄に「電子書籍まとめ本棚」が出ているので、「このまま開く」を押します。このボタンは、開こうとしてから1時間ほどの間だけ出ます。</li>
-      <li>Mac のログインパスワードを入れると開きます。</li>
-    </ol>
-    <p class="small">許可するのは、このページからダウンロードしたアプリだけにしてください。ファイルが本物かは、上の SHA-256 で確かめられます。</p>
-  </details>
-  <h3>使い方</h3>
+  <h2 class="install-title" id="install">入れ方</h2>
+  <p>図のとおりに、上から順に進めてください。<strong>4〜6の許可は、最初の1回だけ</strong>です。</p>
+  <p class="reason">なぜ許可が要るの? — Mac は、Apple の有料の開発者登録をしていない人のアプリを、初めて開く時に必ず止めます。このアプリは個人が無料で作っていて、登録をしていません。許可するのは、このページからダウンロードしたアプリだけにしてください。</p>
+  <ol class="steps">
+    <li class="step" id="step1">
+      <div class="step-text">
+        <h3><span class="step-no">1</span>ダウンロードする</h3>
+        <p>上の<strong>「Mac版をダウンロード」</strong>のボタンを押します。</p>
+        <p class="hint">「ダウンロードを許可しますか?」と聞かれたら「許可」を押します。Apple シリコン（M1 以降）の Mac 用です。<a href="#my-mac">自分の Mac を確かめる</a></p>
+      </div>
+      <div class="figure" role="img" aria-label="配布ページのダウンロードのボタンを押す図">
+        <div class="win " aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><b>hondana-efk.pages.dev</b></div>
+          <div class="win-body center"><span class="mock-button accent press">Mac版をダウンロード</span></div>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step2">
+      <div class="step-text">
+        <h3><span class="step-no">2</span>落としたファイルを開く</h3>
+        <p><strong>「ダウンロード」フォルダ</strong>を開き、名前が「電子書籍まとめ本棚」で始まるファイルを<strong>2回続けて押します</strong>（ダブルクリック）。</p>
+        <p class="hint">フォルダが見つからない時は、画面の下に並ぶアイコンから、顔のマークの「Finder」を押し、左の一覧の「ダウンロード」を選びます。</p>
+      </div>
+      <div class="figure" role="img" aria-label="ダウンロードフォルダの中のファイルをダブルクリックする図">
+        <div class="win " aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><b>ダウンロード</b></div>
+          <div class="win-body center"><span class="file press"><span class="disk"></span>電子書籍まとめ本棚_….dmg</span></div>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step3">
+      <div class="step-text">
+        <h3><span class="step-no">3</span>右のフォルダへ動かす</h3>
+        <p>小さな窓が開きます。<strong>左のアイコンを押したまま、右の「Applications」フォルダの上まで動かして、指を離します。</strong></p>
+        <p class="hint">コピーはすぐ終わります。窓は閉じてかまいません。</p>
+      </div>
+      <div class="figure" role="img" aria-label="左のアプリのアイコンを、右の Applications フォルダへ動かす図">
+        <div class="win " aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><b>電子書籍まとめ本棚</b></div>
+          <div class="win-body drag"><span class="file press"><img src="icon.png" alt="" width="56" height="56">電子書籍まとめ本棚</span><span class="arrow">→</span><span class="file"><span class="folder"></span>Applications</span></div>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step4">
+      <div class="step-text">
+        <h3><span class="step-no">4</span>一度開いて、「完了」を押す</h3>
+        <p>Finder の左の一覧で<strong>「アプリケーション」</strong>を選び、「電子書籍まとめ本棚」をダブルクリックします。</p>
+        <p>右の表示が出て、いったん止まります。<strong>「完了」</strong>を押してください。</p>
+        <p class="warn">「ゴミ箱に入れる」は押さないでください。押すとアプリが消えます。</p>
+      </div>
+      <div class="figure" role="img" aria-label="「電子書籍まとめ本棚は開いていません」という表示で「完了」を押す図">
+        <div class="dialog" aria-hidden="true">
+          <img src="icon.png" alt="" width="56" height="56">
+          <b>"電子書籍まとめ本棚"は開いていません</b>
+          <p>Appleは、"電子書籍まとめ本棚"にMacに損害を与えたり、プライバシーを侵害する可能性のあるマルウェアが含まれていないことを検証できませんでした。</p>
+          <span class="mock-button press">完了</span>
+          <span class="mock-button no">ゴミ箱に入れる</span>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step5">
+      <div class="step-text">
+        <h3><span class="step-no">5</span>設定で「このまま開く」を押す</h3>
+        <p>下のボタンを押すと、Mac の設定の<strong>「プライバシーとセキュリティ」</strong>が開きます。</p>
+        <p><a class="mock-link" href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security">「プライバシーとセキュリティ」を開く</a></p>
+        <p>画面を<strong>いちばん下の方まで</strong>送ると、「電子書籍まとめ本棚」の名前と<strong>「このまま開く」</strong>があります。それを押します。</p>
+        <p class="hint">ボタンで開かない時は、画面の左上のリンゴのマーク →「システム設定」→ 左の一覧の「プライバシーとセキュリティ」と進みます。</p>
+      </div>
+      <div class="figure" role="img" aria-label="設定の「プライバシーとセキュリティ」の下の方にある「このまま開く」を押す図">
+        <div class="win " aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><b>プライバシーとセキュリティ</b></div>
+          <div class="win-body rows"><b>セキュリティ</b><span class="row">アプリケーションの実行許可<em>App Storeと既知のデベロッパ</em></span><span class="row"><span>お使いのMacを保護するために"電子書籍まとめ本棚"がブロックされました。</span><span class="mock-button press">このまま開く</span></span></div>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step6">
+      <div class="step-text">
+        <h3><span class="step-no">6</span>もう一度確認して、開く</h3>
+        <p>「開きますか?」と聞かれたら、<strong>「このまま開く」</strong>か<strong>「開く」</strong>を押します。聞かれずに開いた時は、そのまま 7 へ進んでください。</p>
+        <p>続けて、いつも Mac を使い始める時の<strong>パスワードか指紋</strong>を求められたら、入れてください。</p>
+        <p class="hint">このパスワードを受け取るのは Mac です。アプリや作者には伝わりません。</p>
+      </div>
+      <div class="figure" role="img" aria-label="「電子書籍まとめ本棚を開きますか」という表示で、このまま開くを押す図">
+        <div class="dialog" aria-hidden="true">
+          <img src="icon.png" alt="" width="56" height="56">
+          <b>"電子書籍まとめ本棚"を開きますか?</b>
+          <span class="mock-button press">このまま開く</span>
+          <span class="mock-button no">ゴミ箱に入れる</span>
+        </div>
+      </div>
+    </li>
+    <li class="step" id="step7">
+      <div class="step-text">
+        <h3><span class="step-no">7</span>できあがり</h3>
+        <p>この画面が出れば終わりです。<strong>次からは、アイコンを押すだけで開きます。</strong></p>
+        <p>最初に「Kindleから読み込む」などを押して、本を並べましょう。</p>
+      </div>
+      <div class="figure" role="img" aria-label="アプリが開いて、3つのストアの読み込みボタンが並ぶ図">
+        <div class="win " aria-hidden="true">
+          <div class="win-bar"><i></i><i></i><i></i><b>電子書籍まとめ本棚</b></div>
+          <div class="win-body rows"><b>本棚を読み込む</b><span class="stores"><span class="mock-button">Kindle</span><span class="mock-button">楽天Kobo</span><span class="mock-button">honto</span></span><b>本棚</b></div>
+        </div>
+      </div>
+    </li>
+  </ol>
+
+  <h3>うまくいかない時</h3>
+  <details><summary>「このまま開く」が見つからない</summary><p>このボタンは、アプリを開こうとしてから1時間ほどで消えます。<a href="#step4">4</a> に戻ってアプリをもう一度開き、「完了」を押してから、設定を見てください。</p></details>
+  <details><summary>「ゴミ箱に入れる」を押してしまった</summary><p>Mac に害はありません。<a href="#step2">2</a> に戻り、落としたファイルをもう一度開いて、同じように進めてください。</p></details>
+  <details id="my-mac" open><summary>自分の Mac で使えるか知りたい</summary><p>画面の左上のリンゴのマーク →「このMacについて」を開きます。「チップ」に「Apple M1」のように「Apple」と書いてあれば使えます。「プロセッサ」に「Intel」とある Mac では使えません。</p></details>
+  <details><summary>表示の言葉が図と違う</summary><p>図は macOS 27 の言葉に合わせて描いたものです。macOS の版によって、言葉や見た目が少し違うことがあります。</p></details>
+  <details><summary>ファイルが本物か確かめたい（くわしい方向け）</summary><p>「ターミナル」で <code>shasum -a 256</code> と入れ、空白のあとに落としたファイルを引きずって入れて、実行します。出た文字が、上の SHA-256 と同じなら本物です。</p></details>
+  <h2>使い方</h2>
   <ol>
     <li>「Kindleから読み込む」などを押します。初めてのときは、開いた窓で公式ページにログインします。</li>
     <li>もう一度押すと、本棚に一覧が並びます。次からは押すだけです。</li>
