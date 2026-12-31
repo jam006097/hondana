@@ -10,13 +10,11 @@ command -v npx >/dev/null 2>&1 || { echo "npx がありません: Node.js を入
 
 rm -rf "$site"
 mkdir -p "$site"
-cp updates-site/index.html "$site/index.html"
+HONDANA_RELEASES="$releases" bash scripts/build-site.sh "$site"
 cp updates-site/_headers "$site/_headers"
-if [ -f "$releases/latest.json" ]; then
-  cp -R "$releases" "$site/desktop"
-  echo "デスクトップ版の更新ファイルを置きます: $(cat "$releases/latest.json")"
-else
-  echo "更新ファイルはまだありません。案内ページだけを置きます"
-fi
+cp -R "$releases" "$site/desktop"
+too_big=$(find "$site" -type f -size +25M)
+[ -z "$too_big" ] || { echo "Cloudflare Pages に置けない大きさのファイルがあります: $too_big"; exit 1; }
+echo "配布ページとデスクトップ版のファイルを置きます: $(cat "$releases/latest.json")"
 
 npx --yes wrangler@4 pages deploy "$site" --project-name "$project" --branch main --commit-hash "$(git rev-parse HEAD)" --commit-dirty=false

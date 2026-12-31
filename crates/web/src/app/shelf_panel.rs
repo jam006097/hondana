@@ -1,5 +1,5 @@
 use hondana_adapters::presenter::{
-    BookCardModel, HelpTopic, ShelfItemModel, Words, counts_text,
+    BookCardModel, HelpTopic, Refresh, ShelfItemModel, Words, counts_text,
     empty_shelf_message, shown_books,
 };
 use leptos::prelude::*;
@@ -49,8 +49,25 @@ fn ShelfHead(shelf: AppState, items: Items) -> impl IntoView {
         <div class="card-head">
             <h2>{Words::SHELF_HEADING}</h2>
             <Help shelf=shelf topic=HelpTopic::OPEN_BOOK />
+            <span class="card-head-spacer"></span>
+            <Show when=move || shelf.has_books()>
+                <RefreshButton shelf=shelf />
+            </Show>
         </div>
         <p class="counts muted">{counts}</p>
+    }
+}
+
+#[component]
+fn RefreshButton(shelf: AppState) -> impl IntoView {
+    view! {
+        <button
+            class="refresh-list primary"
+            prop:disabled=move || shelf.reading.get()
+            on:click=move |_| shelf.refresh_all()
+        >
+            {Refresh::BUTTON}
+        </button>
     }
 }
 

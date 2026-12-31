@@ -24,8 +24,8 @@ pub use reader::{
 
 pub use wait::{
     CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES,
-    MAX_READER_CHECKS, READER_POLL, ReaderWait, Step, page_reply,
-    parse_store_code, store_origin_matches,
+    MAX_READER_CHECKS, READER_POLL, ReaderWait, Step, UNREADABLE_REPLY,
+    is_unreadable_reply, page_reply, parse_store_code, store_origin_matches,
 };
 
 pub fn reader_window_label(store: Store) -> &'static str {

@@ -1,5 +1,7 @@
 use hondana_domain::{Store, StoreChange};
 
+use super::wording::StoreWindow;
+
 pub fn import_message(
     store: Store,
     count: usize,
@@ -100,37 +102,68 @@ impl UpdateNotice {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NewBooks;
+pub struct Refresh;
 
-impl NewBooks {
-    pub const ACCEPT: &'static str = "反映する";
-    pub const DECLINE: &'static str = "今はしない";
-    pub const CHECK_EVERY_MINUTES: u64 = 30;
-    pub const FIRST_CHECK_AFTER_SECONDS: u64 = 20;
+impl Refresh {
+    pub const BUTTON: &'static str = "一覧を更新";
 
-    pub fn check_every() -> std::time::Duration {
-        std::time::Duration::from_secs(
-            Self::CHECK_EVERY_MINUTES.saturating_mul(60),
-        )
+    pub fn summary(changes: &[(Store, StoreChange)], kept: &[Store]) -> String {
+        let named: Vec<String> = changes
+            .iter()
+            .filter_map(|(store, change)| {
+                let text = change_text(*change)?;
+                Some(format!("{} {text}", store.label()))
+            })
+            .collect();
+        let done = if named.is_empty() {
+            String::from(
+                "一覧を更新しました。増えた本・なくなった本はありませんでした",
+            )
+        } else {
+            format!("一覧を更新しました（{}）", named.join("、"))
+        };
+        [done, kept_text(kept)].concat()
     }
 
-    pub fn first_check_after() -> std::time::Duration {
-        std::time::Duration::from_secs(Self::FIRST_CHECK_AFTER_SECONDS)
-    }
-
-    pub fn question(store: Store, change: StoreChange) -> String {
-        let label = store.label();
-        let StoreChange { added, gone } = change;
-        match (added, gone) {
-            (_, 0) => format!(
-                "{label}で新しい本が{added}冊見つかりました。本棚に反映しますか？"
-            ),
-            (0, _) => format!(
-                "{label}の本棚から{gone}冊なくなっていました。本棚に反映しますか？"
-            ),
-            _ => format!(
-                "{label}で新しい本が{added}冊、なくなった本が{gone}冊ありました。本棚に反映しますか？"
-            ),
+    pub fn stopped(
+        store: Store,
+        reason: &str,
+        done: &[(Store, StoreChange)],
+    ) -> String {
+        let stopped = format!("{}で止まりました。{reason}", store.label());
+        if done.is_empty() {
+            return stopped;
         }
+        let updated: Vec<String> = done.iter().map(updated_text).collect();
+        format!("{}は更新しました。{stopped}", updated.join("・"))
     }
+}
+
+fn updated_text((store, change): &(Store, StoreChange)) -> String {
+    let label = store.label();
+    change_text(*change)
+        .map_or_else(|| label.to_owned(), |text| format!("{label}（{text}）"))
+}
+
+fn kept_text(kept: &[Store]) -> String {
+    let how_to_empty = match kept {
+        [] => return String::new(),
+        [only] => format!("「{}」", StoreWindow::collect_label(*only)),
+        _ => String::from("、それぞれの「…から読み込む」"),
+    };
+    let labels: Vec<&str> = kept.iter().map(|store| store.label()).collect();
+    format!(
+        "。{}は一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は{how_to_empty}で空にできます",
+        labels.join("・")
+    )
+}
+
+fn change_text(change: StoreChange) -> Option<String> {
+    let StoreChange { added, gone } = change;
+    let parts: Vec<String> = [(added, "新しく"), (gone, "なくなった")]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, word)| format!("{word}{count}冊"))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("・"))
 }

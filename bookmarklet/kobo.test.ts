@@ -65,7 +65,7 @@ test('stops when the list has no items or no count', async () => {
 });
 
 test('an answer that is no list is an error, not an empty shelf', async () => {
-  for (const reply of [null, {}, { result: null }]) {
+  for (const reply of [null, {}, { result: null }, { result: {} }]) {
     await assert.rejects(
       collectKobo(koboStore(reply).page),
       /読めませんでした/,

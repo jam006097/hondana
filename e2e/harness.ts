@@ -125,15 +125,8 @@ export class App {
     await this.pause();
   }
 
-  async startQuietCheck(): Promise<void> {
-    const timer = this.fake.timers.find(({ repeats }) => repeats);
-    assert.ok(timer, '裏で確かめるタイマーが無い');
-    timer.run();
-    await this.pause();
-  }
-
-  async quietCheck(): Promise<void> {
-    await this.startQuietCheck();
+  async refreshList(): Promise<void> {
+    await this.click('button.refresh-list');
     await this.pause(5);
   }
 

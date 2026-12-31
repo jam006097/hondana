@@ -37,11 +37,11 @@ for (const store of ['kindle', 'kobo'] as const) {
   test(`${store}: a late store keeps the opened book first`, async () => {
     const make = store === 'kindle' ? kindleBook : book;
     const same = recentListOf(store, threeOf(make));
-    const app = await openApp({ replies: { peek_store: same } });
+    const app = await openApp();
     await app.collect(store, same);
     await app.openTitled('本C');
-    await app.quietCheck();
-    assert.ok(app.callsOf('peek_store').length > 0);
+    await app.refreshList();
+    assert.equal(app.callsOf('collect_from_store').length, 1);
     assert.deepEqual(app.titles(), ['本C', '本A', '本B']);
   });
 }
@@ -127,15 +127,14 @@ test('after a login ran out, the book can be pressed again', async () => {
   }
 });
 
-test('accepting new books late uses the latest list', async () => {
+test('a book opened between two refreshes stays first', async () => {
   const app = await openApp();
   await app.collect('kindle', numbered(1, 2, 3));
-  app.fake.replies['peek_store'] = numbered(1, 9, 2, 3);
-  await app.quietCheck();
+  app.fake.replies['collect_from_store'] = numbered(1, 9, 2, 3);
+  await app.refreshList();
   await app.openTitled('本3');
-  app.fake.replies['peek_store'] = numbered(3, 1, 9, 2);
-  await app.quietCheck();
-  await app.click('button.accept-new');
+  app.fake.replies['collect_from_store'] = numbered(3, 1, 9, 2);
+  await app.refreshList();
   assert.deepEqual(app.titles(), ['本3', '本1', '本9', '本2']);
 });
 
@@ -151,17 +150,25 @@ test('the order survives closing and opening the app', async () => {
   assert.deepEqual((await reopened(app)).titles(), before);
 });
 
-test('a check answered after clearing the shelf asks nothing', async () => {
-  const answer = Promise.withResolvers<string>();
-  const peek_store = () => answer.promise;
-  const app = await openApp({ replies: { peek_store } });
-  await app.collect('kindle', numbered(1));
-  await app.startQuietCheck();
-  await app.click('button.danger');
-  await app.click('button.danger');
-  assert.deepEqual(app.titles(), []);
-  answer.resolve(numbered(1));
-  await app.pause();
-  assert.equal(app.callsOf('peek_store').length, 1);
-  assert.equal(app.all('.new-books').length, 0);
-});
+for (const readable of [true, false]) {
+  const reply = readable ? 'a list' : 'an unknown reply';
+  test(`${reply} after clearing brings nothing back`, async () => {
+    const answer = Promise.withResolvers<string>();
+    const app = await openApp();
+    await app.collect('kindle', numbered(1));
+    app.fake.replies['collect_from_store'] = () => answer.promise;
+    await app.click('button.refresh-list');
+    await app.click('button.danger');
+    await app.click('button.danger');
+    assert.deepEqual(app.titles(), []);
+    if (readable) {
+      answer.resolve(numbered(1));
+    } else {
+      answer.reject('Kindleの返事を読めませんでした');
+    }
+    await app.pause(2);
+    assert.equal(app.callsOf('collect_from_store').length, 1);
+    assert.deepEqual(app.titles(), []);
+    assert.doesNotMatch(app.text('.notice'), /そのままにしました/);
+  });
+}

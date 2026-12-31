@@ -9,6 +9,7 @@ echo "== limits"; bash scripts/limits.sh
 echo "== typescript"; bash scripts/typescript.sh
 echo "== constraints selftest"; bash scripts/check-constraints-selftest.sh | { grep -v "^ok" || true; }
 echo "== release selftest"; bash scripts/release-desktop-selftest.sh | { grep -v "^ok" || true; }
+echo "== site selftest"; bash scripts/build-site-selftest.sh | { grep -v "^ok" || true; }
 [ -d crates/desktop/frontend-dist ] || bash scripts/build-desktop-frontend.sh
 echo "== clippy"; cargo clippy --workspace --all-targets -- -D warnings
 echo "== test"; cargo test --workspace --quiet

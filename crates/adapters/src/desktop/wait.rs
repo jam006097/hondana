@@ -11,6 +11,12 @@ pub const READER_POLL: std::time::Duration =
 pub const MAX_PROBES: u32 = 600;
 const CHECKS_BEFORE_ASKING_TO_LOG_IN: u32 = 10;
 
+pub const UNREADABLE_REPLY: &str = "の返事を読めませんでした";
+
+pub fn is_unreadable_reply(reason: &str) -> bool {
+    reason.ends_with(UNREADABLE_REPLY)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FixedNotice(&'static str);
 

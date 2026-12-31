@@ -157,7 +157,7 @@ fn the_import_area_says_new_purchases_need_another_read() {
     use hondana_adapters::presenter::REFRESH_HINT;
     assert_eq!(
         REFRESH_HINT,
-        "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。"
+        "新しく買った本は、本棚の「一覧を更新」を押すと加わります。アプリが勝手に本の一覧を読み直すことはありません。"
     );
 }
 

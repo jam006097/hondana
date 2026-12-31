@@ -16,12 +16,17 @@
 | [0012](0012-name-and-look.md) | アプリ名は「電子書籍まとめ本棚」、見た目はシンプルにし、迷う所に「？」を置く |
 | [0013](0013-oss-licenses.md) | 依存のライセンスは許容型だけにし、全文を「ライセンス」ページで表示する |
 | [0014](0014-recent-first.md) | 本棚は「最近開いた順」で始める |
-| [0015](0015-quick-open-and-quiet-check.md) | 本はすぐ開き、新しく買った本は聞いてから反映する（デスクトップ版） |
+| [0015](0015-quick-open-and-quiet-check.md) | 本はすぐ開き、新しく買った本は聞いてから反映する（デスクトップ版。確認の部分は0021で置き換え） |
 | [0016](0016-honto.md) | hontoを3つ目のストアとして足す（実物の確認待ち） |
 | [0017](0017-speed.md) | 速さを測り、遅くなったら検査で止める |
 | [0018](0018-desktop-only.md) | Web版をやめてデスクトップ版だけにする |
 | [0019](0019-release-flow-and-windows.md) | 版作りはタグから Mac で行い、Windows でもビルドできるようにする |
 | [0020](0020-reader-recency-samples.md) | どのストアの本も読む窓で開き、読んだ順に並べ、サンプルは隠す |
-| [0021](0021-typescript-and-limits.md) | JavaScript をやめて TypeScript にし、桁・行数・複雑さ・カバレッジの上限を検査する |
+| [0021](0021-refresh-button.md) | 本棚の自動確認をやめ、「一覧を更新」ボタンにする |
+| [0022](0022-proprietary-license.md) | 自分のコードは非公開・全権利保有にする（0025で置き換え） |
+| [0023](0023-first-release-mac-unregistered.md) | 最初の配布は Mac 版だけ、Apple の開発者登録なしで出す |
+| [0024](0024-publish-site-and-mac-app.md) | 配布ページと Mac 版を Cloudflare Pages に出す |
+| [0025](0025-gpl.md) | 自分のコードを GPL-3.0-or-later にして、OSS として出す準備をする |
+| [0026](0026-typescript-and-limits.md) | JavaScript をやめて TypeScript にし、桁・行数・複雑さ・カバレッジの上限を検査する |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

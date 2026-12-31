@@ -10,7 +10,7 @@ pub use choices::{
 };
 pub use help::{HelpText, HelpTopic};
 pub use notices::{
-    NewBooks, Notice, UpdateNotice, clear_button_label, empty_shelf_message,
+    Notice, Refresh, UpdateNotice, clear_button_label, empty_shelf_message,
     import_message,
 };
 pub use shelf::{

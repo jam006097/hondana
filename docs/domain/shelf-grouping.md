@@ -67,7 +67,7 @@
 |---|---|---|
 | R1 | アプリで開いた本が、ストアに関係なく先頭 | R `a_book_opened_in_the_app_comes_first_whatever_its_store` |
 | R2 | ストアの順で前に出てきた本は、先頭に移す。順が同じなら動かさない | R `books_read_on_another_device_move_ahead_in_the_order_the_store_gives`、R `reading_a_store_again_in_the_same_order_keeps_the_book_just_opened_first` |
-| R3 | 裏の確認は、本を足したり減らしたりしない | R `a_quiet_reading_updates_the_order_without_adding_or_removing_books` |
+| R3 | 順番だけを直す読み直し（`refresh_known`）は、本を足したり減らしたりしない。画面からは呼ばれていない（ADR-0021） | R `a_quiet_reading_updates_the_order_without_adding_or_removing_books` |
 
 ## やらないこと
 - 英字のローマ数字（II、IV）。書名の英単語と区別できない。

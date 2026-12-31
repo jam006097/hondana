@@ -180,3 +180,14 @@ fn the_page_reports_its_own_origin_and_loading_state() {
         "JSON.stringify({origin:location.origin,ready:document.readyState})"
     );
 }
+
+#[test]
+fn a_reply_of_an_unknown_shape_is_told_from_other_failures() {
+    use hondana_adapters::desktop::{UNREADABLE_REPLY, is_unreadable_reply};
+    for store in [Store::Kindle, Store::Kobo] {
+        assert!(store_collector(store).contains(UNREADABLE_REPLY));
+    }
+    let failed = "取り込めませんでした: Kindleの返事を読めませんでした";
+    assert!(is_unreadable_reply(failed));
+    assert!(!is_unreadable_reply("ログインしてください"));
+}

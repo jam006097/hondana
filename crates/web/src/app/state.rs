@@ -1,14 +1,14 @@
 use std::time::Duration;
 
-use hondana_adapters::desktop::{WAITING_READERS, store_code};
+use hondana_adapters::desktop::{
+    WAITING_READERS, is_unreadable_reply, store_code,
+};
 use hondana_adapters::presenter::{
-    HelpTopic, NewBooks, Notice, StoreWindow, Words, import_message,
+    HelpTopic, Notice, Refresh, StoreWindow, Words, import_message,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
-use hondana_application::{
-    import_holdings, preview_import, record_opening, refresh_known_books,
-};
-use hondana_domain::{Library, Store, StoreItemId};
+use hondana_application::{import_holdings, preview_import, record_opening};
+use hondana_domain::{Holding, Library, Store, StoreChange, StoreItemId};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -18,10 +18,10 @@ use hondana_application::LibraryRepository;
 
 pub(super) const READER_WARM_UP_AFTER: Duration = Duration::from_secs(3);
 
-#[derive(Clone, PartialEq, Eq)]
-pub(super) struct PendingBooks {
-    pub(super) question: String,
-    pub(super) found: ImportResult,
+enum Reread {
+    Updated(StoreChange),
+    NothingReadable,
+    ShelfCleared,
 }
 
 #[derive(Clone, Copy)]
@@ -33,7 +33,6 @@ pub(super) struct AppState {
     pub(super) opening: RwSignal<Notice>,
     pub(super) opening_busy: RwSignal<bool>,
     pub(super) help: RwSignal<Option<HelpTopic>>,
-    pub(super) pending: RwSignal<Option<PendingBooks>>,
 }
 
 impl AppState {
@@ -46,7 +45,6 @@ impl AppState {
             opening: RwSignal::new(Notice::default()),
             opening_busy: RwSignal::new(false),
             help: RwSignal::new(None),
-            pending: RwSignal::new(None),
         }
     }
 
@@ -172,7 +170,6 @@ impl AppState {
             return;
         }
         self.reading.set(true);
-        self.pending.set(None);
         self.notice
             .set(Notice::info(StoreWindow::collecting_notice(store)));
         spawn_local(async move {
@@ -187,54 +184,73 @@ impl AppState {
         self.library().stores()
     }
 
-    pub(super) fn look_for_new_books(self) {
-        if self.reading.get_untracked() {
+    pub(super) fn refresh_all(self) {
+        let stores = self.stores_on_shelf();
+        if self.reading.get_untracked() || stores.is_empty() {
             return;
         }
-        let stores = self.stores_on_shelf();
+        self.reading.set(true);
         spawn_local(async move {
-            for store in stores {
-                let found = peek(store).await;
-                if self.reading.get_untracked() {
-                    return;
-                }
-                if let Some(found) = found
-                    && self.stores_on_shelf().contains(&store)
-                {
-                    self.consider(found);
+            if let Some(outcome) = self.reread_all(stores).await {
+                self.notice.set(outcome);
+            }
+            self.reading.set(false);
+        });
+    }
+
+    async fn reread_all(self, stores: Vec<Store>) -> Option<Notice> {
+        let mut changes = Vec::new();
+        let mut kept = Vec::new();
+        for store in stores {
+            self.notice
+                .set(Notice::info(StoreWindow::collecting_notice(store)));
+            match self.reread(store).await {
+                Ok(Reread::Updated(change)) => changes.push((store, change)),
+                Ok(Reread::NothingReadable) => kept.push(store),
+                Ok(Reread::ShelfCleared) => return None,
+                Err(reason) => {
+                    let stopped = Refresh::stopped(store, &reason, &changes);
+                    return Some(Notice::error(stopped));
                 }
             }
-        });
+        }
+        Some(Notice::info(Refresh::summary(&changes, &kept)))
     }
 
-    fn consider(self, found: ImportResult) {
-        let store = found.store;
+    async fn reread(self, store: Store) -> Result<Reread, String> {
+        let payload = readable_reply(store).await?;
+        if !self.stores_on_shelf().contains(&store) {
+            return Ok(Reread::ShelfCleared);
+        }
+        let Some(payload) = payload else {
+            return Ok(Reread::NothingReadable);
+        };
+        let found = parse_from_store(store, &payload)
+            .map_err(|error| error.to_string())?;
+        if found.holdings.is_empty() {
+            return Ok(Reread::NothingReadable);
+        }
+        self.replace_books(store, found.holdings)
+            .map(Reread::Updated)
+    }
+
+    fn replace_books(
+        self,
+        store: Store,
+        holdings: Vec<Holding>,
+    ) -> Result<StoreChange, String> {
         let change = self
             .repo
-            .with_value(|r| preview_import(r, store, &found.holdings).ok());
-        let updated = self.repo.try_update_value(|r| {
-            refresh_known_books(r, store, &found.holdings)
-        });
-        if matches!(updated, Some(Ok(true))) {
-            self.refresh();
-        }
-        let asked = self
-            .pending
-            .with_untracked(|p| p.as_ref().map(|p| p.found.store));
-        if asked.is_none_or(|asked_store| asked_store == store) {
-            let news = change.filter(|change| change.has_new_books());
-            self.pending.set(news.map(|news| PendingBooks {
-                question: NewBooks::question(store, news),
-                found,
-            }));
-        }
-    }
-
-    pub(super) fn accept_new_books(self) {
-        if let Some(pending) = self.pending.get_untracked() {
-            self.pending.set(None);
-            let message = self.save_books(pending.found);
-            self.notice.set(message);
+            .with_value(|r| preview_import(r, store, &holdings))
+            .map_err(|error| error.to_string())?;
+        let saved = self
+            .repo
+            .try_update_value(|r| import_holdings(r, store, holdings));
+        self.refresh();
+        match saved {
+            Some(Ok(_)) => Ok(change),
+            Some(Err(error)) => Err(error.to_string()),
+            None => Err(Words::IMPORT_FAILED.to_owned()),
         }
     }
 
@@ -249,9 +265,11 @@ impl AppState {
     }
 }
 
-async fn peek(store: Store) -> Option<ImportResult> {
-    let payload = desktop_bridge::peek_store(store_code(store)).await.ok()?;
-    parse_from_store(store, &payload).ok()
+async fn readable_reply(store: Store) -> Result<Option<String>, String> {
+    match desktop_bridge::collect_from_store(store_code(store)).await {
+        Err(reason) if is_unreadable_reply(&reason) => Ok(None),
+        reply => reply.map(Some),
+    }
 }
 
 fn prepare_readers(shelf: AppState) {
@@ -265,7 +283,4 @@ fn prepare_readers(shelf: AppState) {
 
 pub(super) fn start_desktop_helpers(shelf: AppState) {
     set_timeout(move || prepare_readers(shelf), READER_WARM_UP_AFTER);
-    let look = move || shelf.look_for_new_books();
-    set_timeout(look, NewBooks::first_check_after());
-    let _every = set_interval_with_handle(look, NewBooks::check_every());
 }

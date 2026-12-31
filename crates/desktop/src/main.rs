@@ -143,16 +143,9 @@ async fn ask_page(
     page_reply(reply.unwrap_or_default(), window.url().is_ok())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WhenStuck {
-    ShowTheWindow,
-    StayQuiet,
-}
-
 async fn wait_for_library(
     window: &WebviewWindow,
     store: Store,
-    stuck: WhenStuck,
 ) -> Result<(), CollectError> {
     let mut wait = LibraryWait::new(store);
     loop {
@@ -163,9 +156,7 @@ async fn wait_for_library(
             Step::Proceed(()) => return Ok(()),
             Step::KeepWaiting => tokio::time::sleep(POLL_INTERVAL).await,
             Step::Stop(reason) => {
-                if stuck == WhenStuck::ShowTheWindow {
-                    let _shown = bring_forward(window);
-                }
+                let _shown = bring_forward(window);
                 return Err(reason);
             }
         }
@@ -177,15 +168,7 @@ async fn collect_from_store(
     app: AppHandle,
     store: String,
 ) -> Result<String, CollectError> {
-    read_store(&app, &store, WhenStuck::ShowTheWindow).await
-}
-
-#[tauri::command]
-async fn peek_store(
-    app: AppHandle,
-    store: String,
-) -> Result<String, CollectError> {
-    read_store(&app, &store, WhenStuck::StayQuiet).await
+    read_store(&app, &store).await
 }
 
 fn back_to_library(
@@ -200,11 +183,8 @@ fn offer_login(
     window: &WebviewWindow,
     store: Store,
     reason: CollectError,
-    stuck: WhenStuck,
 ) -> CollectError {
-    if reason == CollectError::LoginNeeded(store)
-        && stuck == WhenStuck::ShowTheWindow
-    {
+    if reason == CollectError::LoginNeeded(store) {
         let _back = back_to_library(window, store);
         let _shown = bring_forward(window);
     }
@@ -214,14 +194,13 @@ fn offer_login(
 async fn read_store(
     app: &AppHandle,
     store: &str,
-    stuck: WhenStuck,
 ) -> Result<String, CollectError> {
     let chosen = parse_store_code(store)?;
     let window = store_window(app, chosen)?;
-    wait_for_library(&window, chosen, stuck).await?;
+    wait_for_library(&window, chosen).await?;
     collect_on_page(&window, chosen)
         .await
-        .map_err(|reason| offer_login(&window, chosen, reason, stuck))
+        .map_err(|reason| offer_login(&window, chosen, reason))
 }
 
 fn run_on_store(
@@ -293,14 +272,13 @@ async fn open_in_reader(
     let chosen = parse_store_code(&store)?;
     let program = reader_program(chosen, &id)?;
     let window = reader_window(&app, chosen, ReaderErrand::OpenABook)?;
-    wait_for_library(&window, chosen, WhenStuck::ShowTheWindow)
+    wait_for_library(&window, chosen)
         .await
         .map_err(CollectError::while_opening_a_book)?;
     turn_to_the_book(&window, chosen, &program)
         .await
         .map_err(|reason| {
-            offer_login(&window, chosen, reason, WhenStuck::ShowTheWindow)
-                .while_opening_a_book()
+            offer_login(&window, chosen, reason).while_opening_a_book()
         })
 }
 
@@ -378,7 +356,6 @@ fn main() {
             open_store_page,
             open_store_window,
             collect_from_store,
-            peek_store,
             open_kindle_book,
             prepare_reader,
             open_in_reader,

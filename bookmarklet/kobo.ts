@@ -37,7 +37,8 @@ function pickItem(item: JsonRecord): object {
 
 function resultOf(reply: unknown): JsonRecord {
   const result = asRecord(asRecord(reply)?.['result']);
-  if (!result) {
+  const items = result?.['items'];
+  if (!result || (items !== null && !Array.isArray(items))) {
     throw new Error(UNREADABLE);
   }
   return result;

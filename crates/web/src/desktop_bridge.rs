@@ -7,7 +7,6 @@ const OPEN_STORE_WINDOW: &str = "open_store_window";
 const COLLECT_FROM_STORE: &str = "collect_from_store";
 const OPEN_IN_READER: &str = "open_in_reader";
 const OPEN_KINDLE_BOOK: &str = "open_kindle_book";
-const PEEK_STORE: &str = "peek_store";
 const PREPARE_READER: &str = "prepare_reader";
 const OPEN_STORE_PAGE: &str = "open_store_page";
 const CHECK_FOR_UPDATE: &str = "check_for_update";
@@ -83,13 +82,6 @@ pub async fn open_store_window(store_code: &str) -> Result<(), String> {
 
 pub async fn collect_from_store(store_code: &str) -> Result<String, String> {
     call(COLLECT_FROM_STORE, &[("store", store_code)])
-        .await?
-        .as_string()
-        .ok_or_else(|| NO_REPLY.to_owned())
-}
-
-pub async fn peek_store(store_code: &str) -> Result<String, String> {
-    call(PEEK_STORE, &[("store", store_code)])
         .await?
         .as_string()
         .ok_or_else(|| NO_REPLY.to_owned())

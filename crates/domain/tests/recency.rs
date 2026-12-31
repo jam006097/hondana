@@ -425,6 +425,13 @@ fn a_new_book_the_store_puts_first_stays_behind_books_opened_here() {
 }
 
 #[test]
+fn a_shelf_saved_with_a_repeated_book_counts_it_once() {
+    let book = kobo("a", "架空の本").build().unwrap();
+    let library = Library::restore(vec![book.clone(), book]);
+    assert_eq!(library.count(Store::Kobo), 1);
+}
+
+#[test]
 fn a_repeated_book_is_kept_once_and_the_bought_copy_wins() {
     let sample = kobo("a", "架空の本").sample().build().unwrap();
     let bought = kobo("a", "架空の本").build().unwrap();

@@ -1,4 +1,4 @@
-use hondana_adapters::presenter::{NewBooks, Notice, UpdateNotice, Words};
+use hondana_adapters::presenter::{Notice, UpdateNotice, Words};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -38,32 +38,6 @@ pub(super) fn UpdateBanner(shelf: AppState) -> impl IntoView {
         }
     };
     move || available.get().map(banner)
-}
-
-#[component]
-pub(super) fn NewBooksBanner(shelf: AppState) -> impl IntoView {
-    let banner = move |question: String| {
-        view! {
-            <section class="banner new-books" role="status">
-                <p>{question}</p>
-                <div class="banner-actions">
-                    <button
-                        class="decline-new secondary"
-                        on:click=move |_| shelf.pending.set(None)
-                    >
-                        {NewBooks::DECLINE}
-                    </button>
-                    <button
-                        class="accept-new primary"
-                        on:click=move |_| shelf.accept_new_books()
-                    >
-                        {NewBooks::ACCEPT}
-                    </button>
-                </div>
-            </section>
-        }
-    };
-    move || shelf.pending.get().map(|pending| banner(pending.question))
 }
 
 fn spinner() -> impl IntoView {

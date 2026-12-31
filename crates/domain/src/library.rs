@@ -10,12 +10,6 @@ pub struct StoreChange {
     pub gone: usize,
 }
 
-impl StoreChange {
-    pub fn has_new_books(self) -> bool {
-        self.added > 0
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Library {
     by_store: BTreeMap<Store, Vec<Holding>>,
@@ -153,7 +147,8 @@ impl Library {
                 .or_default()
                 .push(holding);
         }
-        for holdings in library.by_store.values_mut() {
+        for (store, holdings) in &mut library.by_store {
+            *holdings = listed_once(*store, std::mem::take(holdings));
             remember_places_of_an_older_shelf(holdings);
         }
         library

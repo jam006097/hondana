@@ -15,7 +15,7 @@ use hondana_adapters::presenter::{
 use leptos::ev;
 use leptos::prelude::*;
 
-use self::banners::{NewBooksBanner, UpdateBanner};
+use self::banners::UpdateBanner;
 use self::help::Help;
 use self::import_panel::ImportPanel;
 use self::settings::SettingsPanel;
@@ -40,7 +40,6 @@ pub fn App() -> impl IntoView {
         <SiteHeader shelf=shelf />
         <main>
             <UpdateBanner shelf=shelf />
-            <NewBooksBanner shelf=shelf />
             <ImportPanel shelf=shelf />
             <ShelfPanel shelf=shelf />
             <SettingsPanel shelf=shelf />

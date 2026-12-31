@@ -10,8 +10,7 @@ use hondana_domain::{Holding, Store};
 use tauri::{AppHandle, Manager};
 
 use crate::{
-    CollectError, WhenStuck, ask_page, open_in_reader, open_kindle_book,
-    read_store,
+    CollectError, ask_page, open_in_reader, open_kindle_book, read_store,
 };
 
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
@@ -60,7 +59,7 @@ async fn read_shelf(
     app: &AppHandle,
     store: Store,
 ) -> Result<ImportResult, String> {
-    let payload = read_store(app, store_code(store), WhenStuck::StayQuiet)
+    let payload = read_store(app, store_code(store))
         .await
         .map_err(|error| error.to_string())?;
     parse_from_store(store, &payload).map_err(|error| error.to_string())
