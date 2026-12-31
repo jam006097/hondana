@@ -334,18 +334,20 @@ test('a store that fails after another was updated says which were updated and w
   await app.click('button.refresh-list');
   await app.pause();
   await app.pause();
-  assert.equal(app.text('.notice'), 'Kindleは更新しました。楽天Koboで止まりました。ログインしてください');
+  assert.equal(app.text('.notice'), 'Kindle（新しく1冊）は更新しました。楽天Koboで止まりました。ログインしてください');
   assert.ok(app.titles().includes('架空の新刊'));
 });
 
-test('an empty list from a store leaves the books of that store where they are', async () => {
-  const { app } = await kindleAndKoboShelf({ collect_from_store: ({ store }) => (store === 'kindle' ? kindlePayload([]) : koboBook) });
-  const before = [...app.titles()].sort();
+test('a store whose list has no readable books keeps its books and the refresh goes on', async () => {
+  const calls = [];
+  const koboNow = koboPayload([{ id: 'abc123', title: '架空の漫画' }, { id: 'new999', title: '架空の続き' }]);
+  const { app } = await kindleAndKoboShelf({ collect_from_store: ({ store }) => { calls.push(store); return store === 'kindle' ? kindlePayload([]) : koboNow; } });
   await app.click('button.refresh-list');
   await app.pause();
   await app.pause();
-  assert.deepEqual([...app.titles()].sort(), before);
-  assert.equal(app.text('.notice'), 'Kindleで止まりました。Kindleの一覧が空で届いたので、本棚のKindleの本はそのままにしました。ストアの本棚ページで本が見えるか確かめてください');
+  assert.deepEqual(calls, ['kindle', 'kobo']);
+  assert.deepEqual([...app.titles()].sort(), ['架空の本', '架空の漫画', '架空の続き'].sort());
+  assert.equal(app.text('.notice'), '一覧を更新しました（楽天Kobo 新しく1冊）。Kindleは一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は「Kindleから読み込む」で空にできます');
 });
 
 test('the refresh button cannot be pressed again while the stores are being read', async () => {

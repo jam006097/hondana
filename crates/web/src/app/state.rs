@@ -14,6 +14,11 @@ use hondana_application::LibraryRepository;
 
 pub(super) const READER_WARM_UP_AFTER: Duration = Duration::from_secs(3);
 
+enum Reread {
+    Updated(StoreChange),
+    NothingReadable,
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct AppState {
     pub(super) repo: StoredValue<BrowserRepository, LocalStorage>,
@@ -154,10 +159,12 @@ impl AppState {
         self.reading.set(true);
         spawn_local(async move {
             let mut changes = Vec::new();
+            let mut kept = Vec::new();
             for store in stores {
                 self.notice.set(Notice::info(StoreWindow::collecting_notice(store)));
                 match self.reread(store).await {
-                    Ok(Some(change)) => changes.push((store, change)),
+                    Ok(Some(Reread::Updated(change))) => changes.push((store, change)),
+                    Ok(Some(Reread::NothingReadable)) => kept.push(store),
                     Ok(None) => {
                         self.reading.set(false);
                         return;
@@ -170,19 +177,19 @@ impl AppState {
                     }
                 }
             }
-            self.notice.set(Notice::info(Refresh::summary(&changes)));
+            self.notice.set(Notice::info(Refresh::summary(&changes, &kept)));
             self.reading.set(false);
         });
     }
 
-    async fn reread(self, store: Store) -> Result<Option<StoreChange>, String> {
+    async fn reread(self, store: Store) -> Result<Option<Reread>, String> {
         let payload = desktop_bridge::collect_from_store(store_code(store)).await?;
         if !self.stores_on_shelf().contains(&store) {
             return Ok(None);
         }
         let found = parse_from_store(store, &payload).map_err(|error| error.to_string())?;
         if found.holdings.is_empty() {
-            return Err(Refresh::empty_list(store));
+            return Ok(Some(Reread::NothingReadable));
         }
         let change = self
             .repo
@@ -193,7 +200,7 @@ impl AppState {
             .try_update_value(|r| import_holdings(r, store, found.holdings));
         self.refresh();
         match saved {
-            Some(Ok(_)) => Ok(Some(change)),
+            Some(Ok(_)) => Ok(Some(Reread::Updated(change))),
             Some(Err(error)) => Err(error.to_string()),
             None => Err(Words::IMPORT_FAILED.to_owned()),
         }

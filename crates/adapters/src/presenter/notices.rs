@@ -98,15 +98,27 @@ pub struct Refresh;
 impl Refresh {
     pub const BUTTON: &'static str = "一覧を更新";
 
-    pub fn summary(changes: &[(Store, StoreChange)]) -> String {
+    pub fn summary(changes: &[(Store, StoreChange)], kept: &[Store]) -> String {
         let named: Vec<String> = changes
             .iter()
             .filter_map(|(store, change)| change_text(*change).map(|text| format!("{} {text}", store.label())))
             .collect();
-        if named.is_empty() {
+        let done = if named.is_empty() {
             String::from("一覧を更新しました。増えた本・なくなった本はありませんでした")
         } else {
             format!("一覧を更新しました（{}）", named.join("、"))
+        };
+        match kept {
+            [] => done,
+            [only] => format!(
+                "{done}。{}は一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は「{}」で空にできます",
+                only.label(),
+                crate::presenter::StoreWindow::collect_label(*only)
+            ),
+            many => format!(
+                "{done}。{}は一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は、それぞれの「…から読み込む」で空にできます",
+                labels(many)
+            ),
         }
     }
 
@@ -115,16 +127,21 @@ impl Refresh {
         if done.is_empty() {
             return format!("{label}で止まりました。{reason}");
         }
-        let updated: Vec<&str> = done.iter().map(|(updated, _)| updated.label()).collect();
+        let updated: Vec<String> = done
+            .iter()
+            .map(|(updated, change)| {
+                change_text(*change).map_or_else(
+                    || updated.label().to_owned(),
+                    |text| format!("{}（{text}）", updated.label()),
+                )
+            })
+            .collect();
         format!("{}は更新しました。{label}で止まりました。{reason}", updated.join("・"))
     }
+}
 
-    pub fn empty_list(store: Store) -> String {
-        let label = store.label();
-        format!(
-            "{label}の一覧が空で届いたので、本棚の{label}の本はそのままにしました。ストアの本棚ページで本が見えるか確かめてください"
-        )
-    }
+fn labels(stores: &[Store]) -> String {
+    stores.iter().map(|store| store.label()).collect::<Vec<_>>().join("・")
 }
 
 fn change_text(change: StoreChange) -> Option<String> {
