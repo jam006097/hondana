@@ -5,7 +5,7 @@
   "identifier": "dev.hondana.desktop",
   "build": {
     "frontendDist": "frontend-dist",
-    "beforeBuildCommand": "bash ../../scripts/build-desktop-frontend.sh"
+    "beforeBuildCommand": "bash ../scripts/build-desktop-frontend.sh"
   },
   "app": {
     "withGlobalTauri": true,
