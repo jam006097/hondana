@@ -384,3 +384,16 @@ test('a series tile says which volumes are missing', async () => {
   await app.collect('kindle', kindlePayload(['1', '2', '4', '5'].map((n) => ({ asin: `B00000000${n}`, title: `架空の冒険 ${n}`, authors: '山田' }))));
   assert.equal(app.text('.bundle .missing'), '3巻が抜けています');
 });
+
+test('the tagline names all three stores', async () => {
+  const app = await openApp();
+  assert.equal(app.text('.site-header .lead'), 'Kindle・楽天Kobo・hontoの本を、ひとつの本棚に。');
+});
+
+test('question marks that sit apart from what they explain say what they are about', async () => {
+  const app = await openApp();
+  assert.equal(app.text('.help-button[data-help="privacy"]'), '安心して使えるしくみ?');
+  assert.equal(app.text('.help-button[data-help="login"]'), 'ログインについて?');
+  assert.equal(app.text('.help-button[data-help="import"]'), '?');
+  assert.equal(app.all('.card.import .card-head .help-button:not(.labeled)').length, 1);
+});

@@ -346,6 +346,8 @@ pub fn clear_button_label(armed: bool) -> &'static str {
     }
 }
 
+pub const TAGLINE: &str = "Kindle・楽天Kobo・hontoの本を、ひとつの本棚に。";
+
 pub const PRIVACY_LINE: &str = "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -421,6 +423,14 @@ impl HelpTopic {
         Self::Clear,
         Self::Privacy,
     ];
+
+    pub fn chip_label(self) -> Option<&'static str> {
+        match self {
+            Self::Login => Some("ログインについて"),
+            Self::Privacy => Some("安心して使えるしくみ"),
+            Self::Import | Self::Grouping | Self::StoreFilter | Self::OpenBook | Self::Saving | Self::Clear => None,
+        }
+    }
 
     pub fn key(self) -> &'static str {
         match self {

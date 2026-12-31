@@ -3,7 +3,7 @@ use std::time::Duration;
 use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
     APP_NAME, BookCardModel, BundleModel, GROUPING_CHOICES, HelpTopic, LinkModel, NewBooks, Notice, PERSIST_LABEL,
-    PRIVACY_LINE, REFRESH_HINT, SORT_CHOICES, ShelfItemModel, StoreWindow, UpdateNotice, clear_button_label,
+    PRIVACY_LINE, REFRESH_HINT, SORT_CHOICES, ShelfItemModel, StoreWindow, TAGLINE, UpdateNotice, clear_button_label,
     counts_text, empty_shelf_message, find_bundle, grouping_from_value, import_message, recent_row, shelf_item_model,
     shown_books, sort_from_value, store_filters,
 };
@@ -233,7 +233,7 @@ pub fn App() -> impl IntoView {
                 <img class="brand-icon" src="icon.png" alt="" width="44" height="44" />
                 <div>
                     <h1>{APP_NAME}</h1>
-                    <p class="lead">"KindleとKoboの本を、ひとつの本棚に。"</p>
+                    <p class="lead">{TAGLINE}</p>
                 </div>
             </div>
             <Help shelf=shelf topic=HelpTopic::Privacy />
@@ -260,14 +260,15 @@ fn Help(shelf: AppState, topic: HelpTopic) -> impl IntoView {
     view! {
         <span class="help">
             <button
-                class="help-button"
+                class=if topic.chip_label().is_some() { "help-button labeled" } else { "help-button" }
                 type="button"
                 data-help=topic.key()
                 aria-label=topic.button_label()
                 aria-expanded=move || if open() { "true" } else { "false" }
                 on:click=move |_| shelf.toggle_help(topic)
             >
-                "?"
+                {topic.chip_label().map(|label| view! { <span class="help-label">{label}</span> })}
+                <span class="help-mark">"?"</span>
             </button>
             <Show when=open>
                 <span class="help-bubble" role="note">
@@ -356,6 +357,7 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
             <div class="card-head">
                 <h2>"本棚を読み込む"</h2>
                 <Help shelf=shelf topic=HelpTopic::Import />
+                <span class="card-head-spacer"></span>
                 <Help shelf=shelf topic=HelpTopic::Login />
             </div>
             <div class="store-tiles">{store_tiles}</div>

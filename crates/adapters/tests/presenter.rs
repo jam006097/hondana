@@ -590,3 +590,19 @@ fn the_first_quiet_check_waits_until_the_app_has_settled() {
     assert!(NewBooks::first_check_after() >= std::time::Duration::from_secs(10));
     assert!(NewBooks::first_check_after() < NewBooks::check_every());
 }
+
+#[test]
+fn only_question_marks_set_apart_carry_a_visible_label() {
+    use hondana_adapters::presenter::HelpTopic;
+    let labeled: Vec<_> = HelpTopic::ALL.iter().filter_map(|t| t.chip_label()).collect();
+    assert_eq!(labeled, vec!["ログインについて", "安心して使えるしくみ"]);
+}
+
+#[test]
+fn the_tagline_names_every_store() {
+    use hondana_adapters::presenter::TAGLINE;
+    use hondana_domain::Store;
+    for store in Store::ALL {
+        assert!(TAGLINE.contains(store.label()), "{store:?}");
+    }
+}
