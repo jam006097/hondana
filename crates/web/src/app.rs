@@ -230,7 +230,7 @@ pub fn App() -> impl IntoView {
     view! {
         <header class="site-header">
             <div class="brand">
-                <img class="brand-icon" src="icon.png" alt="" width="44" height="44" />
+                <img class="brand-icon" src="icon.png" alt="" width="36" height="36" />
                 <div>
                     <h1>{APP_NAME}</h1>
                     <p class="lead">{TAGLINE}</p>
@@ -334,7 +334,12 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         .map(|store| {
             view! {
                 <div class="store-tile" data-store=store_code(store)>
-                    <span class="store-name"><span class="dot" data-store=store_code(store)></span>{store.label()}</span>
+                    <div class="store-meta">
+                        <span class="store-name"><span class="dot" data-store=store_code(store)></span>{store.label()}</span>
+                        <button class="store-login secondary" data-store=store_code(store) on:click=move |_| shelf.open_store_window(store)>
+                            {StoreWindow::login_label(store)}
+                        </button>
+                    </div>
                     <button
                         class="store-collect primary"
                         data-store=store_code(store)
@@ -342,9 +347,6 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
                         on:click=move |_| shelf.collect_from_store(store)
                     >
                         {StoreWindow::collect_label(store)}
-                    </button>
-                    <button class="store-login secondary" data-store=store_code(store) on:click=move |_| shelf.open_store_window(store)>
-                        {StoreWindow::login_label(store)}
                     </button>
                 </div>
             }
@@ -551,20 +553,26 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
                     <Help shelf=shelf topic=HelpTopic::StoreFilter />
                 </div>
                 <div class="toolbar-group">
-                    <select class="grouping" aria-label="まとめ方" on:change=move |event| grouping.set(grouping_from_value(&event_target_value(&event)))>
-                        {GROUPING_CHOICES.map(|(value, label)| view! { <option value=value>{label}</option> }).collect_view()}
-                    </select>
+                    <span class="menu">
+                        <select class="grouping" aria-label="まとめ方" on:change=move |event| grouping.set(grouping_from_value(&event_target_value(&event)))>
+                            {GROUPING_CHOICES.map(|(value, label)| view! { <option value=value>{label}</option> }).collect_view()}
+                        </select>
+                    </span>
                     <Help shelf=shelf topic=HelpTopic::Grouping />
-                    <select class="sort" aria-label="並べ替え" on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
-                        {SORT_CHOICES.map(|(value, label)| view! { <option value=value>{label}</option> }).collect_view()}
-                    </select>
+                    <span class="menu">
+                        <select class="sort" aria-label="並べ替え" on:change=move |event| sort.set(sort_from_value(&event_target_value(&event)))>
+                            {SORT_CHOICES.map(|(value, label)| view! { <option value=value>{label}</option> }).collect_view()}
+                        </select>
+                    </span>
                 </div>
             </div>
             <Show when=move || !recent.with(Vec::is_empty)>
-                <h3 class="row-title">"最近開いた本"</h3>
-                <ul class="recent-row">
-                    <For each=move || recent.get() key=Clone::clone children=move |card| view! { <BookCard card=card shelf=shelf /> } />
-                </ul>
+                <div class="recent">
+                    <h3 class="row-title">"最近開いた本"</h3>
+                    <ul class="recent-row">
+                        <For each=move || recent.get() key=Clone::clone children=move |card| view! { <BookCard card=card shelf=shelf /> } />
+                    </ul>
+                </div>
                 <h3 class="row-title">"すべての本"</h3>
             </Show>
             <Show when=move || items.with(Vec::is_empty)>

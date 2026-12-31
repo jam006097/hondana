@@ -18,7 +18,8 @@ cd ~/work/hondana && git pull && bash scripts/deploy-updates.sh
 
 ## 置いたあとに確かめること
 - https://hondana-efk.pages.dev を開くと案内の文だけが出る（本棚の画面が出ない）。
-- 更新ファイルを置いた回は、https://hondana-efk.pages.dev/desktop/latest.json が新しい版を返す。まだ無い回はファイルが無く、アプリは更新の確認に失敗して「更新なし」と同じ扱いになる（今と同じ）。
+- 更新ファイルを置いた回は、https://hondana-efk.pages.dev/desktop/latest.json が新しい版を返す。まだ無い回は、Cloudflare が無いアドレスにも案内ページを返すため、アプリは更新の確認に失敗して「更新なし」と同じ扱いになる（2026-12-31 に Mac で確認。アプリでの動きはコードを読んだ限り）。
+- Cloudflare Pages は置いた回ごとの専用アドレス（`https://<英数字>.hondana-efk.pages.dev`）を残す。古いWeb版を完全に消すには、その回を Cloudflare で削除する（Ki の判断）。
 
 ## 初回だけ（済み）
 1. `npx wrangler@4 login` を実行し、開いたブラウザで Ki 本人が Cloudflare にログインして許可する。`npx wrangler@4 whoami` でログイン済みと出るなら不要。
