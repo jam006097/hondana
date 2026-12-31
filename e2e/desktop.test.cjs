@@ -314,6 +314,53 @@ test('the refresh button reads every store on the shelf and says what changed', 
   assert.equal(app.text('.notice'), '一覧を更新しました（Kindle 新しく1冊）');
 });
 
+async function kindleAndKoboShelf(replies) {
+  const calls = [];
+  const saved = await openApp({ tauri: fakeTauri([], { collect_from_store: ({ store }) => (store === 'kindle' ? kindleBook : koboBook) }) });
+  await saved.click('button.store-collect[data-store="kindle"]');
+  await saved.pause();
+  await saved.click('button.store-collect[data-store="kobo"]');
+  await saved.pause();
+  const app = await openApp({ storage: { 'hondana.library.v1': saved.window.localStorage.getItem('hondana.library.v1') }, tauri: fakeTauri(calls, replies) });
+  return { app, calls };
+}
+
+test('a store that fails after another was updated says which were updated and where it stopped', async () => {
+  const kindleNow = kindlePayload([
+    { asin: 'B000000001', title: '架空の本', authors: ['山田 太郎'] },
+    { asin: 'B000000009', title: '架空の新刊', authors: ['山田 太郎'] },
+  ]);
+  const { app } = await kindleAndKoboShelf({ collect_from_store: ({ store }) => (store === 'kindle' ? kindleNow : Promise.reject('ログインしてください')) });
+  await app.click('button.refresh-list');
+  await app.pause();
+  await app.pause();
+  assert.equal(app.text('.notice'), 'Kindleは更新しました。楽天Koboで止まりました。ログインしてください');
+  assert.ok(app.titles().includes('架空の新刊'));
+});
+
+test('an empty list from a store leaves the books of that store where they are', async () => {
+  const { app } = await kindleAndKoboShelf({ collect_from_store: ({ store }) => (store === 'kindle' ? kindlePayload([]) : koboBook) });
+  const before = [...app.titles()].sort();
+  await app.click('button.refresh-list');
+  await app.pause();
+  await app.pause();
+  assert.deepEqual([...app.titles()].sort(), before);
+  assert.equal(app.text('.notice'), 'Kindleで止まりました。Kindleの一覧が空で届いたので、本棚のKindleの本はそのままにしました。ストアの本棚ページで本が見えるか確かめてください');
+});
+
+test('the refresh button cannot be pressed again while the stores are being read', async () => {
+  let answer;
+  const { app, calls } = await kindleAndKoboShelf({ collect_from_store: () => new Promise((resolve) => (answer = resolve)) });
+  await app.click('button.refresh-list');
+  await app.pause();
+  assert.equal(app.doc.querySelector('button.refresh-list').disabled, true);
+  assert.equal(app.text('.notice'), 'Kindleの本棚を読み込んでいます…');
+  await app.click('button.refresh-list');
+  await app.pause();
+  assert.equal(calls.filter((c) => c.command === 'collect_from_store').length, 1);
+  answer(kindleBook);
+});
+
 test('the refresh button is not offered while the shelf is empty', async () => {
   const app = await openApp({ tauri: fakeTauri([]) });
   assert.equal(app.all('button.refresh-list').length, 0);
@@ -323,7 +370,7 @@ test('a store that cannot be read stops the refresh and says why', async () => {
   const { app } = await desktopWithKindleShelf({ collect_from_store: () => Promise.reject('開いた窓でKindleにログインしてください') });
   await app.click('button.refresh-list');
   await app.pause();
-  assert.equal(app.text('.notice'), '開いた窓でKindleにログインしてください');
+  assert.equal(app.text('.notice'), 'Kindleで止まりました。開いた窓でKindleにログインしてください');
   assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
   assert.equal(app.doc.querySelector('button.refresh-list').disabled, false);
   assert.deepEqual(app.titles(), ['架空の本']);
@@ -435,7 +482,7 @@ test('refreshing brings books read elsewhere to the front', async () => {
   await app.click('button.refresh-list');
   await app.pause();
   assert.deepEqual(app.titles(), ['本2', '本1']);
-  assert.equal(app.text('.notice'), '一覧を更新しました。変わりはありませんでした');
+  assert.equal(app.text('.notice'), '一覧を更新しました。増えた本・なくなった本はありませんでした');
 });
 
 test('a refresh that started before a book was opened does not undo the opening', async () => {

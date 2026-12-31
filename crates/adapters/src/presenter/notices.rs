@@ -104,10 +104,26 @@ impl Refresh {
             .filter_map(|(store, change)| change_text(*change).map(|text| format!("{} {text}", store.label())))
             .collect();
         if named.is_empty() {
-            String::from("一覧を更新しました。変わりはありませんでした")
+            String::from("一覧を更新しました。増えた本・なくなった本はありませんでした")
         } else {
             format!("一覧を更新しました（{}）", named.join("、"))
         }
+    }
+
+    pub fn stopped(store: Store, reason: &str, done: &[(Store, StoreChange)]) -> String {
+        let label = store.label();
+        if done.is_empty() {
+            return format!("{label}で止まりました。{reason}");
+        }
+        let updated: Vec<&str> = done.iter().map(|(updated, _)| updated.label()).collect();
+        format!("{}は更新しました。{label}で止まりました。{reason}", updated.join("・"))
+    }
+
+    pub fn empty_list(store: Store) -> String {
+        let label = store.label();
+        format!(
+            "{label}の一覧が空で届いたので、本棚の{label}の本はそのままにしました。ストアの本棚ページで本が見えるか確かめてください"
+        )
     }
 }
 

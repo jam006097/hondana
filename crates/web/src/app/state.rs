@@ -162,8 +162,9 @@ impl AppState {
                         self.reading.set(false);
                         return;
                     }
-                    Err(problem) => {
-                        self.notice.set(problem);
+                    Err(reason) => {
+                        self.notice
+                            .set(Notice::error(Refresh::stopped(store, &reason, &changes)));
                         self.reading.set(false);
                         return;
                     }
@@ -174,26 +175,27 @@ impl AppState {
         });
     }
 
-    async fn reread(self, store: Store) -> Result<Option<StoreChange>, Notice> {
-        let payload = desktop_bridge::collect_from_store(store_code(store))
-            .await
-            .map_err(Notice::error)?;
+    async fn reread(self, store: Store) -> Result<Option<StoreChange>, String> {
+        let payload = desktop_bridge::collect_from_store(store_code(store)).await?;
         if !self.stores_on_shelf().contains(&store) {
             return Ok(None);
         }
-        let found = parse_from_store(store, &payload).map_err(|error| Notice::error(error.to_string()))?;
+        let found = parse_from_store(store, &payload).map_err(|error| error.to_string())?;
+        if found.holdings.is_empty() {
+            return Err(Refresh::empty_list(store));
+        }
         let change = self
             .repo
             .with_value(|r| preview_import(r, store, &found.holdings))
-            .map_err(|error| Notice::error(error.to_string()))?;
+            .map_err(|error| error.to_string())?;
         let saved = self
             .repo
             .try_update_value(|r| import_holdings(r, store, found.holdings));
         self.refresh();
         match saved {
             Some(Ok(_)) => Ok(Some(change)),
-            Some(Err(error)) => Err(Notice::error(error.to_string())),
-            None => Err(Notice::error(Words::IMPORT_FAILED)),
+            Some(Err(error)) => Err(error.to_string()),
+            None => Err(Words::IMPORT_FAILED.to_owned()),
         }
     }
 
