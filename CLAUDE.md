@@ -64,7 +64,7 @@
 - 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。アプリを閉じてから。書名は出さない）
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
-- 更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で、Ki の確認を取ってから。案内ページは `updates-site/`）
+- 配布ページと更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で、Ki の確認を取ってから。ページは `site-draft/` を `scripts/build-site.sh` が版の情報で埋めて作る。ヘッダーは `updates-site/_headers`）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
 ## 構成
