@@ -23,4 +23,4 @@ file_name=$(sed -n 1p <<<"$manifest")
 mkdir -p "$releases/$version"
 cp "$archive" "$releases/$version/$file_name"
 sed -n 2p <<<"$manifest" > "$releases/latest.json"
-echo "版 $version を $releases に用意しました。公開は scripts/deploy.sh（Web版と一緒に Cloudflare Pages へ）。"
+echo "版 $version を $releases に用意しました。公開は scripts/deploy-updates.sh（Cloudflare Pages へ）。"

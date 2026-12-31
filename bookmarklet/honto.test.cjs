@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { hondanaCollectHonto, hondanaRunHonto } = require('./honto.js');
+const { hondanaCollectHonto, HONDANA_HONTO_SPEC } = require('./honto.js');
 
 function shelfPage(rows) {
   const html = rows
@@ -16,25 +16,8 @@ function shelfPage(rows) {
   return new JSDOM(`<!DOCTYPE html><ul>${html}</ul>`).window.document;
 }
 
-function fakeEnv(document, overrides) {
-  const calls = { posted: [], alerts: [], opened: [] };
-  const env = {
-    hostname: 'honto.jp',
-    pathname: '/my/bookshelf.html',
-    document,
-    open: (url, name) => {
-      calls.opened.push({ url, name });
-      return { postMessage: (text, origin) => calls.posted.push({ text, origin }), close: () => calls.opened.push('closed') };
-    },
-    alert: (message) => calls.alerts.push(message),
-    setInterval: (fn) => {
-      fn();
-      return 1;
-    },
-    clearInterval: () => {},
-    ...overrides,
-  };
-  return { env, calls };
+function fakeEnv(document) {
+  return { env: { hostname: 'honto.jp', pathname: '/my/bookshelf.html', document } };
 }
 
 test('reads every book row on the honto bookshelf list', async () => {
@@ -57,22 +40,9 @@ test('a row without a product link is left out', async () => {
   assert.deepEqual(payload.items, []);
 });
 
-test('sends the list to the app tab from the honto bookshelf', async () => {
-  const { env, calls } = fakeEnv(shelfPage([{ id: '1', title: '本' }]));
-  assert.equal(await hondanaRunHonto('https://hondana.example', env), 'sent');
-  assert.equal(calls.posted[0].origin, 'https://hondana.example');
-  assert.equal(JSON.parse(calls.posted[0].text).items.length, 1);
-});
 
-test('does nothing outside honto', async () => {
-  const { env, calls } = fakeEnv(shelfPage([]), { hostname: 'evil.example' });
-  assert.equal(await hondanaRunHonto('https://hondana.example', env), 'wrong-page');
-  assert.match(calls.alerts[0], /honto/);
-});
-
-test('when no book is on the page, says to open the bookshelf in list view', async () => {
-  const { env, calls } = fakeEnv(shelfPage([]));
-  assert.equal(await hondanaRunHonto('https://hondana.example', env), 'empty');
-  assert.match(calls.alerts[0], /一覧表示/);
-  assert.equal(calls.posted.length, 0);
+test('works only on honto, and says to use the list view when no book is found', () => {
+  assert.equal(HONDANA_HONTO_SPEC.isLibraryPage({ hostname: 'honto.jp' }), true);
+  assert.equal(HONDANA_HONTO_SPEC.isLibraryPage({ hostname: 'evil.example' }), false);
+  assert.match(HONDANA_HONTO_SPEC.emptyPageMessage, /一覧表示/);
 });

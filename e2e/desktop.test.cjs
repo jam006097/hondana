@@ -18,13 +18,7 @@ function fakeTauri(calls, replies = {}) {
 
 const kindleBook = kindlePayload([{ asin: 'B000000001', title: '架空の本', authors: ['山田 太郎'] }]);
 
-test('the web version shows bookmarklets and no login windows', async () => {
-  const app = await openApp();
-  assert.equal(app.all('button.store-login').length, 0);
-  assert.equal(app.all('a.bookmarklet').length, 3);
-});
-
-test('the desktop version offers a login window and a read button per store instead of bookmarklets', async () => {
+test('offers a login window and a read button per store, and no bookmarklets', async () => {
   const app = await openApp({ tauri: fakeTauri([]) });
   assert.equal(app.all('a.bookmarklet').length, 0);
   assert.deepEqual(app.all('button.store-login').map((b) => b.textContent), ['Kindleにログイン', '楽天Koboにログイン', 'hontoにログイン']);

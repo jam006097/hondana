@@ -4,18 +4,17 @@
 
 ## 目的
 - KindleとKoboに分かれた電子書籍を、1つの本棚に整列して表示し直す**ビューアプリ**。データ収集アプリではない。読むのは各ストアの公式アプリ・リーダー。
-- 形は2つ。Web版（ブックマークレット、https://hondana-efk.pages.dev）と、デスクトップ版（Tauri、アプリ内の窓でストアにログインして公式の本棚ページから読む。`docs/desktop.md`）。Web版は消さない。
+- 形はデスクトップ版（Tauri、アプリ内の窓でストアにログインして公式の本棚ページから読む。`docs/desktop.md`）だけ。Web版は 2026-12-31 にやめた（ADR-0018）。Cloudflare Pages はデスクトップ版の更新ファイル置き場としてだけ使う。
 - この開発は「AIがクラウド中心で、人の手をできるだけ介さずに開発するとどうなるか」の実験でもある。人の手が要った場面・詰まった点は `docs/experiment-log.md` に1行ずつ残す。
 
 ## 変えない方針（ADRで決定済み）
 - パスワード・ログイン情報・個人情報は一切扱わない、保存しない（ADR-0002）。
-- サーバーを持たない静的サイト。Cloudflare Pages の無料枠だけで運用する（ADR-0002）。
-- 本の一覧はブラウザの外へ送らない。端末内保存は利用者がオンにした時だけ（ADR-0004）。
+- サーバーを持たない。更新ファイルは Cloudflare Pages の無料枠に置く（ADR-0002・0018）。
+- 本の一覧はこのパソコンの外へ送らない。
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
-- Web版の取り込みはブックマークレットで、利用者自身の本棚ページから利用者自身のブラウザへ渡す（ADR-0003）。
 - デスクトップ版はストアごとの窓で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限も常駐のスクリプトも与えない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
-- デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。Web版の保存は初期値オフのまま（ADR-0004）。
+- デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 - 名前は「電子書籍まとめ本棚」（`presenter::APP_NAME`）。見た目はシンプルな白いカードと差し色1色。迷いそうな所には「？」（`HelpTopic`）を置き、説明は160字以内（ADR-0012）。
 - 本棚は最近開いた順で始める（ADR-0014）。デスクトップ版は本をアプリ内の窓ですぐ開き、新しく買った本は裏で確かめて「反映しますか？」と聞いてから保存する（ADR-0015）。
@@ -37,32 +36,31 @@
 - 製品コードで `#[allow]` / `#[expect]` を書かない（検出）。テストの補助関数の `unwrap` だけ許可。
 - clippy pedantic と unwrap/expect/panic/indexing 禁止を deny（Cargo.toml の workspace.lints）。
 - 不正な状態は型で作れなくする（Title, HttpsUrl, Percent などの newtype、空にならない ShelfEntry）。
-- 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ブックマークレットは同じオリジンへの取得だけ。 例外はデスクトップ版の更新確認1か所だけ（ADR-0009、Tauri の updater 経由）。
+- 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ストアの窓で動かす JS は同じオリジンへの取得だけ。例外はデスクトップ版の更新確認1か所だけ（ADR-0009、Tauri の updater 経由）。
 - 外から来たURLは https とホストの許可リストで検証してから画面に出す。許可リストは domain の `Store` にあり、`Holding` は公式ページ以外へのリンクでは作れない。
-- ブックマークレットは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない。`postMessage` の送り先に `*` を使わない（検出）。
+- ストアの窓で動かす JS（`bookmarklet/`）は外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（検出）。
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
 
 ## セキュリティの更新（ADR-0009）
 - Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する（無料枠を守るため、Actions で全テストは回さない）。
 - Dependabot のプルリクエストを取り込む時は、ブランチを取ってきて `bash scripts/verify.sh` が「すべて緑」になってからマージする。赤なら直すか、理由を書いて閉じる。
-- 取り込んだら、Web版は Mac から `scripts/deploy.sh` で公開し直す（公開は Ki の確認を取ってから）。
 - ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない（検出）。
-- デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → Ki の確認を取って `scripts/deploy.sh`。
+- デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → Ki の確認を取って `scripts/deploy-updates.sh`。
 - 更新の署名の秘密鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけ。リポジトリ・共有フォルダ・会話に出さない（検出）。公開鍵は `crates/desktop/updater.pub`。
 
 ## 開発環境（ADR-0010）
 - 開発（ビルド・整形・lint・テスト・コミット前の検査）は、クラウドと同じ Ubuntu 24.04 の Docker の中で行う。Mac では `bash scripts/docker.sh <コマンド>`（例: `bash scripts/docker.sh cargo test -p hondana-domain`）。手順は `docs/docker.md`。
 - `scripts/verify.sh` とコミット前フックは、Mac で実行しても自動で Docker の中で動く。スクリプトは Linux（GNU）の書き方でよく、Mac 用の書き分けはしない。
-- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、公開（`deploy.sh`）、git の push だけ。
+- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、公開（`deploy-updates.sh`）、git の push だけ。
 - Docker に見せるのは hondana のフォルダだけ。`~/.tauri`（署名の秘密鍵）は渡さない。
 
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
-- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ブックマークレット, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
+- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ストアの窓のJS, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
-- 配布物を作る: `bash scripts/build.sh`（`$HOME/.hondana-dist` に出力。共有フォルダ上では Trunk が書き込めないため。CSPのハッシュも自動で入れる）
+- 更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で、Ki の確認を取ってから。案内ページは `updates-site/`）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
 ## 構成
@@ -70,9 +68,9 @@
 - 本とシリーズをどう1つにまとめるかの要件と言葉は `docs/domain/shelf-grouping.md`。まとめ方を変える時は、先にこの文書の決まりを直し、その決まりのテストを書いてから実装する（文書が指すテストが無いと検査が落ちる）。
 - `crates/testkit`: テスト専用の本のビルダー。
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
-- `crates/adapters`: 受け渡しJSONの解析、送り元オリジンの検証、保存用JSON、presenter（画面用の文言とモデル）。
-- `crates/web`: Leptos（CSR）の画面と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。デスクトップで動く時だけ `desktop_bridge.rs` が Tauri を呼ぶ。
+- `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル）。
+- `crates/web`: デスクトップ版の画面（Leptos、CSR）と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。`desktop_bridge.rs` が Tauri を呼ぶ。
 - `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
 - `crates/adapters/src/desktop.rs`: ストアの窓で動かす JS の組み立てと、結果の読み取り（`read_probe`）。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.cjs` が jsdom で実行して確かめる。
-- `bookmarklet/`: ストアのページ上で動く小さなJS（Node のテスト付き）。`common.js` が共通部分、`kindle.js` / `kobo.js` が各ストアの一覧の読み方、`desktop.js` がデスクトップ版の窓で結果を置く部分。
+- `bookmarklet/`: デスクトップ版のストアの窓で動く小さなJS（Node のテスト付き。名前は Web版の名残）。`common.js` が共通部分、`kindle.js` / `kobo.js` / `honto.js` が各ストアの一覧の読み方、`desktop.js` が結果を置く部分。
 - `e2e/`: ビルドした画面を jsdom で動かす画面テスト。

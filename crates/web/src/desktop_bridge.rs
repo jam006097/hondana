@@ -26,10 +26,6 @@ fn invoke_function() -> Option<Function> {
     property(&core, "invoke")?.dyn_into::<Function>().ok()
 }
 
-pub fn is_desktop() -> bool {
-    invoke_function().is_some()
-}
-
 fn one_argument(name: &str, value: &str) -> Object {
     let args = Object::new();
     let _set = Reflect::set(&args, &JsValue::from_str(name), &JsValue::from_str(value));

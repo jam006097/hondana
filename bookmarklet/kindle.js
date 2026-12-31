@@ -1,7 +1,3 @@
-if (typeof module !== 'undefined') {
-  globalThis.hondanaRunWith = require('./common.js').hondanaRunWith;
-}
-
 const HONDANA_KINDLE_HOST = 'read.amazon.co.jp';
 const HONDANA_KINDLE_PAGE_SIZE = 50;
 const HONDANA_KINDLE_MAX_PAGES = 400;
@@ -43,14 +39,9 @@ async function hondanaCollectKindle(env) {
 
 const HONDANA_KINDLE_SPEC = {
   isLibraryPage: (env) => env.hostname === HONDANA_KINDLE_HOST,
-  wrongPageMessage: 'Kindleの本棚ページ（https://read.amazon.co.jp）で押してください',
   collect: hondanaCollectKindle,
 };
 
-function hondanaRunKindle(appOrigin, env) {
-  return hondanaRunWith(appOrigin, env, HONDANA_KINDLE_SPEC);
-}
-
 if (typeof module !== 'undefined') {
-  module.exports = { hondanaRunKindle, hondanaCollectKindle, HONDANA_KINDLE_SPEC };
+  module.exports = { hondanaCollectKindle, HONDANA_KINDLE_SPEC };
 }

@@ -44,9 +44,18 @@ async function openApp(options = {}) {
     scrolls.push('.' + this.classList[this.classList.length - 1]);
   };
   Object.defineProperty(window, 'scrollY', { value: 0, writable: true });
-  if (options.tauri) {
-    window.__TAURI__ = options.tauri(window);
-  }
+  const invokes = [];
+  const replies = {};
+  window.__TAURI__ = options.tauri
+    ? options.tauri(window)
+    : {
+      core: {
+        invoke: async (command, args) => {
+          invokes.push({ command, args });
+          return replies[command] ?? null;
+        },
+      },
+    };
   if (options.storage) {
     Object.entries(options.storage).forEach(([key, value]) => window.localStorage.setItem(key, value));
   }
@@ -65,9 +74,11 @@ async function openApp(options = {}) {
     timers,
     text: (selector) => (doc.querySelector(selector) || { textContent: '' }).textContent.trim(),
     all: (selector) => [...doc.querySelectorAll(selector)],
-    async post(origin, data) {
-      window.dispatchEvent(new window.MessageEvent('message', { origin, data }));
-      await settle(window);
+    invokes,
+    async collect(store, data) {
+      replies.collect_from_store = data;
+      doc.querySelector(`button.store-collect[data-store="${store}"]`).click();
+      await pause(window);
     },
     async input(selector, value) {
       const el = doc.querySelector(selector);

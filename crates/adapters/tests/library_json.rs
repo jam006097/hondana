@@ -80,27 +80,13 @@ fn storage_errors_explain_themselves() {
 }
 
 #[test]
-fn the_web_version_saves_nothing_until_asked() {
-    use hondana_adapters::persists_by_choice;
-    assert!(!persists_by_choice(None, false));
-    assert!(persists_by_choice(Some("1"), false));
-    assert!(!persists_by_choice(Some("0"), false));
-}
-
-#[test]
-fn the_desktop_version_keeps_the_shelf_unless_turned_off() {
-    use hondana_adapters::persists_by_choice;
-    assert!(persists_by_choice(None, true));
-    assert!(persists_by_choice(Some("1"), true));
-    assert!(!persists_by_choice(Some("0"), true));
-    assert!(persists_by_choice(Some("other"), true));
-}
-
-#[test]
-fn turning_saving_off_is_remembered_only_where_saving_is_the_default() {
-    use hondana_adapters::opt_out_marker;
-    assert_eq!(opt_out_marker(false), None);
-    assert_eq!(opt_out_marker(true), Some("0"));
+fn the_shelf_is_kept_unless_turned_off() {
+    use hondana_adapters::{PERSIST_OFF, PERSIST_ON, persists_by_choice};
+    assert!(persists_by_choice(None));
+    assert!(persists_by_choice(Some(PERSIST_ON)));
+    assert!(!persists_by_choice(Some(PERSIST_OFF)));
+    assert!(persists_by_choice(Some("other")));
+    assert_eq!((PERSIST_ON, PERSIST_OFF), ("1", "0"));
 }
 
 #[test]

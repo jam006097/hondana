@@ -22,7 +22,6 @@ pub enum ImportError {
     UnknownFormat,
     UnsupportedVersion,
     UnknownStore,
-    UntrustedOrigin,
     OriginMismatch,
 }
 
@@ -31,9 +30,8 @@ impl core::fmt::Display for ImportError {
         let message = match self {
             Self::InvalidJson => "JSONとして読めませんでした",
             Self::UnknownFormat => "このアプリ用の取り込みデータではありません",
-            Self::UnsupportedVersion => "取り込みデータの版が違います。ブックマークレットを入れ直してください",
+            Self::UnsupportedVersion => "取り込みデータの版が違います。アプリを最新にしてください",
             Self::UnknownStore => "対応していないストアです",
-            Self::UntrustedOrigin => "KindleかKoboのページ以外から届いたデータは受け取りません",
             Self::OriginMismatch => "送り元のページとデータのストアが一致しません",
         };
         f.write_str(message)
@@ -118,11 +116,6 @@ pub fn store_for_origin(origin: &str) -> Option<Store> {
         HONTO_ORIGIN => Some(Store::Honto),
         _ => None,
     }
-}
-
-pub fn parse_message(origin: &str, json: &str) -> Result<ImportResult, ImportError> {
-    let sender = store_for_origin(origin).ok_or(ImportError::UntrustedOrigin)?;
-    parse_from_store(sender, json)
 }
 
 pub fn parse_from_store(store: Store, json: &str) -> Result<ImportResult, ImportError> {

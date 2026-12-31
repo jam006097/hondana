@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-use hondana_adapters::{ImportError, parse_import, parse_message, store_for_origin};
+use hondana_adapters::{ImportError, parse_from_store, parse_import, store_for_origin};
 use hondana_domain::Store;
 
 fn kindle_payload(items: &str) -> String {
@@ -136,23 +136,10 @@ fn only_store_origins_are_trusted() {
 }
 
 #[test]
-fn message_must_come_from_the_store_it_claims() {
+fn a_list_must_come_from_the_store_it_claims() {
     let json = kindle_payload(r#"{"asin":"B07ABCDEF1","title":"本"}"#);
-    assert_eq!(
-        parse_message("https://read.amazon.co.jp", &json)
-            .unwrap()
-            .holdings
-            .len(),
-        1
-    );
-    assert_eq!(
-        parse_message("https://books.rakuten.co.jp", &json),
-        Err(ImportError::OriginMismatch)
-    );
-    assert_eq!(
-        parse_message("https://evil.example", &json),
-        Err(ImportError::UntrustedOrigin)
-    );
+    assert_eq!(parse_from_store(Store::Kindle, &json).unwrap().holdings.len(), 1);
+    assert_eq!(parse_from_store(Store::Kobo, &json), Err(ImportError::OriginMismatch));
 }
 
 #[test]
@@ -216,11 +203,7 @@ fn import_errors_tell_the_user_what_to_do() {
     assert_eq!(ImportError::InvalidJson.to_string(), "JSONとして読めませんでした");
     assert_eq!(
         ImportError::UnsupportedVersion.to_string(),
-        "取り込みデータの版が違います。ブックマークレットを入れ直してください"
-    );
-    assert_eq!(
-        ImportError::UntrustedOrigin.to_string(),
-        "KindleかKoboのページ以外から届いたデータは受け取りません"
+        "取り込みデータの版が違います。アプリを最新にしてください"
     );
     assert_eq!(
         ImportError::OriginMismatch.to_string(),
@@ -265,7 +248,7 @@ fn honto_lists_come_only_from_honto_and_open_the_honto_bookshelf() {
         {"id":"12345678","title":"架空の本 1","authors":"山田 太郎／佐藤 花子","coverUrl":"https://image.honto.jp/item/1/a.jpg"},
         {"id":"not-a-number","title":"変な本"},
         {"id":"87654321","title":"表紙が外の本","coverUrl":"https://evil.example/x.jpg"}]}"#;
-    let result = parse_message("https://honto.jp", json).unwrap();
+    let result = parse_from_store(Store::Honto, json).unwrap();
     assert_eq!(result.store, Store::Honto);
     assert_eq!(result.skipped, 1);
     let first = result.holdings.first().unwrap();
@@ -282,8 +265,5 @@ fn honto_lists_come_only_from_honto_and_open_the_honto_bookshelf() {
         result.holdings.get(1).and_then(hondana_domain::Holding::cover_url),
         None
     );
-    assert_eq!(
-        parse_message("https://books.rakuten.co.jp", json),
-        Err(ImportError::OriginMismatch)
-    );
+    assert_eq!(parse_from_store(Store::Kobo, json), Err(ImportError::OriginMismatch));
 }

@@ -15,7 +15,7 @@ find_bindgen() {
 }
 bindgen=$(find_bindgen)
 if [ -z "$bindgen" ]; then
-  bash scripts/build.sh >/dev/null
+  bash scripts/build-desktop-frontend.sh >/dev/null
   bindgen=$(find_bindgen)
 fi
 [ -n "$bindgen" ] || { echo "wasm-bindgen $version を用意できませんでした"; exit 1; }

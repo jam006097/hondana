@@ -21,7 +21,7 @@ test(`${MANY}冊を並べる・探すのが遅くなっていない（jsdom で�
   const app = await openApp();
   await app.choose('select.grouping', 'none');
   const shownAt = performance.now();
-  await app.post('https://read.amazon.co.jp', manyBooks());
+  await app.collect('kindle', manyBooks());
   const showMs = performance.now() - shownAt;
   assert.equal(app.all('.book').length, MANY);
   const searchAt = performance.now();
@@ -35,7 +35,7 @@ test(`${MANY}冊を並べる・探すのが遅くなっていない（jsdom で�
 
 test('covers are fetched lazily and decoded off the main thread', async () => {
   const app = await openApp();
-  await app.post('https://read.amazon.co.jp', manyBooks());
+  await app.collect('kindle', manyBooks());
   const cover = app.doc.querySelector('img.cover');
   assert.equal(cover.getAttribute('loading'), 'lazy');
   assert.equal(cover.getAttribute('decoding'), 'async');

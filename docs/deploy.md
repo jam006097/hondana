@@ -1,22 +1,25 @@
-# 公開手順（Cloudflare Pages、Ki の Mac で）
+# 更新ファイルの公開手順（Cloudflare Pages、Ki の Mac で）
 
-公開先: https://hondana-efk.pages.dev （2026-12-30 に初回公開）
+Web版は 2026-12-31 にやめた（[ADR-0018](adr/0018-desktop-only.md)）。Cloudflare Pages のプロジェクト `hondana`（https://hondana-efk.pages.dev）は、デスクトップ版の更新確認が見る `/desktop/latest.json` と更新ファイルを置くためだけに残す。プロジェクトを消すと、入っているアプリが更新を確かめられなくなる。
 
 決定: 2026-12-30 Ki が「Mac のセッションで置く」を選択。APIトークンはリポジトリにもクラウドのセッションにも置かない。
 
-## 初回だけ
-1. Rust と Trunk を入れる: `rustup target add wasm32-unknown-unknown`、`cargo install --locked trunk`
-2. `git clone https://github.com/jam006097/hondana ~/work/hondana`
-3. `npx wrangler@4 login` を実行し、開いたブラウザで Ki 本人が Cloudflare にログインして許可する。`npx wrangler@4 whoami` でログイン済みと出るなら不要。
-4. プロジェクトを作る: `npx wrangler@4 pages project create hondana --production-branch main`。AIエージェントから実行すると Workers に振り替えられるので、このコマンドにだけ `--force` を付ける（従来の Pages に作る指定）。2026-12-30 に作成済み。
+## 置くもの
+- `updates-site/index.html`: 「デスクトップ版だけになりました」という短い案内。
+- `updates-site/_headers`: 案内ページを検索に出さない設定と、何も読み込ませない CSP。
+- `~/.hondana-releases/desktop/`: `scripts/release-desktop.sh` が作った更新ファイルと `latest.json`。まだ無ければ案内だけを置く。
 
-## 毎回
+## 毎回（Ki の確認を取ってから）
 ```sh
-cd ~/work/hondana && git pull && bash scripts/deploy.sh
+cd ~/work/hondana && git pull && bash scripts/deploy-updates.sh
 ```
 
-`scripts/deploy.sh` は、未コミットの変更がないこと → `verify.sh` がすべて緑 → ビルド → CSP のハッシュ確認、の順に確かめてから `wrangler pages deploy` で置く。プロジェクトがないと止まるので、初回の手順4で先に作っておく。wrangler が最後に表示する `https://<英数字>.hondana-efk.pages.dev` はその回だけの確認用で、公開先は上の URL。
+`scripts/deploy-updates.sh` は、未コミットの変更がないことを確かめ、上のものを1つのフォルダにまとめて `wrangler pages deploy` で置く。置くたびにサイトの中身はまるごと入れ替わるので、Web版の画面はここで消える。
 
 ## 置いたあとに確かめること
-- アプリのURLを開き、レスポンスヘッダーに `Content-Security-Policy` が付いていること。
-- Kindle の本棚ページと Kobo のライブラリページで、それぞれのブックマークレットを押して一覧が届くこと（Ki のログインが要る）。
+- https://hondana-efk.pages.dev を開くと案内の文だけが出る（本棚の画面が出ない）。
+- 更新ファイルを置いた回は、https://hondana-efk.pages.dev/desktop/latest.json が新しい版を返す。まだ無い回はファイルが無く、アプリは更新の確認に失敗して「更新なし」と同じ扱いになる（今と同じ）。
+
+## 初回だけ（済み）
+1. `npx wrangler@4 login` を実行し、開いたブラウザで Ki 本人が Cloudflare にログインして許可する。`npx wrangler@4 whoami` でログイン済みと出るなら不要。
+2. プロジェクト `hondana` は 2026-12-30 に作成済み。

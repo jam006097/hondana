@@ -1,11 +1,9 @@
 use hondana_adapters::{
-    InMemoryRepository, PERSIST_ON, library_from_json, library_to_json, opt_out_marker, persists_by_choice,
+    InMemoryRepository, PERSIST_OFF, PERSIST_ON, library_from_json, library_to_json, persists_by_choice,
 };
 use hondana_application::{LibraryRepository, RepositoryError};
 use hondana_domain::Library;
 use web_sys::Storage;
-
-use crate::desktop_bridge;
 
 const LIBRARY_KEY: &str = "hondana.library.v1";
 const PERSIST_KEY: &str = "hondana.persist";
@@ -30,7 +28,7 @@ pub struct BrowserRepository {
 
 impl BrowserRepository {
     pub fn open() -> Self {
-        let persist = persists_by_choice(read(PERSIST_KEY).as_deref(), desktop_bridge::is_desktop());
+        let persist = persists_by_choice(read(PERSIST_KEY).as_deref());
         let saved = if persist {
             read(LIBRARY_KEY).and_then(|json| library_from_json(&json).ok())
         } else {
@@ -55,11 +53,7 @@ impl BrowserRepository {
                 .map_err(|_| write_error())?;
         } else {
             storage.remove_item(LIBRARY_KEY).map_err(|_| write_error())?;
-            match opt_out_marker(desktop_bridge::is_desktop()) {
-                Some(marker) => storage.set_item(PERSIST_KEY, marker),
-                None => storage.remove_item(PERSIST_KEY),
-            }
-            .map_err(|_| write_error())?;
+            storage.set_item(PERSIST_KEY, PERSIST_OFF).map_err(|_| write_error())?;
         }
         self.persist = on;
         Ok(())

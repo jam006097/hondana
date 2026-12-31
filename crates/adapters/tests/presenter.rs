@@ -1,8 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::presenter::{
-    Bookmarklet, StoreWindow, bookmarklet_program, card_model, counts_text, import_message, sort_from_value,
-    store_from_value,
+    StoreWindow, card_model, counts_text, import_message, sort_from_value, store_from_value,
 };
 use hondana_domain::{Holding, Library, SortKey, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
@@ -64,28 +63,6 @@ fn select_values_map_to_query_parts() {
 }
 
 #[test]
-fn bookmarklet_program_embeds_origin_as_a_safe_js_string() {
-    let program = bookmarklet_program(Bookmarklet::Kindle, "function x(){}", "https://a.example/\u{2028}\"x");
-    assert!(program.starts_with("(()=>{function x(){}\n"));
-    assert!(program.ends_with("hondanaRunKindle(\"https://a.example/\\u2028\\\"x\", hondanaBrowserEnv());})()"));
-}
-
-#[test]
-fn kobo_bookmarklet_calls_the_kobo_runner() {
-    let program = bookmarklet_program(Bookmarklet::Kobo, "", "https://a.example");
-    assert!(program.ends_with("hondanaRunKobo(\"https://a.example\", hondanaBrowserEnv());})()"));
-}
-
-#[test]
-fn bookmarklet_labels_name_the_store() {
-    assert_eq!(Bookmarklet::Kindle.label(), "Kindleの本棚を取り込む");
-    assert_eq!(Bookmarklet::Kobo.label(), "楽天Koboの本棚を取り込む");
-    assert_eq!(Bookmarklet::Honto.label(), "hontoの本棚を取り込む");
-    let program = bookmarklet_program(Bookmarklet::Honto, "", "https://a.example");
-    assert!(program.ends_with("hondanaRunHonto(\"https://a.example\", hondanaBrowserEnv());})()"));
-}
-
-#[test]
 fn login_window_wording_names_the_store() {
     assert_eq!(StoreWindow::login_label(Store::Kindle), "Kindleにログイン");
     assert_eq!(StoreWindow::login_label(Store::Kobo), "楽天Koboにログイン");
@@ -111,13 +88,9 @@ fn login_window_wording_names_the_store() {
 
 #[test]
 fn the_saving_switch_says_when_the_shelf_disappears() {
-    use hondana_adapters::presenter::persist_label;
+    use hondana_adapters::presenter::PERSIST_LABEL;
     assert_eq!(
-        persist_label(false),
-        "この端末に保存する（オフならタブを閉じると消えます）"
-    );
-    assert_eq!(
-        persist_label(true),
+        PERSIST_LABEL,
         "このパソコンに保存する（オフならアプリを閉じると消えます）"
     );
 }
@@ -126,12 +99,8 @@ fn the_saving_switch_says_when_the_shelf_disappears() {
 fn an_empty_shelf_says_how_to_fill_it() {
     use hondana_adapters::presenter::empty_shelf_message;
     assert_eq!(
-        empty_shelf_message(true, false),
+        empty_shelf_message(false),
         "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。"
-    );
-    assert_eq!(
-        empty_shelf_message(false, false),
-        "まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。"
     );
 }
 
@@ -139,10 +108,9 @@ fn an_empty_shelf_says_how_to_fill_it() {
 fn a_search_with_no_match_says_so() {
     use hondana_adapters::presenter::empty_shelf_message;
     assert_eq!(
-        empty_shelf_message(true, true),
+        empty_shelf_message(true),
         "条件に合う本がありません。検索語や絞り込みを変えてください。"
     );
-    assert_eq!(empty_shelf_message(false, true), empty_shelf_message(true, true));
 }
 
 #[test]
@@ -168,13 +136,9 @@ fn clearing_the_shelf_asks_for_a_second_press() {
 
 #[test]
 fn the_privacy_line_names_where_the_list_stays() {
-    use hondana_adapters::presenter::privacy_line;
+    use hondana_adapters::presenter::PRIVACY_LINE;
     assert_eq!(
-        privacy_line(false),
-        "ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"
-    );
-    assert_eq!(
-        privacy_line(true),
+        PRIVACY_LINE,
         "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。"
     );
 }
@@ -395,29 +359,24 @@ fn the_app_is_called_by_what_it_does() {
 }
 
 #[test]
-fn every_question_mark_has_a_title_and_an_answer_for_both_versions() {
+fn every_question_mark_has_a_short_title_and_answer() {
     use hondana_adapters::presenter::HelpTopic;
     for topic in HelpTopic::ALL {
-        for desktop in [false, true] {
-            let help = topic.help(desktop);
-            assert!(!help.title.is_empty(), "{topic:?}");
-            assert!(help.body.chars().count() >= 20, "{topic:?}");
-            assert!(help.body.chars().count() <= 160, "{topic:?} は短く: {}", help.body);
-        }
+        let help = topic.help();
+        assert!(!help.title.is_empty(), "{topic:?}");
+        assert!(help.body.chars().count() >= 20, "{topic:?}");
+        assert!(help.body.chars().count() <= 160, "{topic:?} は短く: {}", help.body);
         assert!(topic.button_label().starts_with('「'), "{topic:?}");
         assert!(topic.button_label().ends_with("」の説明"), "{topic:?}");
     }
 }
 
 #[test]
-fn help_speaks_about_the_version_in_use() {
+fn help_speaks_about_the_desktop_app() {
     use hondana_adapters::presenter::HelpTopic;
-    assert!(HelpTopic::Import.help(false).body.contains("ブックマーク"));
-    assert!(HelpTopic::Import.help(true).body.contains("読み込む"));
-    assert!(HelpTopic::Saving.help(false).body.contains("ブラウザ"));
-    assert!(HelpTopic::Saving.help(true).body.contains("パソコン"));
-    assert!(HelpTopic::Privacy.help(true).body.contains("ログイン情報"));
-    assert!(HelpTopic::Privacy.help(false).body.contains("ログイン情報"));
+    assert!(HelpTopic::Import.help().body.contains("読み込む"));
+    assert!(HelpTopic::Saving.help().body.contains("パソコン"));
+    assert!(HelpTopic::Privacy.help().body.contains("ログイン情報"));
 }
 
 #[test]
@@ -497,14 +456,10 @@ fn a_quiet_check_asks_before_changing_the_shelf() {
 
 #[test]
 fn the_import_area_says_new_purchases_need_another_read() {
-    use hondana_adapters::presenter::refresh_hint;
+    use hondana_adapters::presenter::REFRESH_HINT;
     assert_eq!(
-        refresh_hint(true),
+        REFRESH_HINT,
         "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。"
-    );
-    assert_eq!(
-        refresh_hint(false),
-        "新しく買った本は、もう一度ストアのページでブックマークを押すと加わります。"
     );
 }
 
@@ -626,7 +581,7 @@ fn exactly_five_missing_volumes_are_all_named() {
 fn a_question_mark_is_named_after_what_it_explains() {
     use hondana_adapters::presenter::HelpTopic;
     assert_eq!(HelpTopic::Grouping.button_label(), "「まとめ方」の説明");
-    assert_eq!(HelpTopic::Saving.help(true).title, "保存");
+    assert_eq!(HelpTopic::Saving.help().title, "保存");
 }
 
 #[test]

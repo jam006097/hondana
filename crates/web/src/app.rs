@@ -2,21 +2,19 @@ use std::time::Duration;
 
 use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
-    APP_NAME, BookCardModel, Bookmarklet, BundleModel, GROUPING_CHOICES, HelpTopic, LinkModel, NewBooks, Notice,
-    SORT_CHOICES, ShelfItemModel, StoreWindow, UpdateNotice, clear_button_label, counts_text, empty_shelf_message,
-    find_bundle, grouping_from_value, import_message, persist_label, privacy_line, recent_row, refresh_hint,
-    shelf_item_model, shown_books, sort_from_value, store_filters,
+    APP_NAME, BookCardModel, BundleModel, GROUPING_CHOICES, HelpTopic, LinkModel, NewBooks, Notice, PERSIST_LABEL,
+    PRIVACY_LINE, REFRESH_HINT, SORT_CHOICES, ShelfItemModel, StoreWindow, UpdateNotice, clear_button_label,
+    counts_text, empty_shelf_message, find_bundle, grouping_from_value, import_message, recent_row, shelf_item_model,
+    shown_books, sort_from_value, store_filters,
 };
-use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
+use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{clear_library, import_holdings, preview_import, view_groups, view_shelf};
 use hondana_domain::{Grouping, Library, SortKey, Store, ViewQuery};
 use leptos::ev;
 use leptos::html;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use web_sys::HtmlInputElement;
 
-use crate::bookmarklet;
 use crate::desktop_bridge;
 use crate::device_storage::BrowserRepository;
 use hondana_application::LibraryRepository;
@@ -196,22 +194,7 @@ impl AppState {
     }
 }
 
-fn app_origin() -> String {
-    window().location().origin().unwrap_or_default()
-}
-
-fn is_import_mode() -> bool {
-    window().location().hash().is_ok_and(|h| h == "#import")
-}
-
-fn is_developer_mode() -> bool {
-    window().location().hash().is_ok_and(|h| h == "#developer")
-}
-
 fn start_desktop_helpers(shelf: AppState) {
-    if !desktop_bridge::is_desktop() {
-        return;
-    }
     set_timeout(
         move || {
             if shelf.stores_on_shelf().contains(&Store::Kobo) {
@@ -229,29 +212,13 @@ pub fn App() -> impl IntoView {
     let shelf = AppState {
         repo: StoredValue::new_local(BrowserRepository::open()),
         revision: RwSignal::new(0),
-        notice: RwSignal::new(if is_import_mode() {
-            Notice::info("ストアのページから一覧が届くのを待っています…")
-        } else {
-            Notice::default()
-        }),
+        notice: RwSignal::new(Notice::default()),
         reading: RwSignal::new(false),
         opening: RwSignal::new(Notice::default()),
         opening_busy: RwSignal::new(false),
         help: RwSignal::new(None),
         pending: RwSignal::new(None),
     };
-    let last_message = StoredValue::new_local((String::new(), String::new()));
-    let handle = window_event_listener(ev::message, move |event| {
-        let Some(text) = event.data().as_string() else { return };
-        let received = (event.origin(), text);
-        if last_message.with_value(|last| *last == received) {
-            return;
-        }
-        last_message.set_value(received.clone());
-        let (origin, payload) = received;
-        shelf.apply(parse_message(&origin, &payload));
-    });
-    on_cleanup(move || handle.remove());
     let escape = window_event_listener(ev::keydown, move |event| {
         if event.key() == "Escape" {
             shelf.help.set(None);
@@ -279,7 +246,7 @@ pub fn App() -> impl IntoView {
             <SettingsPanel shelf=shelf />
         </main>
         <footer class="site-footer">
-            <p>{privacy_line(desktop_bridge::is_desktop())}</p>
+            <p>{PRIVACY_LINE}</p>
             <p>"KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。"</p>
             <p><a class="licenses" href="licenses.html">"使っているオープンソースのライセンス"</a></p>
         </footer>
@@ -288,7 +255,7 @@ pub fn App() -> impl IntoView {
 
 #[component]
 fn Help(shelf: AppState, topic: HelpTopic) -> impl IntoView {
-    let text = topic.help(desktop_bridge::is_desktop());
+    let text = topic.help();
     let open = move || shelf.help.get() == Some(topic);
     view! {
         <span class="help">
@@ -317,9 +284,7 @@ fn Help(shelf: AppState, topic: HelpTopic) -> impl IntoView {
 fn UpdateBanner(shelf: AppState) -> impl IntoView {
     let available = RwSignal::new(None::<String>);
     let installing = RwSignal::new(false);
-    if desktop_bridge::is_desktop() {
-        spawn_local(async move { available.set(desktop_bridge::check_for_update().await) });
-    }
+    spawn_local(async move { available.set(desktop_bridge::check_for_update().await) });
     let install = move |_| {
         installing.set(true);
         shelf.notice.set(Notice::info(UpdateNotice::INSTALLING));
@@ -363,12 +328,6 @@ fn NewBooksBanner(shelf: AppState) -> impl IntoView {
 
 #[component]
 fn ImportPanel(shelf: AppState) -> impl IntoView {
-    let desktop = desktop_bridge::is_desktop();
-    let origin = app_origin();
-    let bookmarklets = Bookmarklet::ALL
-        .into_iter()
-        .map(|kind| view! { <a class="bookmarklet" href=bookmarklet::href(kind, &origin)>{kind.label()}</a> })
-        .collect_view();
     let store_tiles = Store::ALL
         .into_iter()
         .map(|store| {
@@ -391,42 +350,20 @@ fn ImportPanel(shelf: AppState) -> impl IntoView {
         })
         .collect_view();
     let fold_open = move || !shelf.has_books();
-    let source_steps = if desktop {
-        view! {
-            <div class="store-tiles">{store_tiles}</div>
-            <details class="how-to" prop:open=fold_open>
-                <summary>"使い方"</summary>
-                <p>"「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。"</p>
-            </details>
-        }
-        .into_any()
-    } else {
-        view! {
-            <details class="how-to" prop:open=fold_open>
-                <summary>"取り込み方"</summary>
-                <ol class="steps">
-                    <li>
-                        <span>"使うストアのボタンを、ブックマークバーへドラッグして登録します。"</span>
-                        <span class="bookmarklets">{bookmarklets}</span>
-                    </li>
-                    <li>"Kindleの本棚ページ（read.amazon.co.jp）か、楽天Koboのライブラリページにいつも通りログインして開きます。"</li>
-                    <li>"登録したブックマークを押すと、このアプリのタブに一覧が届きます。"</li>
-                </ol>
-            </details>
-        }
-        .into_any()
-    };
 
     view! {
         <section class="card import">
             <div class="card-head">
                 <h2>"本棚を読み込む"</h2>
                 <Help shelf=shelf topic=HelpTopic::Import />
-                {desktop.then(|| view! { <Help shelf=shelf topic=HelpTopic::Login /> })}
+                <Help shelf=shelf topic=HelpTopic::Login />
             </div>
-            {source_steps}
-            <p class="refresh-hint">{refresh_hint(desktop)}</p>
-            {is_developer_mode().then(|| view! { <PasteImport shelf=shelf /> })}
+            <div class="store-tiles">{store_tiles}</div>
+            <details class="how-to" prop:open=fold_open>
+                <summary>"使い方"</summary>
+                <p>"「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。"</p>
+            </details>
+            <p class="refresh-hint">{REFRESH_HINT}</p>
             <p class=move || shelf.notice.with(Notice::css_class) role="status">
                 {move || shelf.notice.with(|n| n.text().to_owned())}
             </p>
@@ -477,7 +414,7 @@ fn SettingsPanel(shelf: AppState) -> impl IntoView {
             <div class="setting-row">
                 <label class="switch-label">
                     <input class="persist switch" type="checkbox" role="switch" prop:checked=move || persist.get() on:change=toggle_persist />
-                    <span>{persist_label(desktop_bridge::is_desktop())}</span>
+                    <span>{PERSIST_LABEL}</span>
                 </label>
                 <Help shelf=shelf topic=HelpTopic::Saving />
             </div>
@@ -486,47 +423,6 @@ fn SettingsPanel(shelf: AppState) -> impl IntoView {
                 <Help shelf=shelf topic=HelpTopic::Clear />
             </div>
         </section>
-    }
-}
-
-#[component]
-fn PasteImport(shelf: AppState) -> impl IntoView {
-    let pasted = RwSignal::new(String::new());
-    let import_pasted = move |_| {
-        let text = pasted.get_untracked();
-        shelf.apply(parse_import(&text));
-        pasted.set(String::new());
-    };
-
-    let import_file = move |event: ev::Event| {
-        let input: HtmlInputElement = event_target(&event);
-        let Some(file) = input.files().and_then(|files| files.get(0)) else {
-            return;
-        };
-        spawn_local(async move {
-            let text = wasm_bindgen_futures::JsFuture::from(file.text())
-                .await
-                .ok()
-                .and_then(|v| v.as_string());
-            match text {
-                Some(json) => shelf.apply(parse_import(&json)),
-                None => shelf.notice.set(Notice::error("ファイルを読めませんでした")),
-            }
-        });
-    };
-
-    view! {
-        <details class="developer" open>
-            <summary>"開発者向け: 一覧を貼り付けて取り込む"</summary>
-            <textarea
-                rows="4"
-                placeholder="ブックマークレットがコピーした一覧を貼り付け"
-                prop:value=move || pasted.get()
-                on:input=move |event| pasted.set(event_target_value(&event))
-            ></textarea>
-            <button class="paste-import" on:click=import_pasted>"貼り付けて取り込む"</button>
-            <label class="file">"ファイルから取り込む " <input type="file" accept="application/json,.json" on:change=import_file /></label>
-        </details>
     }
 }
 
@@ -672,7 +568,7 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
             <Show when=move || items.with(Vec::is_empty)>
                 <div class="empty">
                     <img class="empty-icon" src="icon.png" alt="" width="72" height="72" />
-                    <p class="muted">{move || empty_shelf_message(desktop_bridge::is_desktop(), shelf.has_books())}</p>
+                    <p class="muted">{move || empty_shelf_message(shelf.has_books())}</p>
                 </div>
             </Show>
             <ul class="shelf">
@@ -739,9 +635,6 @@ fn StoreLink(shelf: AppState, link: LinkModel, class: &'static str, children: Ch
     } = link;
     let page = href.clone();
     let open_in_app = move |event: ev::MouseEvent| {
-        if !desktop_bridge::is_desktop() {
-            return;
-        }
         event.prevent_default();
         match kobo_book.clone() {
             Some(book_id) => shelf.open_kobo_book(book_id),

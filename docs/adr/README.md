@@ -4,8 +4,8 @@
 | --- | --- |
 | [0001](0001-clean-architecture.md) | クリーンアーキテクチャと4つのクレート、UIとロジックの分離 |
 | [0002](0002-no-server-no-secrets.md) | サーバーを持たず、ログイン情報も個人情報も扱わない |
-| [0003](0003-bookmarklet-viewer-import.md) | ブックマークレットで自分の本棚を自分のブラウザに渡す |
-| [0004](0004-device-storage-opt-in.md) | 端末内保存はオプトインで localStorage |
+| [0003](0003-bookmarklet-viewer-import.md) | ブックマークレットで自分の本棚を自分のブラウザに渡す（0018で置き換え） |
+| [0004](0004-device-storage-opt-in.md) | 端末内保存はオプトインで localStorage（0018で置き換え） |
 | [0005](0005-constraints-over-rules.md) | 文章のルールより仕組みで制約する |
 | [0006](0006-desktop-local-libraries.md) | （置き換え済み）デスクトップ版は公式アプリの手元データを読む |
 | [0007](0007-desktop-login-windows.md) | デスクトップ版は、アプリ内のログイン窓で開いた公式の本棚ページから読む |
@@ -19,5 +19,6 @@
 | [0015](0015-quick-open-and-quiet-check.md) | 本はすぐ開き、新しく買った本は聞いてから反映する（デスクトップ版） |
 | [0016](0016-honto.md) | hontoを3つ目のストアとして足す（実物の確認待ち） |
 | [0017](0017-speed.md) | 速さを測り、遅くなったら検査で止める |
+| [0018](0018-desktop-only.md) | Web版をやめてデスクトップ版だけにする |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

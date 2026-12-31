@@ -1,7 +1,3 @@
-if (typeof module !== 'undefined') {
-  globalThis.hondanaRunWith = require('./common.js').hondanaRunWith;
-}
-
 const HONDANA_HONTO_HOST = 'honto.jp';
 const HONDANA_HONTO_MAX_ROWS = 2000;
 const HONDANA_HONTO_PRODUCT = /\/pd_(\d+)\.html/;
@@ -61,19 +57,10 @@ async function hondanaCollectHonto(env) {
 
 const HONDANA_HONTO_SPEC = {
   isLibraryPage: (env) => env.hostname === HONDANA_HONTO_HOST,
-  wrongPageMessage: 'hontoの本棚ページ（https://honto.jp）で押してください',
   collect: hondanaCollectHonto,
   emptyPageMessage: HONDANA_HONTO_EMPTY,
-  onEmpty: (env) => {
-    env.alert(HONDANA_HONTO_EMPTY);
-    return 'empty';
-  },
 };
 
-function hondanaRunHonto(appOrigin, env) {
-  return hondanaRunWith(appOrigin, env, HONDANA_HONTO_SPEC);
-}
-
 if (typeof module !== 'undefined') {
-  module.exports = { hondanaRunHonto, hondanaCollectHonto, HONDANA_HONTO_SPEC };
+  module.exports = { hondanaCollectHonto, HONDANA_HONTO_SPEC };
 }

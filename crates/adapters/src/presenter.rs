@@ -231,46 +231,6 @@ pub fn store_from_value(value: &str) -> Option<Store> {
     Store::ALL.into_iter().find(|store| store_value(*store) == value)
 }
 
-fn js_string_literal(value: &str) -> String {
-    serde_json::to_string(value)
-        .unwrap_or_else(|_| String::from("\"\""))
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029")
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Bookmarklet {
-    Kindle,
-    Kobo,
-    Honto,
-}
-
-impl Bookmarklet {
-    pub const ALL: [Self; 3] = [Self::Kindle, Self::Kobo, Self::Honto];
-
-    fn runner(self) -> &'static str {
-        match self {
-            Self::Kindle => "hondanaRunKindle",
-            Self::Kobo => "hondanaRunKobo",
-            Self::Honto => "hondanaRunHonto",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Kindle => "Kindleの本棚を取り込む",
-            Self::Kobo => "楽天Koboの本棚を取り込む",
-            Self::Honto => "hontoの本棚を取り込む",
-        }
-    }
-}
-
-pub fn bookmarklet_program(kind: Bookmarklet, source: &str, app_origin: &str) -> String {
-    let origin = js_string_literal(app_origin);
-    let runner = kind.runner();
-    format!("(()=>{{{source}\n{runner}({origin}, hondanaBrowserEnv());}})()")
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoreWindow;
 
@@ -320,19 +280,13 @@ impl StoreWindow {
     }
 }
 
-pub fn persist_label(desktop: bool) -> &'static str {
-    if desktop {
-        "このパソコンに保存する（オフならアプリを閉じると消えます）"
-    } else {
-        "この端末に保存する（オフならタブを閉じると消えます）"
-    }
-}
+pub const PERSIST_LABEL: &str = "このパソコンに保存する（オフならアプリを閉じると消えます）";
 
-pub fn empty_shelf_message(desktop: bool, filtered: bool) -> &'static str {
-    match (filtered, desktop) {
-        (true, true | false) => "条件に合う本がありません。検索語や絞り込みを変えてください。",
-        (false, true) => "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。",
-        (false, false) => "まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。",
+pub fn empty_shelf_message(filtered: bool) -> &'static str {
+    if filtered {
+        "条件に合う本がありません。検索語や絞り込みを変えてください。"
+    } else {
+        "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。"
     }
 }
 
@@ -392,13 +346,7 @@ pub fn clear_button_label(armed: bool) -> &'static str {
     }
 }
 
-pub fn privacy_line(desktop: bool) -> &'static str {
-    if desktop {
-        "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。"
-    } else {
-        "ストアのログイン情報は預かりません。本の一覧はこのブラウザの外へ送りません。"
-    }
-}
+pub const PRIVACY_LINE: &str = "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UpdateNotice;
@@ -504,52 +452,37 @@ impl HelpTopic {
         format!("「{}」の説明", self.name())
     }
 
-    pub fn help(self, desktop: bool) -> HelpText {
+    pub fn help(self) -> HelpText {
         HelpText {
             title: self.name(),
-            body: self.body(desktop),
+            body: self.body(),
         }
     }
 
-    fn body(self, desktop: bool) -> &'static str {
-        match (self, desktop) {
-            (Self::Import, false) => {
-                "ストアの本棚ページで、登録したブックマークを押すだけです。このページに本の一覧が届き、表紙つきで並びます。"
-            }
-            (Self::Import, true) => {
+    fn body(self) -> &'static str {
+        match self {
+            Self::Import => {
                 "「読み込む」を押すと、ストアの本棚から一覧を読んでここに並べます。新しく本を買ったときも、もう一度押すだけです。"
             }
-            (Self::Login, false) => {
-                "ストアへのログインは、いつものブラウザで公式ページにご自分でします。このページがログイン情報を見たり預かったりすることはありません。"
-            }
-            (Self::Login, true) => {
+            Self::Login => {
                 "初めてのときやログインが切れたときだけ、開いた窓で公式ページにご自分でログインします。ログイン状態はこのパソコンにだけ残ります。"
             }
-            (Self::Grouping, _) => {
+            Self::Grouping => {
                 "同じシリーズの巻を1つの札にまとめます。札を押すと中の巻が開きます。作者ごとにまとめたり、1冊ずつ並べたりもできます。"
             }
-            (Self::StoreFilter, _) => {
+            Self::StoreFilter => {
                 "どのストアの本を出すかを選びます。数字はそのストアで持っている冊数です。両方で持っている本は1枚のカードにまとまります。"
             }
-            (Self::OpenBook, false) => {
-                "表紙を押すと、ストアの公式リーダーが新しいタブで開きます。両方のストアで持っている本は、下の小さなボタンでストアを選べます。"
-            }
-            (Self::OpenBook, true) => {
+            Self::OpenBook => {
                 "表紙を押すと、アプリの中でその本がすぐ開きます。楽天Koboは準備に数秒かかることがあります。両方で持っている本は下のボタンで選べます。"
             }
-            (Self::Saving, false) => {
-                "オンにすると本の一覧をこのブラウザに保存し、次に開いたときもすぐ並びます。オフにすると保存した一覧を消します。外へは送りません。"
-            }
-            (Self::Saving, true) => {
+            Self::Saving => {
                 "オンにすると本の一覧をこのパソコンに保存し、次に起動したときもすぐ並びます。オフにすると保存した一覧を消します。外へは送りません。"
             }
-            (Self::Clear, _) => {
+            Self::Clear => {
                 "ここに並んでいる一覧を消します。ストアの本や購入には何も起きません。もう一度読み込めば元に戻ります。間違えないよう2回押して消します。"
             }
-            (Self::Privacy, false) => {
-                "ログイン情報は扱いません。本の一覧はこのブラウザの中だけで使い、どこにも送りません。サーバーもありません。"
-            }
-            (Self::Privacy, true) => {
+            Self::Privacy => {
                 "ログイン情報はアプリが見ることも保存することもありません。本の一覧はこのパソコンの中だけで使い、どこにも送りません。"
             }
         }
@@ -584,10 +517,4 @@ impl NewBooks {
     }
 }
 
-pub fn refresh_hint(desktop: bool) -> &'static str {
-    if desktop {
-        "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。"
-    } else {
-        "新しく買った本は、もう一度ストアのページでブックマークを押すと加わります。"
-    }
-}
+pub const REFRESH_HINT: &str = "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。";

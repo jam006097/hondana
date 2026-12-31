@@ -37,7 +37,7 @@ description: まとめ本棚で機能を1つ足したら必ず通す品質確認
 - 外から来る値（受け渡しJSON、送り元オリジン、保存データ）はすべて検証してから使うか。
 - 画面に出すURLは domain の `Store::is_official_link` / `is_official_cover` を通っているか。
 - ブックマークレットはストアのログイン状態で動く。外部コードの読み込み・外部への送信・Cookie や保存領域への接触がないか（check-constraints が検出）。`postMessage` の送り先はアプリのオリジン指定か。
-- CSP（`_headers`）を緩めていないか。インラインスクリプトのハッシュは `scripts/build.sh` が入れる。
+- CSP（デスクトップ版は `crates/desktop/tauri.conf.json`、更新ファイル置き場は `updates-site/_headers`）を緩めていないか。
 - `cargo audit` で依存の脆弱性を確認する。
 - 個人データ（Kiの本棚など）をテストやリポジトリに入れていないか。テストの書名は架空のものにする。
 
