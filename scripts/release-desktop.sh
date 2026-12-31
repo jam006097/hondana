@@ -4,23 +4,41 @@ cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 key="${HONDANA_UPDATER_KEY:-$HOME/.tauri/hondana-updater.key}"
 releases="${HONDANA_RELEASES:-$HOME/.hondana-releases/desktop}"
+stop() { echo "$1"; exit 1; }
 
-[ "$(uname -s)" = "Darwin" ] || { echo "Mac で実行してください"; exit 1; }
-[ -f "$key" ] || { echo "署名の鍵がありません。先に scripts/updater-keygen.sh"; exit 1; }
-[ -s crates/desktop/updater.pub ] || { echo "公開鍵が入っていません。先に scripts/updater-keygen.sh を実行してコミット"; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "コミットしていない変更があります"; exit 1; }
 version=$(node -e 'console.log(require("./crates/desktop/tauri.conf.json").version)')
+tag="v$version"
+[ -z "$(git status --porcelain)" ] || stop "コミットしていない変更があります"
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null || stop "タグ $tag がありません。tauri.conf.json の version を上げてコミットし、git tag $tag してから実行してください"
+[ "$(git rev-list -n 1 "$tag")" = "$(git rev-parse HEAD)" ] || stop "タグ $tag が今のコミットを指していません"
+if [ -n "${HONDANA_RELEASE_DRY_RUN:-}" ]; then
+  echo "$tag の版を作れます（確認だけ）"
+  exit 0
+fi
+
+[ "$(uname -s)" = "Darwin" ] || stop "Mac で実行してください"
+[ -f "$key" ] || stop "署名の鍵がありません。先に scripts/updater-keygen.sh"
+[ -s crates/desktop/updater.pub ] || stop "公開鍵が入っていません。先に scripts/updater-keygen.sh を実行してコミット"
+if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  echo "Apple の署名をします: $APPLE_SIGNING_IDENTITY（公証は APPLE_API_KEY などが設定されている時だけ）"
+else
+  echo "Apple の署名なしで作ります（ほかの人の Mac では、初回に右クリック→開く が要ります）"
+fi
 
 bash scripts/verify.sh
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
-  bash -c 'cd crates/desktop && cargo tauri build --bundles app'
+  bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg'
 
-bundle="$CARGO_TARGET_DIR/release/bundle/macos"
-archive=$(ls "$bundle"/*.app.tar.gz)
+bundle="$CARGO_TARGET_DIR/release/bundle"
+archive=$(ls "$bundle"/macos/*.app.tar.gz)
+dmg=$(ls "$bundle"/dmg/*.dmg)
 pub_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 manifest=$(cargo run -q -p hondana-adapters --example write_update_manifest -- "$version" "$(uname -m)" "$archive.sig" "$pub_date")
 file_name=$(sed -n 1p <<<"$manifest")
-mkdir -p "$releases/$version"
-cp "$archive" "$releases/$version/$file_name"
+out="$releases/$version"
+mkdir -p "$out"
+cp "$archive" "$out/$file_name"
+cp "$dmg" "$out/"
+(cd "$out" && shasum -a 256 -- * > SHA256SUMS)
 sed -n 2p <<<"$manifest" > "$releases/latest.json"
-echo "版 $version を $releases に用意しました。公開は scripts/deploy-updates.sh（Cloudflare Pages へ）。"
+echo "版 $version を $out に用意しました（更新ファイル・dmg・SHA256SUMS）。公開は Ki の確認を取ってから scripts/deploy-updates.sh。"

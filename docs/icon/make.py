@@ -52,5 +52,6 @@ im.save(out+'/icon.png')
 for s,name in [(32,'32x32.png'),(128,'128x128.png'),(256,'128x128@2x.png')]:
     im.resize((s,s),Image.LANCZOS).save(out+'/'+name)
 im.save(out+'/icon.icns',format='ICNS')
+im.save(out+"/icon.ico",sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 im.resize((180,180),Image.LANCZOS).save(out+'/apple-touch-icon.png')
 im.resize((64,64),Image.LANCZOS).save(out+'/favicon-64.png')

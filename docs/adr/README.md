@@ -20,5 +20,6 @@
 | [0016](0016-honto.md) | hontoを3つ目のストアとして足す（実物の確認待ち） |
 | [0017](0017-speed.md) | 速さを測り、遅くなったら検査で止める |
 | [0018](0018-desktop-only.md) | Web版をやめてデスクトップ版だけにする |
+| [0019](0019-release-flow-and-windows.md) | 版作りはタグから Mac で行い、Windows でもビルドできるようにする |
 
 新しいADRは `.claude/skills/adr` の手順で足す。
