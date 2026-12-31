@@ -48,3 +48,14 @@ test('asks for the most recently opened books first and says the list is in that
   assert.ok(calls.fetched.every((path) => new URLSearchParams(path.split('?')[1]).get('sortType') === 'recency'));
   assert.equal(payload.order, 'recent');
 });
+
+test('never carries order or account details that the store page also sends', async () => {
+  const { env } = fakeEnv({
+    fetchJson: async () => ({
+      itemsList: [{ asin: 'B000000003', title: '架空の本', authors: 'A', orderId: 'D01-0000000', purchaseDate: '2026-01-01', customerEmail: 'someone@example.com' }],
+    }),
+  });
+  const payload = await hondanaCollectKindle(env);
+  assert.deepEqual(Object.keys(payload.items[0]).sort(), ['asin', 'authors', 'percentageRead', 'productUrl', 'readerUrl', 'title']);
+  assert.doesNotMatch(JSON.stringify(payload), /D01-0000000|2026-01-01|someone@example\.com/);
+});

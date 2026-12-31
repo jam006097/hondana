@@ -34,6 +34,7 @@ expect "シェルのプラグイン" "Tauri プラグインを入れない" "ech
 expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/main.rs"
 expect "外部ページの権限" "ストアのページ（外部のサイト）から" "perl -pi -e 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
 expect "ストアの窓に権限" "ストアのログイン窓に権限を与えない" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"store-kindle\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
+expect "main 以外の窓に権限" "main の窓だけ" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"reader\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
 expect "AppManifest なし" "AppManifest で宣言し" "perl -pi -e 's/AppManifest/Manifest/g' crates/desktop/build.rs"
 expect "常駐スクリプト" "常駐のスクリプトを入れない" "echo 'fn f() { initialization_script(); }' >> crates/desktop/src/main.rs"
 expect "ワークフローの時間上限" "timeout-minutes を付ける" "perl -ni -e 'print unless /timeout-minutes/' .github/workflows/security-audit.yml"

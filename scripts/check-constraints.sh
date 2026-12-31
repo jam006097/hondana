@@ -72,6 +72,9 @@ remote_ipc_hits=$(grep -lE '"remote"' crates/desktop/capabilities/*.json 2>/dev/
 store_window_grants=$(node -e 'const fs=require("fs");for(const f of process.argv.slice(1)){const w=(JSON.parse(fs.readFileSync(f,"utf8")).windows||[]);w.filter((n)=>n.startsWith("store-")||n.includes("*")).forEach((n)=>console.log(f+": "+n));}' crates/desktop/capabilities/*.json 2>/dev/null || true)
 [ -z "$store_window_grants" ] || report "ストアのログイン窓に権限を与えない: $store_window_grants"
 
+only_main_hits=$(node -e 'const fs=require("fs");for(const f of process.argv.slice(1)){const w=(JSON.parse(fs.readFileSync(f,"utf8")).windows||[]);if(JSON.stringify(w)!==JSON.stringify(["main"]))console.log(f+": "+JSON.stringify(w));}' crates/desktop/capabilities/*.json 2>/dev/null || true)
+[ -z "$only_main_hits" ] || report "アプリのコマンドを呼べるのは main の窓だけ。ほかの窓（ストア・読む窓・今後足す窓）に権限を広げない: $only_main_hits"
+
 if [ -f crates/desktop/build.rs ] && ! grep -q 'AppManifest' crates/desktop/build.rs; then
   report "デスクトップ版のコマンドは AppManifest で宣言し、画面ごとに許可する（宣言しないと全部の窓から呼べる）"
 fi

@@ -138,3 +138,19 @@ fn honto_books_survive_saving() {
     let back = library_from_json(&library_to_json(&library)).unwrap();
     assert_eq!(back.count(Store::Honto), 1);
 }
+
+#[test]
+fn the_saved_shelf_keeps_no_order_or_account_details_from_the_store() {
+    use hondana_adapters::parse_from_store;
+    let payload = r#"{"format":"hondana-import","version":1,"store":"kindle","items":[
+        {"asin":"B000000003","title":"架空の本","authors":"山田","orderId":"D01-0000000","customerEmail":"someone@example.com","purchaseDate":"2026-01-01"}
+    ]}"#;
+    let found = parse_from_store(Store::Kindle, payload).unwrap();
+    let mut repo = InMemoryRepository::default();
+    import_holdings(&mut repo, Store::Kindle, found.holdings).unwrap();
+    let saved = library_to_json(&repo.load().unwrap());
+    assert!(saved.contains("架空の本"));
+    for detail in ["D01-0000000", "someone@example.com", "2026-01-01"] {
+        assert!(!saved.contains(detail), "{detail}");
+    }
+}
