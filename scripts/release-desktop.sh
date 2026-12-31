@@ -45,6 +45,7 @@ pub_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 manifest=$(cargo run -q -p hondana-adapters --example write_update_manifest -- "$version" "$(uname -m)" "$archive.sig" "$pub_date")
 file_name=$(sed -n 1p <<<"$manifest")
 out="$releases/$version"
+rm -rf "$out"
 mkdir -p "$out"
 cp "$archive" "$out/$file_name"
 cp "$dmg" "$out/"
