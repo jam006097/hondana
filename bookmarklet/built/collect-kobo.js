@@ -11,20 +11,50 @@
   function errorText(error) {
     return error instanceof Error ? error.message : String(error);
   }
-  async function fetchOk(path) {
-    const response = await window.fetch(path);
+  var LoginNeeded = class extends Error {
+  };
+  var SENT_AWAY = "opaqueredirect";
+  var OUT_OF_REACH = "ストアにつながりませんでした。ネットにつながっているか確かめて、もう一度押してください";
+  async function reached(work) {
+    try {
+      return await work();
+    } catch {
+      throw new Error(OUT_OF_REACH);
+    }
+  }
+  function ask(path, init) {
+    return reached(() => window.fetch(path, init));
+  }
+  function textOf(response) {
+    return reached(() => response.text());
+  }
+  async function jsonOf(response) {
+    const text = await textOf(response);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+  async function askWithoutLeaving(path, init) {
+    const response = await ask(path, { ...init, redirect: "manual" });
+    if (response.type === SENT_AWAY) {
+      throw new LoginNeeded();
+    }
+    return response;
+  }
+  function ensureOk(response) {
     if (!response.ok) {
       throw new Error(`HTTP ${String(response.status)}`);
     }
     return response;
   }
   async function fetchJson(path) {
-    const response = await fetchOk(path);
-    return response.json();
+    return jsonOf(ensureOk(await askWithoutLeaving(path)));
   }
   async function fetchPage(path) {
-    const response = await fetchOk(path);
-    const html = await response.text();
+    const response = ensureOk(await ask(path));
+    const html = await textOf(response);
     return {
       path: new URL(response.url, window.location.href).pathname,
       document: new window.DOMParser().parseFromString(html, "text/html")
@@ -48,6 +78,7 @@
   var RECENTLY_VIEWED = "2";
   var BOUGHT_AND_PREVIEWS = "0";
   var PREVIEW = "1";
+  var SIGNED_OUT = "01";
   var UNREADABLE = "楽天Koboの返事を読めませんでした";
   function listPath(pageNumber) {
     const params = new URLSearchParams({
@@ -69,10 +100,16 @@
       sample: String(item["previewFlg"]) === PREVIEW
     };
   }
+  function isSignedOut(reply) {
+    const result = asRecord(asRecord(reply)?.["result"]);
+    return result?.["resultStatus"] === SIGNED_OUT;
+  }
   function resultOf(reply) {
     const result = asRecord(asRecord(reply)?.["result"]);
-    const items = result?.["items"];
-    if (!result || items !== null && !Array.isArray(items)) {
+    if (isSignedOut(reply)) {
+      throw new LoginNeeded();
+    }
+    if (!result || !Array.isArray(result["items"])) {
       throw new Error(UNREADABLE);
     }
     return result;
@@ -117,6 +154,9 @@
     try {
       return resultOf2(await spec.collect(page), spec.emptyPageMessage);
     } catch (error) {
+      if (error instanceof LoginNeeded) {
+        return { state: "login" };
+      }
       const reason = errorText(error);
       return { state: "failed", message: `取り込めませんでした: ${reason}` };
     }

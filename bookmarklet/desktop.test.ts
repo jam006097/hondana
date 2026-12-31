@@ -6,6 +6,7 @@ import { collectForDesktop, desktopProbe, installProbe } from './desktop.ts';
 import { hontoSpec } from './honto.ts';
 import { kindleSpec } from './kindle.ts';
 import { koboSpec } from './kobo.ts';
+import { LoginNeeded } from './page.ts';
 
 const KINDLE = { hostname: 'read.amazon.co.jp' };
 const ONE_BOOK = { itemsList: [{ asin: 'B000000001', title: '架空の本' }] };
@@ -83,6 +84,12 @@ test('a failed request is reported instead of being lost', async () => {
     state: 'failed',
     message: '取り込めませんでした: HTTP 401',
   });
+});
+
+test('a login that ran out is told to the app as such', async () => {
+  const fetchJson = () => Promise.reject(new LoginNeeded());
+  const told = await probeAfter({ ...KINDLE, fetchJson }, kindleSpec);
+  assert.deepEqual(told, { state: 'login' });
 });
 
 test('an empty kobo library is delivered as empty', async () => {

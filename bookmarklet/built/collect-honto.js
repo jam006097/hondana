@@ -56,6 +56,69 @@
     return [...tiles].filter(isOwned).map((tile) => volumeOf(tile, row.authors));
   }
 
+  // bookmarklet/page.ts
+  function errorText(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  var LoginNeeded = class extends Error {
+  };
+  var SENT_AWAY = "opaqueredirect";
+  var OUT_OF_REACH = "ストアにつながりませんでした。ネットにつながっているか確かめて、もう一度押してください";
+  async function reached(work) {
+    try {
+      return await work();
+    } catch {
+      throw new Error(OUT_OF_REACH);
+    }
+  }
+  function ask(path, init) {
+    return reached(() => window.fetch(path, init));
+  }
+  function textOf2(response) {
+    return reached(() => response.text());
+  }
+  async function jsonOf(response) {
+    const text = await textOf2(response);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+  async function askWithoutLeaving(path, init) {
+    const response = await ask(path, { ...init, redirect: "manual" });
+    if (response.type === SENT_AWAY) {
+      throw new LoginNeeded();
+    }
+    return response;
+  }
+  function ensureOk(response) {
+    if (!response.ok) {
+      throw new Error(`HTTP ${String(response.status)}`);
+    }
+    return response;
+  }
+  async function fetchJson(path) {
+    return jsonOf(ensureOk(await askWithoutLeaving(path)));
+  }
+  async function fetchPage(path) {
+    const response = ensureOk(await ask(path));
+    const html = await textOf2(response);
+    return {
+      path: new URL(response.url, window.location.href).pathname,
+      document: new window.DOMParser().parseFromString(html, "text/html")
+    };
+  }
+  function browserPage() {
+    return {
+      hostname: window.location.hostname,
+      pathname: window.location.pathname,
+      document: window.document,
+      fetchJson,
+      fetchPage
+    };
+  }
+
   // bookmarklet/honto.ts
   var HOST = "honto.jp";
   var LOGIN_PATH = "/reg/login";
@@ -90,6 +153,9 @@
       const params = new URLSearchParams({ srsid, srt: "0", pgno });
       return `/my/shelf/series.html?${params.toString()}`;
     });
+    if (end === "login") {
+      throw new LoginNeeded();
+    }
     if (end !== "complete") {
       throw new Error(
         `「${row.title}」の巻を読めませんでした。もう一度押してください`
@@ -120,39 +186,6 @@
     emptyPageMessage: EMPTY
   };
 
-  // bookmarklet/page.ts
-  function errorText(error) {
-    return error instanceof Error ? error.message : String(error);
-  }
-  async function fetchOk(path) {
-    const response = await window.fetch(path);
-    if (!response.ok) {
-      throw new Error(`HTTP ${String(response.status)}`);
-    }
-    return response;
-  }
-  async function fetchJson(path) {
-    const response = await fetchOk(path);
-    return response.json();
-  }
-  async function fetchPage(path) {
-    const response = await fetchOk(path);
-    const html = await response.text();
-    return {
-      path: new URL(response.url, window.location.href).pathname,
-      document: new window.DOMParser().parseFromString(html, "text/html")
-    };
-  }
-  function browserPage() {
-    return {
-      hostname: window.location.hostname,
-      pathname: window.location.pathname,
-      document: window.document,
-      fetchJson,
-      fetchPage
-    };
-  }
-
   // bookmarklet/desktop.ts
   var WRONG_PAGE = "ログインしたあと、本棚のページを開いてから読み込んでください";
   function resultOf(collected, emptyMessage) {
@@ -171,6 +204,9 @@
     try {
       return resultOf(await spec.collect(page), spec.emptyPageMessage);
     } catch (error) {
+      if (error instanceof LoginNeeded) {
+        return { state: "login" };
+      }
       const reason = errorText(error);
       return { state: "failed", message: `取り込めませんでした: ${reason}` };
     }

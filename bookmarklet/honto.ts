@@ -8,6 +8,7 @@ import {
   seriesOf,
 } from './honto-shelf.ts';
 import type { StorePage } from './page.ts';
+import { LoginNeeded } from './page.ts';
 
 const HOST = 'honto.jp';
 const LOGIN_PATH = '/reg/login';
@@ -62,6 +63,9 @@ async function readVolumes(
     const params = new URLSearchParams({ srsid, srt: '0', pgno });
     return `/my/shelf/series.html?${params.toString()}`;
   });
+  if (end === 'login') {
+    throw new LoginNeeded();
+  }
   if (end !== 'complete') {
     throw new Error(
       `「${row.title}」の巻を読めませんでした。もう一度押してください`,

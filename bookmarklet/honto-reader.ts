@@ -1,7 +1,7 @@
 import type { Finding } from './open-book.ts';
 import { officialLink } from './open-book.ts';
 import type { StorePage } from './page.ts';
-import { asRecord, browserPage } from './page.ts';
+import { ask, asRecord, browserPage, textOf } from './page.ts';
 
 const SHELF_PATH = '/my/shelf.html';
 const REQUEST_PATH = '/view_interface.php';
@@ -81,12 +81,12 @@ export function hontoReaderPage(): HontoReaderPage {
   return {
     ...browserPage(),
     postForm: async (path, fields) => {
-      const response = await window.fetch(path, {
+      const response = await ask(path, {
         method: 'POST',
         headers: { 'Content-Type': FORM },
         body: new URLSearchParams(fields).toString(),
       });
-      return response.text();
+      return textOf(response);
     },
   };
 }

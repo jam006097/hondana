@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fieldOf } from '../bookmarklet/testing.ts';
 import type { StorePageSetup } from './store-page.ts';
-import { FakeStorePage } from './store-page.ts';
+import { FakeStorePage, SENT_TO_SIGN_IN } from './store-page.ts';
 
 const KINDLE_PAGE = {
   url: 'https://read.amazon.co.jp/kindle-library',
   answer: () => ({ itemsList: [{ asin: 'B000000001', title: '架空の本' }] }),
 };
+
+const KOBO_SIGNED_OUT = { result: { items: null, resultStatus: '01' } };
 
 const koboList = (productId: string, title: string, endNum: number) => ({
   result: { items: [{ productId, title }], meta: { endNum, sumCount: 2 } },
@@ -80,6 +82,18 @@ test('the injected look tells whether a page is drawn', () => {
     text: 0,
   });
 });
+
+for (const [store, url, answer] of [
+  ['kindle', 'https://read.amazon.co.jp/landing', SENT_TO_SIGN_IN],
+  ['kobo', 'https://books.rakuten.co.jp/e-book/kobo/library/', KOBO_SIGNED_OUT],
+] as const) {
+  test(`${store}: signed out, the collector asks to log in`, async () => {
+    const page = new FakeStorePage({ url, answer: () => answer });
+    page.run(store);
+    assert.deepEqual(await page.settled(), { state: 'login' });
+    assert.equal(page.fetched.length, 1);
+  });
+}
 
 test('on the sign-in page the collector sends nothing', async () => {
   const url = 'https://www.amazon.co.jp/ap/signin';

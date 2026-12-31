@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectKobo, koboSpec } from './kobo.ts';
+import { LoginNeeded } from './page.ts';
 import { fieldOf } from './testing.ts';
 
 const COVER = 'https://tshop.r10s.jp/x.jpg';
@@ -12,7 +13,7 @@ const FULL_BOOK = {
   isbn: 'ignored',
 };
 
-function listOf(items: object[] | null, endNum: number, sumCount: number) {
+function listOf(items: object[], endNum: number, sumCount: number) {
   return { result: { items, meta: { endNum, sumCount } } };
 }
 
@@ -57,7 +58,7 @@ test('keeps only what the shelf shows', async () => {
 
 test('stops when the list has no items or no count', async () => {
   const uncounted = { result: { items: [FULL_BOOK] } };
-  for (const reply of [listOf(null, 0, 9), uncounted]) {
+  for (const reply of [listOf([], 0, 9), uncounted]) {
     const { page, asked } = koboStore(reply);
     await collectKobo(page);
     assert.equal(asked.length, 1);
@@ -65,12 +66,22 @@ test('stops when the list has no items or no count', async () => {
 });
 
 test('an answer that is no list is an error, not an empty shelf', async () => {
-  for (const reply of [null, {}, { result: null }, { result: {} }]) {
+  for (const reply of [
+    null,
+    {},
+    { result: null },
+    { result: { items: null } },
+  ]) {
     await assert.rejects(
       collectKobo(koboStore(reply).page),
       /読めませんでした/,
     );
   }
+});
+
+test('a login that ran out is no empty library', async () => {
+  const signedOut = { result: { items: null, resultStatus: '01' } };
+  await assert.rejects(collectKobo(koboStore(signedOut).page), LoginNeeded);
 });
 
 test('asks for the most recently viewed books first', async () => {

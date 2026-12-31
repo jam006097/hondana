@@ -1,4 +1,4 @@
-import { errorText } from './page.ts';
+import { errorText, LoginNeeded } from './page.ts';
 
 export type ProbeResult =
   | { state: 'running' }
@@ -50,6 +50,9 @@ async function collect<Page>(
   try {
     return resultOf(await spec.collect(page), spec.emptyPageMessage);
   } catch (error) {
+    if (error instanceof LoginNeeded) {
+      return { state: 'login' };
+    }
     const reason = errorText(error);
     return { state: 'failed', message: `取り込めませんでした: ${reason}` };
   }

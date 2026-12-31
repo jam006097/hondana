@@ -26,8 +26,49 @@ export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function fetchOk(path: string): Promise<Response> {
-  const response = await window.fetch(path);
+export class LoginNeeded extends Error {}
+
+const SENT_AWAY = 'opaqueredirect';
+const OUT_OF_REACH =
+  'ストアにつながりませんでした。ネットにつながっているか確かめて、もう一度押してください';
+
+async function reached<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch {
+    throw new Error(OUT_OF_REACH);
+  }
+}
+
+export function ask(path: string, init?: RequestInit): Promise<Response> {
+  return reached(() => window.fetch(path, init));
+}
+
+export function textOf(response: Response): Promise<string> {
+  return reached(() => response.text());
+}
+
+export async function jsonOf(response: Response): Promise<unknown> {
+  const text = await textOf(response);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export async function askWithoutLeaving(
+  path: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const response = await ask(path, { ...init, redirect: 'manual' });
+  if (response.type === SENT_AWAY) {
+    throw new LoginNeeded();
+  }
+  return response;
+}
+
+function ensureOk(response: Response): Response {
   if (!response.ok) {
     throw new Error(`HTTP ${String(response.status)}`);
   }
@@ -35,13 +76,12 @@ async function fetchOk(path: string): Promise<Response> {
 }
 
 async function fetchJson(path: string): Promise<unknown> {
-  const response = await fetchOk(path);
-  return response.json();
+  return jsonOf(ensureOk(await askWithoutLeaving(path)));
 }
 
 async function fetchPage(path: string): Promise<FetchedPage> {
-  const response = await fetchOk(path);
-  const html = await response.text();
+  const response = ensureOk(await ask(path));
+  const html = await textOf(response);
   return {
     path: new URL(response.url, window.location.href).pathname,
     document: new window.DOMParser().parseFromString(html, 'text/html'),

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { collectHonto, hontoSpec } from './honto.ts';
+import { LoginNeeded } from './page.ts';
 import { fieldOf } from './testing.ts';
 
 interface Row {
@@ -144,6 +145,19 @@ test('a series with no owned volume is kept as one row', async () => {
   );
   const titles = fieldOf(await itemsOf(page), 'title');
   assert.deepEqual(titles, ['架空の漫画']);
+});
+
+test('a login that runs out inside a series is told as such', async () => {
+  const { page } = hontoStore((url) =>
+    url.pathname === LIST ? listPage('1', '1', series) : BUSY,
+  );
+  const fetchPage = async (path: string) => {
+    const fetched = await page.fetchPage(path);
+    return path.startsWith(LIST)
+      ? fetched
+      : { ...fetched, path: '/reg/login.html' };
+  };
+  await assert.rejects(collectHonto({ ...page, fetchPage }), LoginNeeded);
 });
 
 test('fails instead of dropping an unreadable series', async () => {

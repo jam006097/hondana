@@ -154,6 +154,13 @@ fn a_store_page_still_loading_is_not_ready() {
 }
 
 #[test]
+fn a_page_that_never_opened_is_not_taken_for_a_sign_in_page() {
+    use hondana_adapters::desktop::{PageState, read_page_state};
+    let offline = page("null", "complete");
+    assert_eq!(read_page_state(Store::Kindle, &offline), PageState::Loading);
+}
+
+#[test]
 fn a_sign_in_page_or_another_store_means_the_page_is_elsewhere() {
     use hondana_adapters::desktop::{PageState, read_page_state};
     assert_eq!(

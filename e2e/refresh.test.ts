@@ -136,6 +136,15 @@ test('a store that cannot be read stops and says why', async () => {
   assert.deepEqual(app.titles(), ['架空の本']);
 });
 
+test('after logging in, pressing again refreshes the shelf', async () => {
+  const app = await kindleShelf(refusing('ログインしてください'));
+  await app.refreshList();
+  assert.deepEqual(app.titles(), ['架空の本']);
+  app.fake.replies['collect_from_store'] = KINDLE_WITH_NEWS;
+  await app.refreshList();
+  assert.deepEqual(app.titles().sort(), ['架空の新刊', '架空の本'].sort());
+});
+
 test('refreshing brings books read elsewhere to the front', async () => {
   const first = await openApp();
   await first.collect('kindle', numbered(1, 2));

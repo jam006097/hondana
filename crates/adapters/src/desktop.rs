@@ -50,6 +50,7 @@ pub fn kindle_reader_link(raw: &str) -> Result<HttpsUrl, CollectError> {
         .ok_or(CollectError::NOT_A_STORE_PAGE)
 }
 
+const PAGE_NOT_OPENED: &str = "null";
 const PAGE_LOADED: &str = "complete";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +73,9 @@ pub fn read_page_state(store: Store, raw: &str) -> PageState {
     let Ok(page) = serde_json::from_str::<PageStateDto>(&text) else {
         return PageState::Loading;
     };
-    if store_for_origin(&page.origin) != Some(store) {
+    if page.origin == PAGE_NOT_OPENED {
+        PageState::Loading
+    } else if store_for_origin(&page.origin) != Some(store) {
         PageState::Elsewhere
     } else if page.ready == PAGE_LOADED {
         PageState::Ready

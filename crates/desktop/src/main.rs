@@ -24,6 +24,7 @@ use tauri::{
 };
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+const SIGNED_OUT_CHECK: &str = "HONDANA_LIVE_CHECK_SIGNED_OUT";
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const PAGE_REPLY_LIMIT: Duration = Duration::from_secs(5);
 const LOGIN_WINDOW_SIZE: (f64, f64) = (1000.0, 800.0);
@@ -48,6 +49,10 @@ fn bring_forward(window: &WebviewWindow) -> Result<(), CollectError> {
     window.set_focus().map_err(window_failure)
 }
 
+fn starts_signed_out() -> bool {
+    cfg!(debug_assertions) && std::env::var_os(SIGNED_OUT_CHECK).is_some()
+}
+
 fn page_window(
     app: &AppHandle,
     label: &str,
@@ -64,6 +69,7 @@ fn page_window(
             .title(title)
             .inner_size(width, height)
             .visible(false)
+            .incognito(starts_signed_out())
             .build();
     built.or_else(|error| {
         app.get_webview_window(label)

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use hondana_adapters::desktop::{
     READER_LOOK_SCRIPT, judge_reader_look, parse_store_code,
-    reader_window_label, store_code,
+    reader_window_label, store_code, store_window_label,
 };
 use hondana_adapters::{ImportResult, parse_from_store};
 use hondana_domain::{Holding, Store};
@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::{
     CollectError, ask_page, open_in_reader, open_kindle_book, read_store,
+    starts_signed_out,
 };
 
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
@@ -43,6 +44,9 @@ pub fn start_if_asked(app: &AppHandle) {
 
 async fn check_named(app: &AppHandle, name: &str) -> Result<(), String> {
     let store = parse_store_code(name).map_err(|error| error.to_string())?;
+    if starts_signed_out() {
+        return asks_to_log_in(app, store).await;
+    }
     let found = read_shelf(app, store).await?;
     report_shelf(store, &found);
     let book = found
@@ -53,6 +57,18 @@ async fn check_named(app: &AppHandle, name: &str) -> Result<(), String> {
     open(app, book).await.map_err(|error| error.to_string())?;
     tokio::time::sleep(READER_SETTLES_IN).await;
     judge_reader(app, store).await
+}
+
+async fn asks_to_log_in(app: &AppHandle, store: Store) -> Result<(), String> {
+    match read_store(app, store_code(store)).await {
+        Err(CollectError::LoginNeeded(asked)) if asked == store => {}
+        Err(other) => return Err(format!("said instead: {other}")),
+        Ok(_) => return Err(String::from("read a shelf without a login")),
+    }
+    app.get_webview_window(store_window_label(store))
+        .is_some_and(|window| window.is_visible().unwrap_or_default())
+        .then_some(())
+        .ok_or_else(|| String::from("the login window is hidden"))
 }
 
 async fn read_shelf(

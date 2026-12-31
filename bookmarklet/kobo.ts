@@ -1,6 +1,6 @@
 import type { ShelfList, StoreSpec } from './desktop.ts';
 import type { JsonRecord, StorePage } from './page.ts';
-import { asList, asRecord } from './page.ts';
+import { asList, asRecord, LoginNeeded } from './page.ts';
 
 const HOST = 'books.rakuten.co.jp';
 const LIBRARY_PATH = '/e-book/kobo/library';
@@ -9,11 +9,12 @@ const MAX_PAGES = 200;
 const RECENTLY_VIEWED = '2';
 const BOUGHT_AND_PREVIEWS = '0';
 const PREVIEW = '1';
+const SIGNED_OUT = '01';
 const UNREADABLE = '楽天Koboの返事を読めませんでした';
 
 type KoboPage = Pick<StorePage, 'hostname' | 'pathname' | 'fetchJson'>;
 
-function listPath(pageNumber: number): string {
+export function listPath(pageNumber: number): string {
   const params = new URLSearchParams({
     kw: '',
     sort: RECENTLY_VIEWED,
@@ -35,10 +36,17 @@ function pickItem(item: JsonRecord): object {
   };
 }
 
+export function isSignedOut(reply: unknown): boolean {
+  const result = asRecord(asRecord(reply)?.['result']);
+  return result?.['resultStatus'] === SIGNED_OUT;
+}
+
 function resultOf(reply: unknown): JsonRecord {
   const result = asRecord(asRecord(reply)?.['result']);
-  const items = result?.['items'];
-  if (!result || (items !== null && !Array.isArray(items))) {
+  if (isSignedOut(reply)) {
+    throw new LoginNeeded();
+  }
+  if (!result || !Array.isArray(result['items'])) {
     throw new Error(UNREADABLE);
   }
   return result;

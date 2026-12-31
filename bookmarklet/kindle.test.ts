@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { collectKindle, kindleSpec } from './kindle.ts';
+import { LoginNeeded } from './page.ts';
 import { fieldOf } from './testing.ts';
 
 const READER = 'https://read.amazon.co.jp/?asin=B000000001';
@@ -54,6 +55,14 @@ test('an answer that is no list is an error, not an empty shelf', async () => {
   for (const reply of [null, {}, noList, oddToken]) {
     await assert.rejects(collectKindle(answering(reply)), /読めませんでした/);
   }
+});
+
+test('a login that runs out halfway keeps no half list', async () => {
+  const fetchJson = (path: string) =>
+    path.includes('paginationToken')
+      ? Promise.reject(new LoginNeeded())
+      : Promise.resolve(FIRST);
+  await assert.rejects(collectKindle({ fetchJson }), LoginNeeded);
 });
 
 test('an entry that is no book is passed on to be counted', async () => {

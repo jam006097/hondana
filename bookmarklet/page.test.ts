@@ -4,13 +4,28 @@ import { JSDOM } from 'jsdom';
 import { hontoReaderPage } from './honto-reader.ts';
 import { koboReaderPage } from './kobo-reader.ts';
 import { goTo } from './open-book.ts';
-import { asList, asRecord, browserPage, errorText } from './page.ts';
+import {
+  asList,
+  asRecord,
+  browserPage,
+  errorText,
+  LoginNeeded,
+} from './page.ts';
 
 type Asked = [path: string, init?: RequestInit];
 
 const SHELF = 'https://honto.jp/my/shelf.html';
 
-function inBrowser(reply: { ok: boolean; status: number; body: string }) {
+const SENT_AWAY = 'opaqueredirect';
+
+interface Reply {
+  ok: boolean;
+  status: number;
+  body: string;
+  type?: string;
+}
+
+function inBrowser(reply: Reply) {
   const { window } = new JSDOM('<p>本棚</p>', { url: SHELF });
   const asked: Asked[] = [];
   const fetch = (...request: Asked) => {
@@ -44,6 +59,34 @@ test('a fetched page tells where the store really led', async () => {
 test('a refused request is an error, not an empty answer', async () => {
   inBrowser({ ok: false, status: 403, body: '{}' });
   await assert.rejects(browserPage().fetchJson('/x'), /HTTP 403/);
+});
+
+test('being sent elsewhere for a list means signing in', async () => {
+  const asked = inBrowser({ ok: false, status: 0, body: '', type: SENT_AWAY });
+  await assert.rejects(browserPage().fetchJson('/list'), LoginNeeded);
+  assert.equal(asked[0]?.[1]?.redirect, 'manual');
+});
+
+test('a store that cannot be reached is told in plain words', async () => {
+  inBrowser({ ok: true, status: 200, body: '' });
+  const fetch = () => Promise.reject(new TypeError('Load failed'));
+  Object.assign(window, { fetch });
+  const page = browserPage();
+  await assert.rejects(page.fetchJson('/list'), /つながりませんでした/);
+  await assert.rejects(page.fetchPage('/list'), /つながりませんでした/);
+});
+
+test('a reply cut off halfway is told in plain words', async () => {
+  inBrowser({ ok: true, status: 200, body: '' });
+  const text = () => Promise.reject(new TypeError('Load failed'));
+  const fetch = () => Promise.resolve({ ok: true, status: 200, text });
+  Object.assign(window, { fetch });
+  await assert.rejects(browserPage().fetchJson('/x'), /つながりませんでした/);
+});
+
+test('an answer that is no json is an unknown reply', async () => {
+  inBrowser({ ok: true, status: 200, body: '<html>' });
+  assert.equal(await browserPage().fetchJson('/x'), null);
 });
 
 test('json answers are handed over as they are', async () => {

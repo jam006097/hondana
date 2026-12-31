@@ -114,6 +114,7 @@ gnu_only_hits=$(grep -nE 'cp --parents|sed -i|readlink -f|grep -[a-zA-Z]*P' scri
 
 live_check_hits=$(grep -B1 -nE '^mod live_check;|live_check::' crates/desktop/src/main.rs | grep -cE 'cfg\(debug_assertions\)' || true)
 [ "$live_check_hits" -eq 2 ] || report "実物確認のしくみは開発用ビルドだけに入れる（#[cfg(debug_assertions)] を外さない）"
+grep -qF 'cfg!(debug_assertions) && std::env::var_os(SIGNED_OUT_CHECK)' crates/desktop/src/main.rs || report "ログインなしで始める切り替えは開発用ビルドだけに入れる"
 grep -q 'live-check-status.sh' scripts/release-desktop.sh || report "実物確認が済むまで新しい版を作らない（release-desktop.sh で live-check-status.sh を呼ぶ）"
 
 build_hook=$(sed -nE 's/.*"beforeBuildCommand": "bash ([^"]+)".*/\1/p' crates/desktop/tauri.conf.json)

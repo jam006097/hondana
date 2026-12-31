@@ -13,6 +13,7 @@ export interface StorePageSetup {
   answer: Answer;
 }
 
+export const SENT_TO_SIGN_IN = 'opaqueredirect';
 const MAX_TURNS = 50;
 
 export function injected(name: string): string {
@@ -31,10 +32,14 @@ export class FakeStorePage {
     const fetch = (request: string) => {
       this.fetched.push(request);
       const body = answer(request);
-      const read = () => Promise.resolve(body);
+      if (body === SENT_TO_SIGN_IN) {
+        return Promise.resolve({ ok: false, status: 0, type: body });
+      }
+      const text = typeof body === 'string' ? body : JSON.stringify(body);
+      const read = () => Promise.resolve(text);
       const place = new URL(request, url).href;
       const reply = { ok: true, status: 200, url: place };
-      return Promise.resolve({ ...reply, json: read, text: read });
+      return Promise.resolve({ ...reply, text: read });
     };
     const arrive = (link: string) => this.arrived.push(link);
     Object.assign(this.window, { fetch, arrive });

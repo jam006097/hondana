@@ -4,13 +4,17 @@ import { findKoboReader } from './kobo-reader.ts';
 
 const LINK = 'https://authorize.kobo.com/authdreferral?id=x';
 
-function koboLibrary(reply: unknown) {
+const SIGNED_IN = { result: { items: [], resultStatus: '00' } };
+const SIGNED_OUT = { result: { items: null, resultStatus: '01' } };
+
+function koboLibrary(reply: unknown, list: unknown = SIGNED_IN) {
   const asked: { path: string; body: object }[] = [];
   const postJson = (path: string, body: object) => {
     asked.push({ path, body });
     return Promise.resolve(reply);
   };
-  return { page: { postJson }, asked };
+  const fetchJson = () => Promise.resolve(list);
+  return { page: { postJson, fetchJson }, asked };
 }
 
 test('the library page asks for the reader of that book', async () => {
@@ -35,4 +39,9 @@ test('a book the browser cannot show points to the app', async () => {
     assert.ok('reason' in finding);
     assert.match(finding.reason, /楽天Koboのアプリで読んでください/);
   }
+});
+
+test('a login that ran out is not blamed on the book', async () => {
+  const { page } = koboLibrary(SIGNED_OUT, SIGNED_OUT);
+  assert.deepEqual(await findKoboReader(page, 'abc123'), { login: true });
 });

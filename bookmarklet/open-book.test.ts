@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { ProbeSlot } from './desktop.ts';
 import type { Finding } from './open-book.ts';
 import { officialLink, openBook } from './open-book.ts';
+import { LoginNeeded } from './page.ts';
 
 const READER = 'https://readnow.kobo.com/book';
 
@@ -20,6 +21,11 @@ test('a found reader is opened and its address is not reported', async () => {
 
 test('an expired sign-in is told apart from a failure', async () => {
   const seen = await opening(() => Promise.resolve({ login: true }));
+  assert.deepEqual(seen, { result: { state: 'login' }, went: [] });
+});
+
+test('being sent away to sign in is told apart as well', async () => {
+  const seen = await opening(() => Promise.reject(new LoginNeeded()));
   assert.deepEqual(seen, { result: { state: 'login' }, went: [] });
 });
 

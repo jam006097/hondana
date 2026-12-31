@@ -1,5 +1,5 @@
 import type { ProbeResult, ProbeSlot } from './desktop.ts';
-import { errorText } from './page.ts';
+import { errorText, LoginNeeded } from './page.ts';
 
 export type Finding = { link: string } | { login: true } | { reason: string };
 
@@ -7,6 +7,14 @@ function resultOf(finding: Exclude<Finding, { link: string }>): ProbeResult {
   return 'login' in finding
     ? { state: 'login' }
     : { state: 'failed', message: finding.reason };
+}
+
+function failureOf(error: unknown): ProbeResult {
+  if (error instanceof LoginNeeded) {
+    return { state: 'login' };
+  }
+  const message = `本を開けませんでした: ${errorText(error)}`;
+  return { state: 'failed', message };
 }
 
 export async function openBook(
@@ -23,8 +31,7 @@ export async function openBook(
       slot.__hondanaDesktopResult = resultOf(finding);
     }
   } catch (error) {
-    const message = `本を開けませんでした: ${errorText(error)}`;
-    slot.__hondanaDesktopResult = { state: 'failed', message };
+    slot.__hondanaDesktopResult = failureOf(error);
   }
 }
 

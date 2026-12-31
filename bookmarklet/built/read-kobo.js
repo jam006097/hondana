@@ -7,10 +7,97 @@
   function errorText(error) {
     return error instanceof Error ? error.message : String(error);
   }
+  var LoginNeeded = class extends Error {
+  };
+  var SENT_AWAY = "opaqueredirect";
+  var OUT_OF_REACH = "ストアにつながりませんでした。ネットにつながっているか確かめて、もう一度押してください";
+  async function reached(work) {
+    try {
+      return await work();
+    } catch {
+      throw new Error(OUT_OF_REACH);
+    }
+  }
+  function ask(path, init) {
+    return reached(() => window.fetch(path, init));
+  }
+  function textOf(response) {
+    return reached(() => response.text());
+  }
+  async function jsonOf(response) {
+    const text = await textOf(response);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+  async function askWithoutLeaving(path, init) {
+    const response = await ask(path, { ...init, redirect: "manual" });
+    if (response.type === SENT_AWAY) {
+      throw new LoginNeeded();
+    }
+    return response;
+  }
+  function ensureOk(response) {
+    if (!response.ok) {
+      throw new Error(`HTTP ${String(response.status)}`);
+    }
+    return response;
+  }
+  async function fetchJson(path) {
+    return jsonOf(ensureOk(await askWithoutLeaving(path)));
+  }
+  async function fetchPage(path) {
+    const response = ensureOk(await ask(path));
+    const html = await textOf(response);
+    return {
+      path: new URL(response.url, window.location.href).pathname,
+      document: new window.DOMParser().parseFromString(html, "text/html")
+    };
+  }
+  function browserPage() {
+    return {
+      hostname: window.location.hostname,
+      pathname: window.location.pathname,
+      document: window.document,
+      fetchJson,
+      fetchPage
+    };
+  }
+
+  // bookmarklet/kobo.ts
+  var LIBRARY_PATH = "/e-book/kobo/library";
+  var PAGE_SIZE = 100;
+  var RECENTLY_VIEWED = "2";
+  var BOUGHT_AND_PREVIEWS = "0";
+  var SIGNED_OUT = "01";
+  function listPath(pageNumber) {
+    const params = new URLSearchParams({
+      kw: "",
+      sort: RECENTLY_VIEWED,
+      pn: String(pageNumber),
+      pc: String(PAGE_SIZE),
+      sync: "0",
+      pv: BOUGHT_AND_PREVIEWS
+    });
+    return `${LIBRARY_PATH}/web-api?${params.toString()}`;
+  }
+  function isSignedOut(reply) {
+    const result = asRecord(asRecord(reply)?.["result"]);
+    return result?.["resultStatus"] === SIGNED_OUT;
+  }
 
   // bookmarklet/open-book.ts
   function resultOf(finding) {
     return "login" in finding ? { state: "login" } : { state: "failed", message: finding.reason };
+  }
+  function failureOf(error) {
+    if (error instanceof LoginNeeded) {
+      return { state: "login" };
+    }
+    const message = `本を開けませんでした: ${errorText(error)}`;
+    return { state: "failed", message };
   }
   async function openBook(slot, find, go) {
     slot.__hondanaDesktopResult = { state: "running" };
@@ -22,8 +109,7 @@
         slot.__hondanaDesktopResult = resultOf(finding);
       }
     } catch (error) {
-      const message = `本を開けませんでした: ${errorText(error)}`;
-      slot.__hondanaDesktopResult = { state: "failed", message };
+      slot.__hondanaDesktopResult = failureOf(error);
     }
   }
   function placeOf(link) {
@@ -49,19 +135,23 @@
   var NOT_READABLE = "この本はブラウザでは開けませんでした。小説などの文字の本は、楽天Koboのアプリで読んでください。漫画や雑誌なのに開かない時は「楽天Koboにログイン」でログインし直してください";
   async function findKoboReader(page, productId) {
     const reply = asRecord(await page.postJson(LINK_PATH, { productId }));
+    if (isSignedOut(reply) && isSignedOut(await page.fetchJson(listPath(1)))) {
+      return { login: true };
+    }
     const result = asRecord(reply?.["result"]);
     const link = result?.["resultCode"] === REPLY_OK ? officialLink(result["url"], READER_DOMAIN) : null;
     return link ? { link } : { reason: NOT_READABLE };
   }
   function koboReaderPage() {
     return {
+      ...browserPage(),
       postJson: async (path, body) => {
-        const response = await window.fetch(path, {
+        const response = await askWithoutLeaving(path, {
           method: "POST",
           headers: { "Content-Type": "application/json; charset=utf-8" },
           body: JSON.stringify(body)
         });
-        return await response.json();
+        return jsonOf(response);
       }
     };
   }
