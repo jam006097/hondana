@@ -2,7 +2,7 @@ use hondana_domain::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title}
 
 #[test]
 fn title_keeps_trimmed_text() {
-    assert_eq!(Title::parse("  吾輩は猫である ").unwrap().as_str(), "吾輩は猫である");
+    assert_eq!(Title::parse("  架空の猫の日記 ").unwrap().as_str(), "架空の猫の日記");
 }
 
 #[test]

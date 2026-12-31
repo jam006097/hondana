@@ -14,11 +14,8 @@ fn holding(store: Store, id: &str, title: &str, authors: &[&str]) -> Holding {
 
 #[test]
 fn normalize_converts_fullwidth_removes_spaces_and_lowercases() {
-    assert_eq!(normalize_text("ＳＰＹ×ＦＡＭＩＬＹ （１）"), "spy×family(1)");
-    assert_eq!(
-        normalize_text("Clean  Architecture\u{3000}達人"),
-        "cleanarchitecture達人"
-    );
+    assert_eq!(normalize_text("ＳＴＡＲ×ＨＡＲＢＯＲ （１）"), "star×harbor(1)");
+    assert_eq!(normalize_text("Plain  Garden\u{3000}達人"), "plaingarden達人");
 }
 
 #[test]
@@ -40,11 +37,11 @@ fn same_book_in_both_stores_is_one_entry_with_two_holdings() {
     let mut library = Library::default();
     library.replace_store(
         Store::Kindle,
-        vec![holding(Store::Kindle, "B1", "テスト駆動開発", &["Kent Beck"])],
+        vec![holding(Store::Kindle, "B1", "テストの架空読本", &["Kai Bell"])],
     );
     library.replace_store(
         Store::Kobo,
-        vec![holding(Store::Kobo, "k1", "テスト駆動開発", &["Ｋｅｎｔ Ｂｅｃｋ"])],
+        vec![holding(Store::Kobo, "k1", "テストの架空読本", &["Ｋａｉ Ｂｅｌｌ"])],
     );
     let shelf = library.view(&ViewQuery::default());
     assert_eq!(shelf.len(), 1);
@@ -57,8 +54,8 @@ fn different_books_are_separate_entries() {
     library.replace_store(
         Store::Kindle,
         vec![
-            holding(Store::Kindle, "B1", "リファクタリング", &["Martin Fowler"]),
-            holding(Store::Kindle, "B2", "Clean Architecture", &["Robert C. Martin"]),
+            holding(Store::Kindle, "B1", "リフォームの架空読本", &["Mia Ford"]),
+            holding(Store::Kindle, "B2", "Plain Garden", &["Rin Mori"]),
         ],
     );
     assert_eq!(library.view(&ViewQuery::default()).len(), 2);

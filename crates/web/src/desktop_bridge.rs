@@ -1,3 +1,4 @@
+use hondana_adapters::presenter::Words;
 use js_sys::{Function, Object, Promise, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -11,7 +12,7 @@ const PREPARE_KOBO_READER: &str = "prepare_kobo_reader";
 const OPEN_STORE_PAGE: &str = "open_store_page";
 const CHECK_FOR_UPDATE: &str = "check_for_update";
 const INSTALL_UPDATE: &str = "install_update";
-const NO_REPLY: &str = "アプリから返事がありませんでした";
+const NO_REPLY: &str = Words::NO_REPLY;
 
 fn property(target: &JsValue, name: &str) -> Option<JsValue> {
     Reflect::get(target, &JsValue::from_str(name))

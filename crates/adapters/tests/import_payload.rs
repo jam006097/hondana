@@ -14,20 +14,20 @@ fn kobo_payload(items: &str) -> String {
 #[test]
 fn kindle_item_becomes_holding() {
     let json = kindle_payload(
-        r#"{"asin":"B07ABCDEF1","title":"テスト駆動開発","authors":"Kent Beck:和田 卓人","productUrl":"https://m.media-amazon.com/images/I/x.jpg","percentageRead":42.4,"readerUrl":"https://read.amazon.co.jp/kindle-library/manga-wr/B07ABCDEF1"}"#,
+        r#"{"asin":"B07ABCDEF1","title":"テストの架空読本","authors":"Kai Bell:和田 卓人","productUrl":"https://m.media-amazon.com/images/I/x.jpg","percentageRead":42.4,"readerUrl":"https://read.amazon.co.jp/kindle-library/manga-wr/B07ABCDEF1"}"#,
     );
     let result = parse_import(&json).unwrap();
     assert_eq!(result.store, Store::Kindle);
     assert_eq!(result.skipped, 0);
     let h = &result.holdings[0];
     assert_eq!(h.item_id().as_str(), "B07ABCDEF1");
-    assert_eq!(h.title().as_str(), "テスト駆動開発");
+    assert_eq!(h.title().as_str(), "テストの架空読本");
     assert_eq!(
         h.authors()
             .iter()
             .map(hondana_domain::Author::as_str)
             .collect::<Vec<_>>(),
-        vec!["Kent Beck", "和田 卓人"]
+        vec!["Kai Bell", "和田 卓人"]
     );
     assert_eq!(
         h.open_url().as_str(),

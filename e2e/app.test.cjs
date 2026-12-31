@@ -4,8 +4,8 @@ const { openApp, kindlePayload, koboPayload } = require('./harness.cjs');
 
 
 const twoKindleBooks = kindlePayload([
-  { asin: 'B000000001', title: 'リファクタリング', authors: 'Martin Fowler', percentageRead: 30, productUrl: 'https://m.media-amazon.com/a.jpg' },
-  { asin: 'B000000002', title: 'テスト駆動開発', authors: 'Kent Beck' },
+  { asin: 'B000000001', title: 'リフォームの架空読本', authors: 'Mia Ford', percentageRead: 30, productUrl: 'https://m.media-amazon.com/a.jpg' },
+  { asin: 'B000000002', title: 'テストの架空読本', authors: 'Kai Bell' },
 ]);
 
 test('starts empty and explains what is stored', async () => {
@@ -21,7 +21,7 @@ test('shows books sent from the Kindle library page with links to the store', as
   const app = await openApp();
   await app.collect('kindle', twoKindleBooks);
   assert.equal(app.text('.notice'), 'Kindleから2冊を取り込みました');
-  assert.deepEqual(app.titles(), ['テスト駆動開発', 'リファクタリング']);
+  assert.deepEqual(app.titles(), ['テストの架空読本', 'リフォームの架空読本']);
   const links = app.all('.book .links a');
   assert.deepEqual(links.map((a) => a.getAttribute('aria-label')), ['Kindleで開く', 'Kindleで開く（30%）']);
   links.forEach((a) => {
@@ -32,13 +32,13 @@ test('shows books sent from the Kindle library page with links to the store', as
   assert.equal(app.all('img.cover')[0].getAttribute('src'), 'https://m.media-amazon.com/a.jpg');
   assert.deepEqual(app.all('.book a.open-cover').map((a) => a.href), links.map((a) => a.href));
   assert.deepEqual(app.all('.book .progress').map((el) => el.textContent.trim()), ['30%']);
-  assert.deepEqual(app.all('.cover-blank').map((el) => el.textContent.trim()), ['テスト駆動開発']);
+  assert.deepEqual(app.all('.cover-blank').map((el) => el.textContent.trim()), ['テストの架空読本']);
 });
 
 test('merges the same book from both stores into one card', async () => {
   const app = await openApp();
-  await app.collect('kindle', kindlePayload([{ asin: 'B000000002', title: 'テスト駆動開発', authors: 'Kent Beck' }]));
-  await app.collect('kobo', koboPayload([{ id: 'k1', title: 'テスト駆動開発', authors: ['Ｋｅｎｔ Ｂｅｃｋ'], url: 'https://books.rakuten.co.jp/rk/k1/' }]));
+  await app.collect('kindle', kindlePayload([{ asin: 'B000000002', title: 'テストの架空読本', authors: 'Kai Bell' }]));
+  await app.collect('kobo', koboPayload([{ id: 'k1', title: 'テストの架空読本', authors: ['Ｋａｉ Ｂｅｌｌ'], url: 'https://books.rakuten.co.jp/rk/k1/' }]));
   assert.equal(app.all('.book').length, 1);
   assert.deepEqual(app.all('.book .links a').map((a) => a.getAttribute('aria-label')), ['Kindleで開く', '楽天Koboで開く']);
   assert.equal(app.text('.counts'), 'Kindle 1冊・楽天Kobo 1冊・表示 1冊');
@@ -56,17 +56,29 @@ test('never renders links that are not https store pages', async () => {
   assert.equal(app.all('a').filter((a) => (a.getAttribute('href') || '').startsWith('javascript:')).length, 0);
 });
 
-test('searches, sorts and filters', async () => {
+async function threeBooksFromTwoStores() {
   const app = await openApp();
   await app.collect('kindle', twoKindleBooks);
-  await app.collect('kobo', koboPayload([{ id: 'k9', title: 'Clean Architecture', authors: ['Robert C. Martin'], url: 'https://books.rakuten.co.jp/rk/k9/' }]));
-  await app.input('input[type=search]', 'ＣＬＥＡＮ');
-  assert.deepEqual(app.titles(), ['Clean Architecture']);
-  await app.input('input[type=search]', '');
+  await app.collect('kobo', koboPayload([{ id: 'k9', title: 'Plain Garden', authors: ['Rin Mori'], url: 'https://books.rakuten.co.jp/rk/k9/' }]));
+  return app;
+}
+
+test('search ignores full-width letters and case', async () => {
+  const app = await threeBooksFromTwoStores();
+  await app.input('input[type=search]', 'ＰＬＡＩＮ');
+  assert.deepEqual(app.titles(), ['Plain Garden']);
+});
+
+test('sorting by author orders books by author name', async () => {
+  const app = await threeBooksFromTwoStores();
   await app.choose('select.sort', 'author');
-  assert.deepEqual(app.titles(), ['テスト駆動開発', 'リファクタリング', 'Clean Architecture']);
+  assert.deepEqual(app.titles(), ['テストの架空読本', 'リフォームの架空読本', 'Plain Garden']);
+});
+
+test('filtering by store shows only that store and says how many are shown', async () => {
+  const app = await threeBooksFromTwoStores();
   await app.click('.store-chip[data-store="kobo"]');
-  assert.deepEqual(app.titles(), ['Clean Architecture']);
+  assert.deepEqual(app.titles(), ['Plain Garden']);
   assert.equal(app.text('.counts'), 'Kindle 2冊・楽天Kobo 1冊・表示 1冊');
 });
 
@@ -358,7 +370,7 @@ test('honto lists sent from honto are shelved with the other stores', async () =
     format: 'hondana-import',
     version: 1,
     store: 'honto',
-    items: [{ id: '12345678', title: 'テスト駆動開発', authors: 'Kent Beck', coverUrl: 'https://image.honto.jp/item/1/x.jpg' }],
+    items: [{ id: '12345678', title: 'テストの架空読本', authors: 'Kai Bell', coverUrl: 'https://image.honto.jp/item/1/x.jpg' }],
   }));
   await app.collect('kindle', twoKindleBooks);
   assert.equal(app.text('.counts'), 'Kindle 2冊・honto 1冊・表示 2冊');

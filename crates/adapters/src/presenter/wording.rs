@@ -1,0 +1,89 @@
+use hondana_domain::Store;
+
+pub const APP_NAME: &str = "電子書籍まとめ本棚";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoreWindow;
+
+impl StoreWindow {
+    pub fn login_label(store: Store) -> String {
+        format!("{}にログイン", store.label())
+    }
+
+    pub fn collect_label(store: Store) -> String {
+        format!("{}から読み込む", store.label())
+    }
+
+    pub fn title(store: Store) -> String {
+        format!("{}にログイン（{APP_NAME}）", store.label())
+    }
+
+    pub const READER_TITLE: &'static str = "楽天Kobo（電子書籍まとめ本棚）";
+    pub const KINDLE_READER_TITLE: &'static str = "Kindle（電子書籍まとめ本棚）";
+
+    pub fn opening_book(store: Store) -> String {
+        match store {
+            Store::Kindle => String::from("Kindleで本を開いています…"),
+            Store::Kobo => String::from("楽天Koboで本を開いています。準備に数秒かかることがあります…"),
+            Store::Honto => String::from("hontoの本棚を開いています…"),
+        }
+    }
+
+    pub fn login_to_read_notice(store: Store) -> String {
+        format!(
+            "開いた窓で{}にログインしてから、もう一度本を押してください",
+            store.label()
+        )
+    }
+
+    pub fn collecting_notice(store: Store) -> String {
+        format!("{}の本棚を読み込んでいます…", store.label())
+    }
+
+    pub fn login_needed_notice(store: Store) -> String {
+        let label = store.label();
+        format!("開いた窓で{label}にログインしてから、もう一度「{label}から読み込む」を押してください")
+    }
+
+    pub fn opened_notice(store: Store) -> String {
+        let label = store.label();
+        format!("開いた窓で{label}にログインし、本棚が出たら「{label}から読み込む」を押してください")
+    }
+}
+
+pub const PERSIST_LABEL: &str = "このパソコンに保存する（オフならアプリを閉じると消えます）";
+
+pub const TAGLINE: &str = "Kindle・楽天Kobo・hontoの本を、ひとつの本棚に。";
+
+pub const PRIVACY_LINE: &str = "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。";
+
+pub const REFRESH_HINT: &str = "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Words;
+
+impl Words {
+    pub const IMPORT_HEADING: &'static str = "本棚を読み込む";
+    pub const HOW_TO_SUMMARY: &'static str = "使い方";
+    pub const HOW_TO_BODY: &'static str = "「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。";
+    pub const IMPORT_FAILED: &'static str = "取り込めませんでした";
+    pub const NO_REPLY: &'static str = "アプリから返事がありませんでした";
+    pub const SHELF_HEADING: &'static str = "本棚";
+    pub const SEARCH_LABEL: &'static str = "書名・著者で探す";
+    pub const STORE_FILTER_LABEL: &'static str = "ストアで絞り込む";
+    pub const GROUPING_LABEL: &'static str = "まとめ方";
+    pub const SORT_LABEL: &'static str = "並べ替え";
+    pub const RECENT_HEADING: &'static str = "最近開いた本";
+    pub const ALL_BOOKS_HEADING: &'static str = "すべての本";
+    pub const BACK_TO_SHELF: &'static str = "‹ 本棚に戻る";
+    pub const CLOSE: &'static str = "閉じる";
+    pub const SETTINGS_HEADING: &'static str = "設定";
+    pub const SAVING_ON: &'static str = "このパソコンに保存します";
+    pub const SAVING_OFF: &'static str = "このパソコンの保存データを消しました";
+    pub const SAVE_FAILED: &'static str = "このパソコンに保存できませんでした";
+    pub const SETTING_FAILED: &'static str = "設定を変えられませんでした";
+    pub const CLEARED: &'static str = "本棚を空にしました";
+    pub const CLEAR_FAILED: &'static str = "消せませんでした";
+    pub const TRADEMARKS: &'static str = "KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。";
+    pub const LICENSES_LINK: &'static str = "使っているオープンソースのライセンス";
+}

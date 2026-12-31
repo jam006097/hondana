@@ -352,3 +352,13 @@ test('a quiet check that only finds books gone, with nothing new, asks nothing',
   assert.equal(app.all('.new-books').length, 0);
   assert.deepEqual(app.titles(), ['架空の本']);
 });
+
+test('the saving switch says what happened in terms of this computer', async () => {
+  const app = await openApp({ tauri: fakeTauri([], { collect_from_store: kindleBook }) });
+  await app.click('button.store-collect[data-store="kindle"]');
+  await app.pause();
+  await app.check('input.persist', false);
+  assert.equal(app.text('.notice'), 'このパソコンの保存データを消しました');
+  await app.check('input.persist', true);
+  assert.equal(app.text('.notice'), 'このパソコンに保存します');
+});

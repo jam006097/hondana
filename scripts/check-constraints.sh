@@ -5,6 +5,7 @@ fail=0
 report() { echo "制約違反: $1"; fail=1; }
 
 sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*.rs' 'bookmarklet/*.js')
+product_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/*/src/*.rs')
 
 comment_hits=$(grep -nE '^\s*(//|/\*)|[;{},]\s+//' $sources || true)
 [ -z "$comment_hits" ] || report "コメントは禁止。名前・型・テストで意図を表す。
@@ -30,25 +31,30 @@ banned_crates='reqwest|hyper|ureq|surf|gloo-net|isahc|attohttpc|sentry|posthog|s
 crate_hits=$(grep -nE "^($banned_crates)\b" crates/*/Cargo.toml || true)
 [ -z "$crate_hits" ] || report "通信・解析のクレートは使わない（情報を外へ送らない）: $crate_hits"
 
-network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null || true)
+network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' $product_sources 2>/dev/null || true)
 [ -z "$network_hits" ] || report "アプリから通信しない: $network_hits"
 
-secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' crates/*/src/*.rs crates/*/src/**/*.rs bookmarklet/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
+secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' $product_sources bookmarklet/*.js 2>/dev/null | grep -vE 'document\.cookie' || true)
 [ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
 
 cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' bookmarklet/*.js 2>/dev/null || true)
 [ -z "$cookie_hits" ] || report "ブックマークレットはCookieや保存領域に触れない: $cookie_hits"
 
-storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' crates/*/src/*.rs crates/*/src/**/*.rs 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
+storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' $product_sources 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
 [ -z "$storage_hits" ] || report "端末への保存は crates/web/src/device_storage.rs だけで行う: $storage_hits"
 
-allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $(git ls-files --cached --others --exclude-standard -- 'crates/*/src/*.rs' 'crates/*/src/**/*.rs') || true)
+allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $product_sources || true)
 [ -z "$allow_hits" ] || report "製品コードで lint を黙らせない。設計を直す: $allow_hits"
 
-ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstable)?\(' crates/web/src/*.rs || true)
+web_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs')
+ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstable)?\(' $web_sources || true)
 [ -z "$ui_logic_hits" ] || report "web はUIの結線だけ。文言・並べ替え・判定は adapters::presenter か domain に置く: $ui_logic_hits"
 
-for_key_hits=$(grep -nE 'enumerate\(\)' crates/web/src/*.rs || true)
+shell_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs' 'crates/desktop/src/*.rs')
+wording_hits=$(perl -CSD -ne 'print "$ARGV:$.: $_" if /[\x{3040}-\x{30ff}\x{4e00}-\x{9fff}]/; close ARGV if eof' $shell_sources || true)
+[ -z "$wording_hits" ] || report "画面の文言は adapters::presenter に置く。web と desktop に日本語を書かない: $wording_hits"
+
+for_key_hits=$(grep -nE 'enumerate\(\)' $web_sources || true)
 [ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
 
 remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"]https?:|XMLHttpRequest|sendBeacon|WebSocket" bookmarklet/*.js 2>/dev/null || true)

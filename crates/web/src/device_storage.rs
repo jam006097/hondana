@@ -1,3 +1,4 @@
+use hondana_adapters::presenter::Words;
 use hondana_adapters::{
     InMemoryRepository, PERSIST_OFF, PERSIST_ON, library_from_json, library_to_json, persists_by_choice,
 };
@@ -17,7 +18,7 @@ fn read(key: &str) -> Option<String> {
 }
 
 fn write_error() -> RepositoryError {
-    RepositoryError::new("この端末に保存できませんでした")
+    RepositoryError::new(Words::SAVE_FAILED)
 }
 
 #[derive(Debug)]

@@ -33,13 +33,14 @@
 
 ## 制約（Lauren Tan流: 文章より仕組みで守る）
 - コメント禁止。意図は名前・型・テストで表す（check-constraints が検出）。
-- 製品コードで `#[allow]` / `#[expect]` を書かない（検出）。テストの補助関数の `unwrap` だけ許可。
+- 製品コードで `#[allow]` / `#[expect]` を書かない（検出）。テストでは `unwrap`・`expect`・添字を使ってよい（`clippy.toml`。失敗はテストの失敗として出る）。
 - clippy pedantic と unwrap/expect/panic/indexing 禁止を deny（Cargo.toml の workspace.lints）。
 - 不正な状態は型で作れなくする（Title, HttpsUrl, Percent などの newtype、空にならない ShelfEntry）。
+- 画面の文言はすべて `adapters::presenter`（`Words` ほか）に置く。web と desktop のコードに日本語を書かない（検出）。
 - 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ストアの窓で動かす JS は同じオリジンへの取得だけ。例外はデスクトップ版の更新確認1か所だけ（ADR-0009、Tauri の updater 経由）。
 - 外から来たURLは https とホストの許可リストで検証してから画面に出す。許可リストは domain の `Store` にあり、`Holding` は公式ページ以外へのリンクでは作れない。
 - ストアの窓で動かす JS（`bookmarklet/`）は外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（検出）。
-- テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名は架空のもの。
+- テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名・著者名は架空のもの（実在の本の名前も使わない）。
 
 ## セキュリティの更新（ADR-0009）
 - Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する（無料枠を守るため、Actions で全テストは回さない）。
@@ -68,8 +69,8 @@
 - 本とシリーズをどう1つにまとめるかの要件と言葉は `docs/domain/shelf-grouping.md`。まとめ方を変える時は、先にこの文書の決まりを直し、その決まりのテストを書いてから実装する（文書が指すテストが無いと検査が落ちる）。
 - `crates/testkit`: テスト専用の本のビルダー。
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
-- `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル）。
-- `crates/web`: デスクトップ版の画面（Leptos、CSR）と、端末内保存（`device_storage.rs` だけが localStorage に触れる）。`desktop_bridge.rs` が Tauri を呼ぶ。
+- `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル。`presenter/` に本棚・選択肢・知らせ・「？」・文言を分ける）。
+- `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・カード）に分ける。端末内保存は `device_storage.rs` だけが localStorage に触れる。`desktop_bridge.rs` が Tauri を呼ぶ。
 - `crates/desktop`: Tauri の殻。コマンドは `open_store_window`・`collect_from_store`・`open_store_page` だけで、`build.rs` の AppManifest で宣言し `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
 - `crates/adapters/src/desktop.rs`: ストアの窓で動かす JS の組み立てと、結果の読み取り（`read_probe`）。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.cjs` が jsdom で実行して確かめる。
 - `bookmarklet/`: デスクトップ版のストアの窓で動く小さなJS（Node のテスト付き。名前は Web版の名残）。`common.js` が共通部分、`kindle.js` / `kobo.js` / `honto.js` が各ストアの一覧の読み方、`desktop.js` が結果を置く部分。
