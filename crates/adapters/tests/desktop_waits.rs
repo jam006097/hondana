@@ -156,3 +156,10 @@ fn an_expired_sign_in_found_on_the_page_asks_to_log_in() {
         Step::Stop(CollectError::LoginNeeded(Store::Honto))
     );
 }
+
+#[test]
+fn a_page_that_says_it_needs_a_login_is_understood() {
+    use hondana_adapters::desktop::read_probe;
+    let raw = serde_json::to_string(r#"{"state":"login"}"#).unwrap();
+    assert_eq!(read_probe(&raw), Probe::LoginNeeded);
+}
