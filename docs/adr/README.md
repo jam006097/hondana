@@ -23,8 +23,9 @@
 | [0019](0019-release-flow-and-windows.md) | 版作りはタグから Mac で行い、Windows でもビルドできるようにする |
 | [0020](0020-reader-recency-samples.md) | どのストアの本も読む窓で開き、読んだ順に並べ、サンプルは隠す |
 | [0021](0021-refresh-button.md) | 本棚の自動確認をやめ、「一覧を更新」ボタンにする |
-| [0022](0022-proprietary-license.md) | 自分のコードは非公開・全権利保有にする |
+| [0022](0022-proprietary-license.md) | 自分のコードは非公開・全権利保有にする（0025で置き換え） |
 | [0023](0023-first-release-mac-unregistered.md) | 最初の配布は Mac 版だけ、Apple の開発者登録なしで出す |
 | [0024](0024-publish-site-and-mac-app.md) | 配布ページと Mac 版を Cloudflare Pages に出す |
+| [0025](0025-gpl.md) | 自分のコードを GPL-3.0-or-later にして、OSS として出す準備をする |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

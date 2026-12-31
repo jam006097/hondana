@@ -21,7 +21,7 @@
 - ストアは Kindle・楽天Kobo・honto の3つ（honto は ADR-0016・0020）。ストアを足す時は domain の `Store` から足し、コンパイラが示す所を全部埋める。
 - 速さは `scripts/speed.sh`（verify で実行）と `e2e/speed.test.cjs` の上限で守る。遅くなったら上限を緩めず、原因を直す（ADR-0017）。
 - 依存のライセンスは `about.toml` で認めた許容型だけ。依存が変わったら `bash scripts/licenses.sh` で一覧を作り直してコミットする（ADR-0013。verify が検出）。
-- 自分のコードは非公開・全権利保有（LICENSE、ADR-0022）。
+- 自分のコードは GPL-3.0-or-later（LICENSE、ADR-0025）。依存は GPL と両立するものだけ。外の人のコードを取り込む前に Ki に聞く（有料のスマホ版を Ki だけが出せるようにするため）。
 
 ## 開発の進め方（毎回これで進める）
 1. `docs/test-list.md` にテストを書き出す（t-wada流TDD）。

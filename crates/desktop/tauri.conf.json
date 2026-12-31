@@ -31,7 +31,7 @@
       "icons/icon.png",
       "icons/icon.ico"
     ],
-    "copyright": "Copyright (c) 2026 jam006097. All rights reserved.",
+    "copyright": "Copyright (c) 2026 jam006097. Licensed under GPL-3.0-or-later.",
     "createUpdaterArtifacts": true
   },
   "plugins": {

@@ -16,8 +16,8 @@ a { color: var(--accent); }
 .features article { padding: 24px; border-radius: 20px; background: var(--fill); }
 .features h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .features p { margin: 0; color: var(--muted); }
-.trust, .download { max-width: 760px; margin: 0 auto; padding: 32px 20px; }
-.trust h2, .download h2 { font-size: 1.6rem; letter-spacing: -0.02em; }
+.trust, .download, .opensource, .phone { max-width: 760px; margin: 0 auto; padding: 32px 20px; }
+.trust h2, .download h2, .opensource h2, .phone h2 { font-size: 1.6rem; letter-spacing: -0.02em; }
 .trust li { margin: 8px 0; }
 .download details { margin: 12px 0; padding: 14px 18px; border-radius: 14px; background: var(--fill); }
 .foot { margin-top: 40px; padding: 24px 20px 48px; border-top: 0.5px solid var(--line); color: var(--muted); font-size: 0.8rem; text-align: center; }
