@@ -4,7 +4,6 @@ const APP_COMMANDS: &[&str] = &[
     "open_store_page",
     "open_store_window",
     "collect_from_store",
-    "peek_store",
     "open_kindle_book",
     "prepare_reader",
     "open_in_reader",

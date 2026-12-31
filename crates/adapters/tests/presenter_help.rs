@@ -41,3 +41,9 @@ fn only_question_marks_set_apart_carry_a_visible_label() {
     let labeled: Vec<_> = HelpTopic::ALL.iter().filter_map(|t| t.chip_label()).collect();
     assert_eq!(labeled, vec!["ログインについて", "安心して使えるしくみ"]);
 }
+
+#[test]
+fn the_reading_help_points_to_the_refresh_button() {
+    use hondana_adapters::presenter::HelpTopic;
+    assert!(HelpTopic::Import.help().body.contains("一覧を更新"));
+}

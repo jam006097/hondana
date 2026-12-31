@@ -58,7 +58,8 @@ pub const TAGLINE: &str = "Kindle・楽天Kobo・hontoの本を、ひとつの�
 
 pub const PRIVACY_LINE: &str = "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。";
 
-pub const REFRESH_HINT: &str = "新しく買った本は、アプリを開いている間に自動で確かめ、反映する前にお知らせします。すぐ反映したい時は「読み込む」を押してください。";
+pub const REFRESH_HINT: &str =
+    "新しく買った本は、本棚の「一覧を更新」を押すと加わります。アプリが勝手にストアを読みに行くことはありません。";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Words;

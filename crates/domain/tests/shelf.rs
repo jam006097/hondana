@@ -275,12 +275,3 @@ fn a_book_in_both_stores_takes_its_most_recent_place() {
         .collect();
     assert_eq!(titles, vec!["両方の本", "他の本", "楽天の本"]);
 }
-
-#[test]
-fn only_newly_bought_books_count_as_news() {
-    use hondana_domain::StoreChange;
-    assert!(StoreChange { added: 1, gone: 0 }.has_new_books());
-    assert!(StoreChange { added: 2, gone: 3 }.has_new_books());
-    assert!(!StoreChange { added: 0, gone: 3 }.has_new_books());
-    assert!(!StoreChange::default().has_new_books());
-}

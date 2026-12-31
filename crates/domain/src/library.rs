@@ -10,12 +10,6 @@ pub struct StoreChange {
     pub gone: usize,
 }
 
-impl StoreChange {
-    pub fn has_new_books(self) -> bool {
-        self.added > 0
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Library {
     by_store: BTreeMap<Store, Vec<Holding>>,

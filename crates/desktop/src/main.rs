@@ -104,22 +104,14 @@ async fn ask_page(window: &WebviewWindow, script: &str) -> Result<String, Collec
     page_reply(reply.unwrap_or_default(), window.url().is_ok())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WhenStuck {
-    ShowTheWindow,
-    StayQuiet,
-}
-
-async fn wait_for_library(window: &WebviewWindow, store: Store, stuck: WhenStuck) -> Result<(), CollectError> {
+async fn wait_for_library(window: &WebviewWindow, store: Store) -> Result<(), CollectError> {
     let mut wait = LibraryWait::new(store);
     loop {
         match wait.observe(read_page_state(store, &ask_page(window, PAGE_STATE_SCRIPT).await?)) {
             Step::Proceed(()) => return Ok(()),
             Step::KeepWaiting => tokio::time::sleep(POLL_INTERVAL).await,
             Step::Stop(reason) => {
-                if stuck == WhenStuck::ShowTheWindow {
-                    let _shown = bring_forward(window);
-                }
+                let _shown = bring_forward(window);
                 return Err(reason);
             }
         }
@@ -128,12 +120,16 @@ async fn wait_for_library(window: &WebviewWindow, store: Store, stuck: WhenStuck
 
 #[tauri::command]
 async fn collect_from_store(app: AppHandle, store: String) -> Result<String, CollectError> {
-    read_store(&app, &store, WhenStuck::ShowTheWindow).await
+    read_store(&app, &store).await
 }
 
-#[tauri::command]
-async fn peek_store(app: AppHandle, store: String) -> Result<String, CollectError> {
-    read_store(&app, &store, WhenStuck::StayQuiet).await
+async fn read_store(app: &AppHandle, store: &str) -> Result<String, CollectError> {
+    let chosen = parse_store_code(store)?;
+    let window = store_window(app, chosen)?;
+    wait_for_library(&window, chosen).await?;
+    collect_on_page(&window, chosen)
+        .await
+        .map_err(|reason| offer_login(&window, chosen, reason))
 }
 
 fn back_to_library(window: &WebviewWindow, store: Store) -> Result<(), CollectError> {
@@ -141,21 +137,12 @@ fn back_to_library(window: &WebviewWindow, store: Store) -> Result<(), CollectEr
     window.navigate(library).map_err(window_failure)
 }
 
-fn offer_login(window: &WebviewWindow, store: Store, reason: CollectError, stuck: WhenStuck) -> CollectError {
-    if reason == CollectError::LoginNeeded(store) && stuck == WhenStuck::ShowTheWindow {
+fn offer_login(window: &WebviewWindow, store: Store, reason: CollectError) -> CollectError {
+    if reason == CollectError::LoginNeeded(store) {
         let _back = back_to_library(window, store);
         let _shown = bring_forward(window);
     }
     reason
-}
-
-async fn read_store(app: &AppHandle, store: &str, stuck: WhenStuck) -> Result<String, CollectError> {
-    let chosen = parse_store_code(store)?;
-    let window = store_window(app, chosen)?;
-    wait_for_library(&window, chosen, stuck).await?;
-    collect_on_page(&window, chosen)
-        .await
-        .map_err(|reason| offer_login(&window, chosen, reason, stuck))
 }
 
 async fn collect_on_page(window: &WebviewWindow, chosen: Store) -> Result<String, CollectError> {
@@ -200,12 +187,12 @@ async fn open_in_reader(app: AppHandle, store: String, id: String) -> Result<(),
     let chosen = parse_store_code(&store)?;
     let program = reader_program(chosen, &id)?;
     let window = reader_window(&app, chosen, ReaderErrand::OpenABook)?;
-    wait_for_library(&window, chosen, WhenStuck::ShowTheWindow)
+    wait_for_library(&window, chosen)
         .await
         .map_err(CollectError::while_opening_a_book)?;
     turn_to_the_book(&window, chosen, program)
         .await
-        .map_err(|reason| offer_login(&window, chosen, reason, WhenStuck::ShowTheWindow).while_opening_a_book())
+        .map_err(|reason| offer_login(&window, chosen, reason).while_opening_a_book())
 }
 
 async fn turn_to_the_book(window: &WebviewWindow, store: Store, program: String) -> Result<(), CollectError> {
@@ -272,7 +259,6 @@ fn main() {
             open_store_page,
             open_store_window,
             collect_from_store,
-            peek_store,
             open_kindle_book,
             prepare_reader,
             open_in_reader,

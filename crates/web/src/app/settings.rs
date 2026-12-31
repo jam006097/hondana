@@ -38,7 +38,6 @@ pub(super) fn SettingsPanel(shelf: AppState) -> impl IntoView {
             Some(Err(error)) => Notice::error(error.to_string()),
             None => Notice::error(Words::CLEAR_FAILED),
         });
-        shelf.pending.set(None);
         shelf.refresh();
     };
 

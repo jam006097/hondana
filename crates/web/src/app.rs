@@ -10,7 +10,7 @@ use hondana_adapters::presenter::{APP_NAME, HelpTopic, Notice, PRIVACY_LINE, TAG
 use leptos::ev;
 use leptos::prelude::*;
 
-use self::banners::{NewBooksBanner, UpdateBanner};
+use self::banners::UpdateBanner;
 use self::help::Help;
 use self::import_panel::ImportPanel;
 use self::settings::SettingsPanel;
@@ -28,7 +28,6 @@ pub fn App() -> impl IntoView {
         opening: RwSignal::new(Notice::default()),
         opening_busy: RwSignal::new(false),
         help: RwSignal::new(None),
-        pending: RwSignal::new(None),
     };
     let escape = window_event_listener(ev::keydown, move |event| {
         if event.key() == "Escape" {
@@ -51,7 +50,6 @@ pub fn App() -> impl IntoView {
         </header>
         <main>
             <UpdateBanner shelf=shelf />
-            <NewBooksBanner shelf=shelf />
             <ImportPanel shelf=shelf />
             <ShelfPanel shelf=shelf />
             <SettingsPanel shelf=shelf />

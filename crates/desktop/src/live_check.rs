@@ -8,7 +8,7 @@ use hondana_adapters::parse_from_store;
 use hondana_domain::Store;
 use tauri::{AppHandle, Manager};
 
-use crate::{WhenStuck, ask_page, open_in_reader, open_kindle_book, read_store};
+use crate::{ask_page, open_in_reader, open_kindle_book, read_store};
 
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
 const START_AFTER: Duration = Duration::from_secs(5);
@@ -45,9 +45,7 @@ pub fn start_if_asked(app: &AppHandle) {
 
 async fn check(app: &AppHandle, store: Store) -> Result<(), String> {
     let code = store_code(store);
-    let payload = read_store(app, code, WhenStuck::StayQuiet)
-        .await
-        .map_err(|error| error.to_string())?;
+    let payload = read_store(app, code).await.map_err(|error| error.to_string())?;
     let found = parse_from_store(store, &payload).map_err(|error| error.to_string())?;
     let ordered = found.holdings.iter().filter(|h| h.recent_rank().is_some()).count();
     report(&format!(

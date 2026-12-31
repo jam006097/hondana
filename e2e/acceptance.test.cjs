@@ -29,8 +29,8 @@ async function shelfOf(lists, replies = {}) {
   return { app, calls };
 }
 
-async function quietCheck(app) {
-  app.timers.find((t) => t.every).fn();
+async function refreshList(app) {
+  await app.click('button.refresh-list');
   for (let i = 0; i < 6; i += 1) await app.pause();
 }
 
@@ -53,9 +53,9 @@ for (const store of ['kindle', 'kobo']) {
   test(`${store}: a store that has not noticed the opening does not take the first place away`, async () => {
     const make = store === 'kindle' ? kindle : book;
     const same = list(store, [make(1, '本A'), make(2, '本B'), make(3, '本C')]);
-    const { app } = await shelfOf({ [store]: same }, { peek_store: same });
+    const { app } = await shelfOf({ [store]: same });
     await openTitled(app, '本C');
-    await quietCheck(app);
+    await refreshList(app);
     assert.deepEqual(app.titles(), ['本C', '本A', '本B']);
   });
 }
@@ -113,15 +113,14 @@ test('a login that ran out is told, and the book can be pressed again', async ()
   assert.equal(calls.length, 2);
 });
 
-test('answering the question about new books late uses the latest list', async () => {
-  let now = list('kindle', [kindle(1, '本1'), kindle(9, '新刊'), kindle(2, '本2'), kindle(3, '本3')]);
-  const { app } = await shelfOf({ kindle: list('kindle', [kindle(1, '本1'), kindle(2, '本2'), kindle(3, '本3')]) }, { peek_store: () => now });
-  await quietCheck(app);
+test('a book opened between two refreshes stays first, and new books take the place the store gives', async () => {
+  const lists = { kindle: list('kindle', [kindle(1, '本1'), kindle(2, '本2'), kindle(3, '本3')]) };
+  const { app } = await shelfOf(lists);
+  lists.kindle = list('kindle', [kindle(1, '本1'), kindle(9, '新刊'), kindle(2, '本2'), kindle(3, '本3')]);
+  await refreshList(app);
   await openTitled(app, '本3');
-  now = list('kindle', [kindle(3, '本3'), kindle(1, '本1'), kindle(9, '新刊'), kindle(2, '本2')]);
-  await quietCheck(app);
-  await app.click('button.accept-new');
-  await app.pause();
+  lists.kindle = list('kindle', [kindle(3, '本3'), kindle(1, '本1'), kindle(9, '新刊'), kindle(2, '本2')]);
+  await refreshList(app);
   assert.deepEqual(app.titles(), ['本3', '本1', '新刊', '本2']);
 });
 
@@ -137,10 +136,12 @@ test('the order survives closing and opening the app', async () => {
   assert.deepEqual(again.titles(), before);
 });
 
-test('a check that returns after the shelf was cleared asks nothing', async () => {
+test('a refresh that returns after the shelf was cleared does not bring the books back', async () => {
   let answer;
-  const { app } = await shelfOf({ kindle: list('kindle', [kindle(1, '本1')]) }, { peek_store: () => new Promise((resolve) => (answer = resolve)) });
-  app.timers.find((t) => t.every).fn();
+  const lists = { kindle: list('kindle', [kindle(1, '本1')]) };
+  const { app } = await shelfOf(lists);
+  lists.kindle = new Promise((resolve) => (answer = resolve));
+  await app.click('button.refresh-list');
   await app.pause();
   await app.click('button.danger');
   await app.click('button.danger');
@@ -148,5 +149,6 @@ test('a check that returns after the shelf was cleared asks nothing', async () =
   assert.deepEqual(app.titles(), []);
   answer(list('kindle', [kindle(1, '本1')]));
   await app.pause();
-  assert.equal(app.all('.new-books').length, 0);
+  await app.pause();
+  assert.deepEqual(app.titles(), []);
 });

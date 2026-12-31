@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use hondana_adapters::presenter::{
-    BundleModel, GROUPING_CHOICES, HelpTopic, SORT_CHOICES, ShelfItemModel, Words, counts_text, empty_shelf_message,
-    find_bundle, grouping_from_value, recent_row, samples_toggle_label, shelf_item_model, shown_books, sort_from_value,
-    store_filters,
+    BundleModel, GROUPING_CHOICES, HelpTopic, Refresh, SORT_CHOICES, ShelfItemModel, Words, counts_text,
+    empty_shelf_message, find_bundle, grouping_from_value, recent_row, samples_toggle_label, shelf_item_model,
+    shown_books, sort_from_value, store_filters,
 };
 use hondana_application::{view_groups, view_shelf};
 use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
@@ -111,10 +111,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
     view! {
         <section class="card shelf-panel" node_ref=section>
             <div class="browse" prop:hidden=move || bundle.with(Option::is_some)>
-            <div class="card-head">
-                <h2>{Words::SHELF_HEADING}</h2>
-                <Help shelf=shelf topic=HelpTopic::OpenBook />
-            </div>
+            <ShelfHeading shelf=shelf />
             <p class="counts muted">
                 {move || {
                     counts.track();
@@ -250,6 +247,22 @@ fn SeriesView(
             <p class="links series-stores">{store_counts}</p>
             {series.missing.map(|text| view! { <p class="missing">{text}</p> })}
             <ul class="shelf">{cards}</ul>
+        </div>
+    }
+}
+
+#[component]
+fn ShelfHeading(shelf: AppState) -> impl IntoView {
+    view! {
+        <div class="card-head">
+            <h2>{Words::SHELF_HEADING}</h2>
+            <Help shelf=shelf topic=HelpTopic::OpenBook />
+            <span class="card-head-spacer"></span>
+            <Show when=move || shelf.has_books()>
+                <button class="refresh-list primary" prop:disabled=move || shelf.reading.get() on:click=move |_| shelf.refresh_all()>
+                    {Refresh::BUTTON}
+                </button>
+            </Show>
         </div>
     }
 }

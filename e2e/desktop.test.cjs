@@ -284,47 +284,49 @@ async function desktopWithKindleShelf(replies) {
   return { app, calls, timers: () => app.timers };
 }
 
-async function runQuietCheck(app, timers) {
-  const every = timers().find((t) => t.every);
-  every.fn();
+test('the app never reads the stores on its own', async () => {
+  const { app, calls, timers } = await desktopWithKindleShelf({ collect_from_store: kindleBook });
+  assert.equal(timers().filter((t) => t.every).length, 0);
+  timers().forEach((t) => t.fn());
   await app.pause();
-  await app.pause();
-}
+  assert.deepEqual(calls.filter((c) => c.command === 'collect_from_store'), []);
+});
 
-test('while the app is open it looks for new books and asks before adding them', async () => {
-  const fresh = kindlePayload([
+test('the refresh button reads every store on the shelf and says what changed', async () => {
+  const kindleNow = kindlePayload([
     { asin: 'B000000001', title: '架空の本', authors: ['山田 太郎'] },
     { asin: 'B000000009', title: '架空の新刊', authors: ['山田 太郎'] },
   ]);
-  const { app, calls, timers } = await desktopWithKindleShelf({ peek_store: fresh });
-  assert.ok(timers().some((t) => t.every && t.ms >= 15 * 60 * 1000));
-  await runQuietCheck(app, timers);
-  assert.deepEqual(calls.filter((c) => c.command === 'peek_store'), [{ command: 'peek_store', args: { store: 'kindle' } }]);
-  assert.equal(app.titles().length, 1);
-  assert.equal(app.text('.new-books p'), 'Kindleで新しい本が1冊見つかりました。本棚に反映しますか？');
-  await app.click('button.accept-new');
-  assert.equal(app.titles().length, 2);
-  assert.equal(app.all('.new-books').length, 0);
+  const calls = [];
+  const replies = { collect_from_store: ({ store }) => (store === 'kindle' ? kindleNow : koboBook) };
+  const saved = await openApp({ tauri: fakeTauri([], { collect_from_store: ({ store }) => (store === 'kindle' ? kindleBook : koboBook) }) });
+  await saved.click('button.store-collect[data-store="kindle"]');
+  await saved.pause();
+  await saved.click('button.store-collect[data-store="kobo"]');
+  await saved.pause();
+  const app = await openApp({ storage: { 'hondana.library.v1': saved.window.localStorage.getItem('hondana.library.v1') }, tauri: fakeTauri(calls, replies) });
+  assert.equal(app.text('button.refresh-list'), '一覧を更新');
+  await app.click('button.refresh-list');
+  await app.pause();
+  await app.pause();
+  assert.deepEqual(calls.filter((c) => c.command === 'collect_from_store').map((c) => c.args.store), ['kindle', 'kobo']);
+  assert.deepEqual(app.titles().sort(), ['架空の新刊', '架空の本', '架空の漫画'].sort());
+  assert.equal(app.text('.notice'), '一覧を更新しました（Kindle 新しく1冊）');
 });
 
-test('declining the new books leaves the shelf as it was', async () => {
-  const fresh = kindlePayload([{ asin: 'B000000009', title: '架空の新刊' }]);
-  const { app, timers } = await desktopWithKindleShelf({ peek_store: fresh });
-  await runQuietCheck(app, timers);
-  assert.match(app.text('.new-books p'), /新しい本が1冊、なくなった本が1冊/);
-  await app.click('button.decline-new');
+test('the refresh button is not offered while the shelf is empty', async () => {
+  const app = await openApp({ tauri: fakeTauri([]) });
+  assert.equal(app.all('button.refresh-list').length, 0);
+});
+
+test('a store that cannot be read stops the refresh and says why', async () => {
+  const { app } = await desktopWithKindleShelf({ collect_from_store: () => Promise.reject('開いた窓でKindleにログインしてください') });
+  await app.click('button.refresh-list');
+  await app.pause();
+  assert.equal(app.text('.notice'), '開いた窓でKindleにログインしてください');
+  assert.ok(app.doc.querySelector('.notice').classList.contains('notice-error'));
+  assert.equal(app.doc.querySelector('button.refresh-list').disabled, false);
   assert.deepEqual(app.titles(), ['架空の本']);
-  assert.equal(app.all('.new-books').length, 0);
-});
-
-test('a quiet check that finds nothing new or cannot log in says nothing', async () => {
-  const same = await desktopWithKindleShelf({ peek_store: kindleBook });
-  await runQuietCheck(same.app, same.timers);
-  assert.equal(same.app.all('.new-books').length, 0);
-  const loggedOut = await desktopWithKindleShelf({ peek_store: () => Promise.reject('ログインしてください') });
-  await runQuietCheck(loggedOut.app, loggedOut.timers);
-  assert.equal(loggedOut.app.all('.new-books').length, 0);
-  assert.equal(loggedOut.app.text('.notice'), '');
 });
 
 test('the Kobo reader is prepared in the background only when the shelf has Kobo books', async () => {
@@ -344,13 +346,6 @@ test('the Kobo reader is prepared in the background only when the shelf has Kobo
   app.timers.filter((t) => !t.every && t.ms === 3000).forEach((t) => t.fn());
   await app.pause();
   assert.equal(calls.filter((c) => c.command === 'prepare_reader').length, 1);
-});
-
-test('a quiet check that only finds books gone, with nothing new, asks nothing', async () => {
-  const { app, timers } = await desktopWithKindleShelf({ peek_store: kindlePayload([]) });
-  await runQuietCheck(app, timers);
-  assert.equal(app.all('.new-books').length, 0);
-  assert.deepEqual(app.titles(), ['架空の本']);
 });
 
 test('the saving switch says what happened in terms of this computer', async () => {
@@ -427,28 +422,31 @@ test('samples are hidden until asked for, and never shown for a book that was bo
   assert.deepEqual(app.titles(), ['架空の漫画 1']);
 });
 
-test('a quiet check brings books read elsewhere to the front without asking', async () => {
+test('refreshing brings books read elsewhere to the front', async () => {
   const list = (ids) => JSON.stringify({ format: 'hondana-import', version: 1, store: 'kindle', order: 'recent', items: ids.map((n) => ({ asin: `B00000000${n}`, title: `本${n}` })) });
   const saved = await openApp({ tauri: fakeTauri([], { collect_from_store: list([1, 2]) }) });
   await saved.click('button.store-collect[data-store="kindle"]');
   await saved.pause();
   const app = await openApp({
     storage: { 'hondana.library.v1': saved.window.localStorage.getItem('hondana.library.v1') },
-    tauri: fakeTauri([], { peek_store: list([2, 1]) }),
+    tauri: fakeTauri([], { collect_from_store: list([2, 1]) }),
   });
   assert.deepEqual(app.titles(), ['本1', '本2']);
-  await runQuietCheck(app, () => app.timers);
+  await app.click('button.refresh-list');
+  await app.pause();
   assert.deepEqual(app.titles(), ['本2', '本1']);
-  assert.equal(app.all('.new-books').length, 0);
+  assert.equal(app.text('.notice'), '一覧を更新しました。変わりはありませんでした');
 });
 
-test('a check that started before a book was opened does not undo the opening', async () => {
+test('a refresh that started before a book was opened does not undo the opening', async () => {
   const list = JSON.stringify({ format: 'hondana-import', version: 1, store: 'kindle', order: 'recent', items: [1, 2, 3].map((n) => ({ asin: `B00000000${n}`, title: `本${n}` })) });
   let answer;
-  const app = await openApp({ tauri: fakeTauri([], { collect_from_store: list, peek_store: () => new Promise((resolve) => (answer = resolve)) }) });
+  let asked = 0;
+  const reply = () => (asked++ === 0 ? list : new Promise((resolve) => (answer = resolve)));
+  const app = await openApp({ tauri: fakeTauri([], { collect_from_store: reply }) });
   await app.click('button.store-collect[data-store="kindle"]');
   await app.pause();
-  app.timers.find((t) => t.every).fn();
+  await app.click('button.refresh-list');
   await app.pause();
   app.all('.shelf .book .links a')[2].click();
   await app.pause();
@@ -456,21 +454,4 @@ test('a check that started before a book was opened does not undo the opening', 
   answer(list);
   await app.pause();
   assert.deepEqual(app.titles(), ['本3', '本1', '本2']);
-});
-
-test('an unanswered question about new books does not stop the order of the other stores', async () => {
-  const list = (store, ids) => JSON.stringify({ format: 'hondana-import', version: 1, store, order: 'recent', items: ids.map((n) => ({ [store === 'kindle' ? 'asin' : 'id']: `B00000000${n}`, title: `${store}${n}` })) });
-  const saved = await openApp({ tauri: fakeTauri([], { collect_from_store: ({ store }) => list(store, [1, 2]) }) });
-  for (const store of ['kindle', 'kobo']) {
-    await saved.click(`button.store-collect[data-store="${store}"]`);
-    await saved.pause();
-  }
-  const app = await openApp({
-    storage: { 'hondana.library.v1': saved.window.localStorage.getItem('hondana.library.v1') },
-    tauri: fakeTauri([], { peek_store: ({ store }) => (store === 'kindle' ? list(store, [9, 1, 2]) : list(store, [2, 1])) }),
-  });
-  await runQuietCheck(app, () => app.timers);
-  await app.pause();
-  assert.equal(app.all('.new-books').length, 1);
-  assert.equal(app.titles()[0], 'kobo2');
 });
