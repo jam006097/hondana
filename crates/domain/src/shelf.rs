@@ -134,8 +134,8 @@ pub struct StoreChange {
 }
 
 impl StoreChange {
-    pub fn is_nothing(self) -> bool {
-        self.added == 0 && self.gone == 0
+    pub fn has_new_books(self) -> bool {
+        self.added > 0
     }
 }
 

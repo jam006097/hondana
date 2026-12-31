@@ -170,7 +170,7 @@ impl AppState {
                     continue;
                 };
                 let change = self.repo.with_value(|r| preview_import(r, store, &found.holdings).ok());
-                if let Some(change) = change.filter(|c| !c.is_nothing())
+                if let Some(change) = change.filter(|c| c.has_new_books())
                     && !self.reading.get_untracked()
                 {
                     self.pending.set(Some(PendingBooks {

@@ -213,8 +213,6 @@ fn a_new_reading_of_a_store_counts_books_added_and_gone_by_their_store_id() {
         library.change_for(Store::Kobo, &fresh),
         StoreChange { added: 0, gone: 0 }
     );
-    assert!(StoreChange { added: 0, gone: 0 }.is_nothing());
-    assert!(!StoreChange { added: 0, gone: 1 }.is_nothing());
 }
 
 #[test]
@@ -279,4 +277,13 @@ fn a_book_in_both_stores_takes_its_most_recent_place() {
         .map(|e| e.title().as_str().to_owned())
         .collect();
     assert_eq!(titles, vec!["両方の本", "他の本", "楽天の本"]);
+}
+
+#[test]
+fn only_newly_bought_books_count_as_news() {
+    use hondana_domain::StoreChange;
+    assert!(StoreChange { added: 1, gone: 0 }.has_new_books());
+    assert!(StoreChange { added: 2, gone: 3 }.has_new_books());
+    assert!(!StoreChange { added: 0, gone: 3 }.has_new_books());
+    assert!(!StoreChange::default().has_new_books());
 }

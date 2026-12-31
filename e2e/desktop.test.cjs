@@ -351,3 +351,10 @@ test('the Kobo reader is prepared in the background only when the shelf has Kobo
   await app.pause();
   assert.equal(calls.filter((c) => c.command === 'prepare_kobo_reader').length, 1);
 });
+
+test('a quiet check that only finds books gone, with nothing new, asks nothing', async () => {
+  const { app, timers } = await desktopWithKindleShelf({ peek_store: kindlePayload([]) });
+  await runQuietCheck(app, timers);
+  assert.equal(app.all('.new-books').length, 0);
+  assert.deepEqual(app.titles(), ['架空の本']);
+});
