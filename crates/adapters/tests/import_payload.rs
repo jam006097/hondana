@@ -252,7 +252,7 @@ fn honto_lists_come_only_from_honto_and_open_the_honto_bookshelf() {
     assert_eq!(result.store, Store::Honto);
     assert_eq!(result.skipped, 1);
     let first = result.holdings.first().unwrap();
-    assert_eq!(first.open_url().as_str(), "https://honto.jp/my.html");
+    assert_eq!(first.open_url().as_str(), "https://honto.jp/my/shelf.html");
     assert_eq!(
         first
             .authors()

@@ -375,7 +375,7 @@ test('honto lists sent from honto are shelved with the other stores', async () =
   await app.collect('kindle', twoKindleBooks);
   assert.equal(app.text('.counts'), 'Kindle 2冊・honto 1冊・表示 2冊');
   assert.deepEqual(app.all('.book .links a').map((a) => a.getAttribute('aria-label')), ['Kindleで開く', 'hontoで開く', 'Kindleで開く（30%）']);
-  assert.equal(app.doc.querySelector('.book .links a.honto').href, 'https://honto.jp/my.html');
+  assert.equal(app.doc.querySelector('.book .links a.honto').href, 'https://honto.jp/my/shelf.html');
   assert.deepEqual(app.all('.store-chip').map((b) => b.textContent.trim()), ['すべて', 'Kindle 2', 'honto 1']);
 });
 

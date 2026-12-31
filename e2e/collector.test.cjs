@@ -14,7 +14,7 @@ function storePage(url, replies) {
   window.fetch = async (request) => {
     fetched.push(request);
     const body = replies(request);
-    return { ok: true, status: 200, json: async () => body };
+    return { ok: true, status: 200, json: async () => body, text: async () => body };
   };
   return { window, fetched };
 }
@@ -60,6 +60,15 @@ test('the kobo collector the app injects pages through the library', async () =>
   const result = await probeUntilSettled(window);
   assert.deepEqual(JSON.parse(result.payload).items.map((i) => i.title), ['一冊目', '二冊目']);
   assert.equal(fetched.length, 2);
+});
+
+test('the honto collector the app injects reads the shelf from any honto page', async () => {
+  const row = (page) => `<p>2 件中 ${page} 件～ ${page} 件を表示</p><a id="dy_030_prdNm[0]" href="https://honto.jp/ebook/pd_${page}.html">架空の本 ${page}</a>`;
+  const { window, fetched } = storePage('https://honto.jp/my.html', (request) => row(request.endsWith('pgno=2') ? 2 : 1));
+  window.eval(read('honto.js'));
+  const result = await probeUntilSettled(window);
+  assert.deepEqual(JSON.parse(result.payload).items.map((i) => i.id), ['1', '2']);
+  assert.ok(fetched.every((path) => path.startsWith('/my/shelf.html?')));
 });
 
 test('on the sign-in page the collector says to open the library first and sends nothing', async () => {

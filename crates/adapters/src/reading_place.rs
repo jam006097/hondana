@@ -2,7 +2,7 @@ use hondana_domain::Store;
 
 const KINDLE_READER_BASE: &str = "https://read.amazon.co.jp/?asin=";
 const KOBO_LIBRARY: &str = "https://books.rakuten.co.jp/e-book/kobo/library/";
-const HONTO_BOOKSHELF: &str = "https://honto.jp/my.html";
+const HONTO_BOOKSHELF: &str = "https://honto.jp/my/shelf.html";
 
 pub(crate) fn reading_place(store: Store, item_id: &str) -> String {
     match store {

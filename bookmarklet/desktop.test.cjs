@@ -81,9 +81,10 @@ test('an honto page with no book rows is reported instead of emptying the honto 
   const { JSDOM } = require('jsdom');
   const { HONDANA_HONTO_SPEC } = require('./honto.js');
   const page = {};
-  const env = { hostname: 'honto.jp', pathname: '/my.html', document: new JSDOM('<!DOCTYPE html><p>マイページ</p>').window.document };
+  const signIn = new JSDOM('<!DOCTYPE html><form>会員ID</form>').window.document;
+  const env = { hostname: 'honto.jp', pathname: '/my.html', fetchDocument: async () => signIn };
   assert.equal(await hondanaCollectForDesktop(page, env, HONDANA_HONTO_SPEC), 'failed');
   const probe = JSON.parse(hondanaDesktopProbe(page));
   assert.equal(probe.state, 'failed');
-  assert.match(probe.message, /一覧表示/);
+  assert.match(probe.message, /ログイン/);
 });

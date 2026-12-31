@@ -92,7 +92,7 @@ pub fn library_page_url(store: Store) -> &'static str {
     match store {
         Store::Kindle => "https://read.amazon.co.jp/kindle-library",
         Store::Kobo => "https://books.rakuten.co.jp/e-book/kobo/library/",
-        Store::Honto => "https://honto.jp/my.html",
+        Store::Honto => "https://honto.jp/my/shelf.html",
     }
 }
 
