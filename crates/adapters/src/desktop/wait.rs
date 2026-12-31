@@ -5,6 +5,8 @@ use crate::presenter::{StoreWindow, store_from_value};
 use crate::store_for_origin;
 
 pub const MAX_PAGE_CHECKS: u32 = 40;
+pub const MAX_READER_CHECKS: u32 = 100;
+pub const READER_POLL: std::time::Duration = std::time::Duration::from_millis(200);
 pub const MAX_PROBES: u32 = 600;
 const CHECKS_BEFORE_ASKING_TO_LOG_IN: u32 = 10;
 
@@ -146,7 +148,7 @@ impl ReaderWait {
         match (state, probe) {
             (PageState::Elsewhere, _) => Step::Proceed(()),
             (_, Probe::Failed(message)) => Step::Stop(CollectError::OnPage(message)),
-            _ if self.checks >= MAX_PAGE_CHECKS => Step::Stop(CollectError::PageTooSlow),
+            _ if self.checks >= MAX_READER_CHECKS => Step::Stop(CollectError::PageTooSlow),
             _ => Step::KeepWaiting,
         }
     }

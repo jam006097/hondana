@@ -2,6 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Author, ShelfEntry, Store, normalize_text};
 
+const SMALLEST_GAP_CHECKED: u32 = 4;
+const LARGEST_GAP_CHECKED: usize = 50;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Grouping {
     #[default]
@@ -23,6 +26,22 @@ impl Bundle {
 
     pub fn entries(&self) -> &[ShelfEntry] {
         &self.entries
+    }
+
+    pub fn missing_volumes(&self) -> Vec<u32> {
+        let owned: BTreeSet<u32> = self
+            .entries
+            .iter()
+            .filter_map(|entry| entry.series().volume().and_then(crate::Volume::whole_number))
+            .collect();
+        let (Some(first), Some(last)) = (owned.first().copied(), owned.last().copied()) else {
+            return Vec::new();
+        };
+        let missing: Vec<u32> = (first..=last).filter(|n| !owned.contains(n)).collect();
+        if last < SMALLEST_GAP_CHECKED || missing.len() > LARGEST_GAP_CHECKED {
+            return Vec::new();
+        }
+        missing
     }
 
     pub fn count(&self, store: Store) -> usize {

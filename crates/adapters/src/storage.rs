@@ -57,6 +57,7 @@ fn store_code(store: Store) -> &'static str {
     match store {
         Store::Kindle => "kindle",
         Store::Kobo => "kobo",
+        Store::Honto => "honto",
     }
 }
 

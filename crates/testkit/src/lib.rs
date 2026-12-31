@@ -30,6 +30,10 @@ pub fn kobo(id: &str, title: &str) -> HoldingBuilder {
     )
 }
 
+pub fn honto(id: &str, title: &str) -> HoldingBuilder {
+    HoldingBuilder::new(Store::Honto, id, title, String::from("https://honto.jp/my.html"))
+}
+
 impl HoldingBuilder {
     fn new(store: Store, id: &str, title: &str, open_url: String) -> Self {
         Self {

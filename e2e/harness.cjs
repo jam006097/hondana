@@ -99,7 +99,7 @@ async function openApp(options = {}) {
       await pause(window);
     },
     pause: () => pause(window),
-    titles: () => [...doc.querySelectorAll('.book .title')].filter((el) => !el.closest('[hidden]')).map((el) => el.textContent.trim()),
+    titles: () => [...doc.querySelectorAll('.book .title')].filter((el) => !el.closest('[hidden]') && !el.closest('.recent-row')).map((el) => el.textContent.trim()),
   };
   return app;
 }

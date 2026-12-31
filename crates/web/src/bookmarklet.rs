@@ -3,12 +3,14 @@ use hondana_adapters::presenter::{Bookmarklet, bookmarklet_program};
 const COMMON_SOURCE: &str = include_str!("../../../bookmarklet/common.js");
 const KINDLE_SOURCE: &str = include_str!("../../../bookmarklet/kindle.js");
 const KOBO_SOURCE: &str = include_str!("../../../bookmarklet/kobo.js");
+const HONTO_SOURCE: &str = include_str!("../../../bookmarklet/honto.js");
 const JAVASCRIPT_SCHEME: &str = "javascript:";
 
 fn store_source(kind: Bookmarklet) -> &'static str {
     match kind {
         Bookmarklet::Kindle => KINDLE_SOURCE,
         Bookmarklet::Kobo => KOBO_SOURCE,
+        Bookmarklet::Honto => HONTO_SOURCE,
     }
 }
 

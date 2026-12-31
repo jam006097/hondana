@@ -12,8 +12,8 @@ pub use update::{
 };
 
 pub use wait::{
-    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, ReaderWait, Step, page_reply,
-    parse_store_code, store_origin_matches,
+    CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES, MAX_READER_CHECKS, READER_POLL, ReaderWait,
+    Step, page_reply, parse_store_code, store_origin_matches,
 };
 
 pub const PROBE_SCRIPT: &str = "typeof window.__hondanaDesktopProbe==='function'?window.__hondanaDesktopProbe():null";
@@ -76,6 +76,7 @@ pub fn store_code(store: Store) -> &'static str {
     match store {
         Store::Kindle => "kindle",
         Store::Kobo => "kobo",
+        Store::Honto => "honto",
     }
 }
 
@@ -83,6 +84,7 @@ pub fn store_window_label(store: Store) -> &'static str {
     match store {
         Store::Kindle => "store-kindle",
         Store::Kobo => "store-kobo",
+        Store::Honto => "store-honto",
     }
 }
 
@@ -90,6 +92,7 @@ pub fn library_page_url(store: Store) -> &'static str {
     match store {
         Store::Kindle => "https://read.amazon.co.jp/kindle-library",
         Store::Kobo => "https://books.rakuten.co.jp/e-book/kobo/library/",
+        Store::Honto => "https://honto.jp/my.html",
     }
 }
 
@@ -97,6 +100,7 @@ fn spec_name(store: Store) -> &'static str {
     match store {
         Store::Kindle => "HONDANA_KINDLE_SPEC",
         Store::Kobo => "HONDANA_KOBO_SPEC",
+        Store::Honto => "HONDANA_HONTO_SPEC",
     }
 }
 
@@ -124,12 +128,14 @@ pub fn read_probe(raw: &str) -> Probe {
 const COMMON_SOURCE: &str = include_str!("../../../bookmarklet/common.js");
 const KINDLE_SOURCE: &str = include_str!("../../../bookmarklet/kindle.js");
 const KOBO_SOURCE: &str = include_str!("../../../bookmarklet/kobo.js");
+const HONTO_SOURCE: &str = include_str!("../../../bookmarklet/honto.js");
 const DESKTOP_SOURCE: &str = include_str!("../../../bookmarklet/desktop.js");
 
 pub fn store_collector(store: Store) -> String {
     let store_source = match store {
         Store::Kindle => KINDLE_SOURCE,
         Store::Kobo => KOBO_SOURCE,
+        Store::Honto => HONTO_SOURCE,
     };
     collector_program(store, &[COMMON_SOURCE, store_source, DESKTOP_SOURCE].concat())
 }

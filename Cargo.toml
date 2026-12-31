@@ -56,3 +56,7 @@ integer_division = "deny"
 arithmetic_side_effects = "deny"
 string_add = "deny"
 format_push_string = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1

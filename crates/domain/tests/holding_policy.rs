@@ -140,3 +140,33 @@ fn kindle_comics_open_in_the_comic_reader() {
     let comic = "https://read.amazon.co.jp/kindle-library/manga-wr/B000000001";
     assert!(Holding::new(draft(Store::Kindle, comic, None)).is_ok());
 }
+
+#[test]
+fn honto_books_open_only_at_the_honto_bookshelf_and_show_honto_covers() {
+    assert_eq!(Store::Honto.label(), "honto");
+    assert_eq!(Store::ALL, [Store::Kindle, Store::Kobo, Store::Honto]);
+    assert!(
+        Holding::new(draft(
+            Store::Honto,
+            "https://honto.jp/my.html",
+            Some("https://image.honto.jp/item/1/x.jpg")
+        ))
+        .is_ok()
+    );
+    assert_eq!(
+        Holding::new(draft(Store::Honto, "https://honto.jp/ebook/pd_123.html", None)),
+        Err(DomainError::ForeignLink)
+    );
+    assert_eq!(
+        Holding::new(draft(Store::Honto, "https://honto.jp.evil.example/my/", None)),
+        Err(DomainError::ForeignLink)
+    );
+    assert_eq!(
+        Holding::new(draft(
+            Store::Honto,
+            "https://honto.jp/my.html",
+            Some("https://evil.example/x.jpg")
+        )),
+        Err(DomainError::ForeignCover)
+    );
+}

@@ -76,3 +76,14 @@ test('an empty kobo library is delivered as empty, with no clipboard diagnosis',
   assert.equal(await hondanaCollectForDesktop(page, env, HONDANA_KOBO_SPEC), 'done');
   assert.deepEqual(JSON.parse(JSON.parse(hondanaDesktopProbe(page)).payload).items, []);
 });
+
+test('an honto page with no book rows is reported instead of emptying the honto shelf', async () => {
+  const { JSDOM } = require('jsdom');
+  const { HONDANA_HONTO_SPEC } = require('./honto.js');
+  const page = {};
+  const env = { hostname: 'honto.jp', pathname: '/my.html', document: new JSDOM('<!DOCTYPE html><p>マイページ</p>').window.document };
+  assert.equal(await hondanaCollectForDesktop(page, env, HONDANA_HONTO_SPEC), 'failed');
+  const probe = JSON.parse(hondanaDesktopProbe(page));
+  assert.equal(probe.state, 'failed');
+  assert.match(probe.message, /一覧表示/);
+});

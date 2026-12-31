@@ -11,6 +11,7 @@ fn book(store: Store, percent: Option<u8>) -> Holding {
     let builder = match store {
         Store::Kindle => kindle("B1", "テスト駆動開発").cover("https://m.media-amazon.com/c.jpg"),
         Store::Kobo => kobo("x", "テスト駆動開発").cover("https://thumbnail.image.rakuten.co.jp/c.jpg"),
+        Store::Honto => hondana_testkit::honto("1", "テスト駆動開発"),
     };
     let builder = builder.authors(&["Kent Beck", "和田 卓人"]);
     percent.map_or(builder.clone(), |p| builder.percent(p)).build().unwrap()
@@ -43,7 +44,13 @@ fn import_message_mentions_skipped_items_only_when_any() {
 
 #[test]
 fn counts_text_shows_each_store_and_shown_total() {
-    assert_eq!(counts_text(5, 2, 6), "Kindle 5冊・楽天Kobo 2冊・表示 6冊");
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        ["B1", "B2"].map(|id| kindle(id, id).build().unwrap()).to_vec(),
+    );
+    library.replace_store(Store::Kobo, vec![kobo("k1", "k1").build().unwrap()]);
+    assert_eq!(counts_text(&library, 3), "Kindle 2冊・楽天Kobo 1冊・表示 3冊");
 }
 
 #[test]
@@ -73,6 +80,9 @@ fn kobo_bookmarklet_calls_the_kobo_runner() {
 fn bookmarklet_labels_name_the_store() {
     assert_eq!(Bookmarklet::Kindle.label(), "Kindleの本棚を取り込む");
     assert_eq!(Bookmarklet::Kobo.label(), "楽天Koboの本棚を取り込む");
+    assert_eq!(Bookmarklet::Honto.label(), "hontoの本棚を取り込む");
+    let program = bookmarklet_program(Bookmarklet::Honto, "", "https://a.example");
+    assert!(program.ends_with("hondanaRunHonto(\"https://a.example\", hondanaBrowserEnv());})()"));
 }
 
 #[test]
@@ -117,7 +127,7 @@ fn an_empty_shelf_says_how_to_fill_it() {
     use hondana_adapters::presenter::empty_shelf_message;
     assert_eq!(
         empty_shelf_message(true, false),
-        "まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。"
+        "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。"
     );
     assert_eq!(
         empty_shelf_message(false, false),
@@ -420,7 +430,16 @@ fn help_topics_have_distinct_keys() {
 #[test]
 fn store_filters_show_how_many_books_each_has() {
     use hondana_adapters::presenter::store_filters;
-    let chips = store_filters(3, 2);
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        ["B1", "B2", "B3"].map(|id| kindle(id, id).build().unwrap()).to_vec(),
+    );
+    library.replace_store(
+        Store::Kobo,
+        ["k1", "k2"].map(|id| kobo(id, id).build().unwrap()).to_vec(),
+    );
+    let chips = store_filters(&library);
     let shown: Vec<(&str, String)> = chips.iter().map(|c| (c.value, c.label.clone())).collect();
     assert_eq!(
         shown,
@@ -434,6 +453,7 @@ fn store_filters_show_how_many_books_each_has() {
         chips.iter().map(|c| c.store).collect::<Vec<_>>(),
         vec![None, Some(Store::Kindle), Some(Store::Kobo)]
     );
+    assert!(chips.iter().all(|c| c.value != "honto"), "本の無いストアは出さない");
 }
 
 #[test]
@@ -486,4 +506,132 @@ fn the_import_area_says_new_purchases_need_another_read() {
         refresh_hint(false),
         "新しく買った本は、もう一度ストアのページでブックマークを押すと加わります。"
     );
+}
+
+#[test]
+fn honto_books_are_named_and_opened_as_honto() {
+    use hondana_adapters::presenter::{card_model, store_from_value};
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Honto,
+        vec![hondana_testkit::honto("123", "架空の本").build().unwrap()],
+    );
+    let entries = library.view(&ViewQuery::default());
+    let card = card_model(entries.first().unwrap());
+    let link = card.links.first().unwrap();
+    assert_eq!(
+        (link.label.as_str(), link.store_name, link.css_class),
+        ("hontoで開く", "honto", "badge honto")
+    );
+    assert_eq!(link.kobo_book, None);
+    assert_eq!(store_from_value("honto"), Some(Store::Honto));
+    assert_eq!(StoreWindow::opening_book(Store::Honto), "hontoの本棚を開いています…");
+}
+
+#[test]
+fn the_count_line_names_only_stores_that_have_books() {
+    let mut library = Library::default();
+    assert_eq!(counts_text(&library, 0), "表示 0冊");
+    library.replace_store(Store::Honto, vec![hondana_testkit::honto("1", "本").build().unwrap()]);
+    library.replace_store(Store::Kindle, vec![kindle("B1", "本").build().unwrap()]);
+    assert_eq!(counts_text(&library, 2), "Kindle 1冊・honto 1冊・表示 2冊");
+}
+
+#[test]
+fn a_series_tile_says_which_volumes_are_missing() {
+    use hondana_adapters::presenter::missing_volumes_text;
+    assert_eq!(missing_volumes_text(&[]), None);
+    assert_eq!(missing_volumes_text(&[3]), Some(String::from("3巻が抜けています")));
+    assert_eq!(
+        missing_volumes_text(&[3, 4, 6]),
+        Some(String::from("3・4・6巻が抜けています"))
+    );
+    assert_eq!(
+        missing_volumes_text(&[2, 3, 4, 5, 6, 7, 9]),
+        Some(String::from("2・3・4・5・6巻など7冊が抜けています"))
+    );
+}
+
+#[test]
+fn only_series_tiles_carry_missing_volumes() {
+    use hondana_adapters::presenter::ShelfItemModel;
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Kindle,
+        ["1", "2", "4", "5"]
+            .map(|n| {
+                kindle(&format!("B{n}"), &format!("架空の冒険 {n}"))
+                    .authors(&["山田"])
+                    .build()
+                    .unwrap()
+            })
+            .to_vec(),
+    );
+    let series = shelf_items_of(&library, hondana_domain::Grouping::Series);
+    let author = shelf_items_of(&library, hondana_domain::Grouping::Author);
+    let missing = |items: &[ShelfItemModel]| match items.first() {
+        Some(ShelfItemModel::Bundle(bundle)) => bundle.missing.clone(),
+        _ => None,
+    };
+    assert_eq!(missing(&series), Some(String::from("3巻が抜けています")));
+    assert_eq!(missing(&author), None);
+}
+
+fn shelf_items_of(
+    library: &Library,
+    grouping: hondana_domain::Grouping,
+) -> Vec<hondana_adapters::presenter::ShelfItemModel> {
+    hondana_domain::group_entries(library.view(&ViewQuery::default()), grouping)
+        .iter()
+        .map(hondana_adapters::presenter::shelf_item_model)
+        .collect()
+}
+
+#[test]
+fn recently_opened_books_get_their_own_row_of_at_most_eight() {
+    use hondana_adapters::presenter::{RECENT_ROW_LIMIT, recent_row};
+    let mut library = Library::default();
+    let mut books: Vec<Holding> = (0..12_u32)
+        .map(|n| {
+            kindle(&format!("B{n:09}"), &format!("本{n:02}"))
+                .recent(n)
+                .build()
+                .unwrap()
+        })
+        .collect();
+    books.push(kindle("B999999999", "位置の無い本").build().unwrap());
+    library.replace_store(Store::Kindle, books);
+    let row = recent_row(&library.view(&ViewQuery::default()));
+    assert_eq!(RECENT_ROW_LIMIT, 8);
+    assert_eq!(
+        row.iter().map(|card| card.title.as_str()).collect::<Vec<_>>(),
+        ["本00", "本01", "本02", "本03", "本04", "本05", "本06", "本07"]
+    );
+
+    let mut old = Library::default();
+    old.replace_store(Store::Kindle, vec![kindle("B1", "前の版の本").build().unwrap()]);
+    assert_eq!(recent_row(&old.view(&ViewQuery::default())), Vec::new());
+}
+
+#[test]
+fn exactly_five_missing_volumes_are_all_named() {
+    use hondana_adapters::presenter::missing_volumes_text;
+    assert_eq!(
+        missing_volumes_text(&[2, 3, 4, 5, 6]),
+        Some(String::from("2・3・4・5・6巻が抜けています"))
+    );
+}
+
+#[test]
+fn a_question_mark_is_named_after_what_it_explains() {
+    use hondana_adapters::presenter::HelpTopic;
+    assert_eq!(HelpTopic::Grouping.button_label(), "「まとめ方」の説明");
+    assert_eq!(HelpTopic::Saving.help(true).title, "保存");
+}
+
+#[test]
+fn the_first_quiet_check_waits_until_the_app_has_settled() {
+    use hondana_adapters::presenter::NewBooks;
+    assert!(NewBooks::first_check_after() >= std::time::Duration::from_secs(10));
+    assert!(NewBooks::first_check_after() < NewBooks::check_every());
 }

@@ -4,6 +4,8 @@ const KINDLE_READER_HOST: &str = "read.amazon.co.jp";
 const KINDLE_COVER_HOSTS: [&str; 3] = ["media-amazon.com", "images-amazon.com", "ssl-images-amazon.com"];
 const KOBO_LIBRARY: &str = "https://books.rakuten.co.jp/e-book/kobo/library/";
 const KOBO_COVER_HOSTS: [&str; 3] = ["rakuten.co.jp", "r10s.jp", "kobo.com"];
+const HONTO_BOOKSHELF: &str = "https://honto.jp/my";
+const HONTO_COVER_HOSTS: [&str; 1] = ["honto.jp"];
 
 fn host_within(url: &HttpsUrl, domains: &[&str]) -> bool {
     let host = url.host();
@@ -16,15 +18,17 @@ fn host_within(url: &HttpsUrl, domains: &[&str]) -> bool {
 pub enum Store {
     Kindle,
     Kobo,
+    Honto,
 }
 
 impl Store {
-    pub const ALL: [Self; 2] = [Self::Kindle, Self::Kobo];
+    pub const ALL: [Self; 3] = [Self::Kindle, Self::Kobo, Self::Honto];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Kindle => "Kindle",
             Self::Kobo => "楽天Kobo",
+            Self::Honto => "honto",
         }
     }
 
@@ -32,6 +36,7 @@ impl Store {
         match self {
             Self::Kindle => url.host() == KINDLE_READER_HOST,
             Self::Kobo => url.as_str().starts_with(KOBO_LIBRARY),
+            Self::Honto => url.as_str().starts_with(HONTO_BOOKSHELF),
         }
     }
 
@@ -39,6 +44,7 @@ impl Store {
         match self {
             Self::Kindle => host_within(url, &KINDLE_COVER_HOSTS),
             Self::Kobo => host_within(url, &KOBO_COVER_HOSTS),
+            Self::Honto => host_within(url, &HONTO_COVER_HOSTS),
         }
     }
 }

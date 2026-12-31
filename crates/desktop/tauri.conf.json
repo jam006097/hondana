@@ -17,7 +17,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https://*.media-amazon.com https://*.images-amazon.com https://*.ssl-images-amazon.com https://*.rakuten.co.jp https://*.r10s.jp https://*.kobo.com; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https://*.media-amazon.com https://*.images-amazon.com https://*.ssl-images-amazon.com https://*.rakuten.co.jp https://*.r10s.jp https://*.kobo.com https://*.honto.jp; connect-src 'self' ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     }
   },
   "bundle": {

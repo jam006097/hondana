@@ -141,3 +141,14 @@ fn the_recent_place_survives_saving() {
         Some(3)
     );
 }
+
+#[test]
+fn honto_books_survive_saving() {
+    let mut library = Library::default();
+    library.replace_store(
+        Store::Honto,
+        vec![hondana_testkit::honto("12345678", "架空の本").build().unwrap()],
+    );
+    let back = library_from_json(&library_to_json(&library)).unwrap();
+    assert_eq!(back.count(Store::Honto), 1);
+}

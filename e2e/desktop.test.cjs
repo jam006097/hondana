@@ -21,14 +21,14 @@ const kindleBook = kindlePayload([{ asin: 'B000000001', title: '架空の本', a
 test('the web version shows bookmarklets and no login windows', async () => {
   const app = await openApp();
   assert.equal(app.all('button.store-login').length, 0);
-  assert.equal(app.all('a.bookmarklet').length, 2);
+  assert.equal(app.all('a.bookmarklet').length, 3);
 });
 
 test('the desktop version offers a login window and a read button per store instead of bookmarklets', async () => {
   const app = await openApp({ tauri: fakeTauri([]) });
   assert.equal(app.all('a.bookmarklet').length, 0);
-  assert.deepEqual(app.all('button.store-login').map((b) => b.textContent), ['Kindleにログイン', '楽天Koboにログイン']);
-  assert.deepEqual(app.all('button.store-collect').map((b) => b.textContent), ['Kindleから読み込む', '楽天Koboから読み込む']);
+  assert.deepEqual(app.all('button.store-login').map((b) => b.textContent), ['Kindleにログイン', '楽天Koboにログイン', 'hontoにログイン']);
+  assert.deepEqual(app.all('button.store-collect').map((b) => b.textContent), ['Kindleから読み込む', '楽天Koboから読み込む', 'hontoから読み込む']);
 });
 
 test('the login button asks the app to open that store in its own window', async () => {
@@ -158,12 +158,12 @@ test('while a store is being read, the read buttons cannot be pressed again', as
     tauri: fakeTauri(calls, { collect_from_store: () => new Promise((resolve) => (release = resolve)) }),
   });
   await app.click('button.store-collect[data-store="kindle"]');
-  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [true, true]);
+  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [true, true, true]);
   await app.click('button.store-collect[data-store="kobo"]');
   assert.equal(calls.filter((c) => c.command === 'collect_from_store').length, 1);
   release(kindleBook);
   await app.pause();
-  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [false, false]);
+  assert.deepEqual(app.all('button.store-collect').map((b) => b.disabled), [false, false, false]);
 });
 
 test('a failed read is shown as an error and frees the buttons', async () => {
@@ -178,7 +178,7 @@ test('a failed read is shown as an error and frees the buttons', async () => {
 
 test('the desktop version points to the read buttons when the shelf is empty', async () => {
   const app = await openApp({ tauri: fakeTauri([]) });
-  assert.equal(app.text('.empty'), 'まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。');
+  assert.equal(app.text('.empty'), 'まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。');
   assert.match(app.text('.site-footer'), /本の一覧はこのパソコンの外へ送りません/);
 });
 

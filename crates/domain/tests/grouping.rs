@@ -164,3 +164,62 @@ fn kanji_and_arabic_volumes_line_up_in_one_series() {
         )]
     );
 }
+
+fn first_series(library: &Library) -> hondana_domain::Bundle {
+    group_entries(library.view(&ViewQuery::default()), Grouping::Series)
+        .into_iter()
+        .find_map(|group| match group {
+            ShelfGroup::Series(bundle) => Some(bundle),
+            ShelfGroup::Single(_) | ShelfGroup::Author(_) => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_series_knows_which_volumes_between_its_first_and_last_are_missing() {
+    let books = library(&[
+        ("架空の冒険 1", &["山田"]),
+        ("架空の冒険 2", &["山田"]),
+        ("架空の冒険 5", &["山田"]),
+        ("架空の冒険 7", &["山田"]),
+    ]);
+    assert_eq!(first_series(&books).missing_volumes(), vec![3, 4, 6]);
+}
+
+#[test]
+fn a_complete_series_or_one_without_numbers_misses_nothing() {
+    let complete = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 2", &["山田"])]);
+    assert_eq!(first_series(&complete).missing_volumes(), Vec::<u32>::new());
+    let parts = library(&[("架空の冒険 上", &["山田"]), ("架空の冒険 下", &["山田"])]);
+    assert_eq!(
+        first_series(&parts).missing_volumes(),
+        Vec::<u32>::new(),
+        "上下巻に中巻は無い"
+    );
+}
+
+#[test]
+fn a_series_starting_late_does_not_count_the_volumes_before_it() {
+    let books = library(&[("架空の冒険 10", &["山田"]), ("架空の冒険 12", &["山田"])]);
+    assert_eq!(first_series(&books).missing_volumes(), vec![11]);
+    let huge = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 900", &["山田"])]);
+    assert_eq!(
+        first_series(&huge).missing_volumes(),
+        Vec::<u32>::new(),
+        "番号が飛びすぎるものは巻とみなさない"
+    );
+}
+
+#[test]
+fn the_gap_check_starts_at_the_fourth_volume_and_stops_past_fifty_missing() {
+    let four = library(&[
+        ("架空の冒険 1", &["山田"]),
+        ("架空の冒険 2", &["山田"]),
+        ("架空の冒険 4", &["山田"]),
+    ]);
+    assert_eq!(first_series(&four).missing_volumes(), vec![3]);
+    let fifty = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 52", &["山田"])]);
+    assert_eq!(first_series(&fifty).missing_volumes().len(), 50);
+    let too_many = library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 53", &["山田"])]);
+    assert_eq!(first_series(&too_many).missing_volumes(), Vec::<u32>::new());
+}

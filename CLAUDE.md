@@ -19,6 +19,8 @@
 - 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
 - 名前は「電子書籍まとめ本棚」（`presenter::APP_NAME`）。見た目はシンプルな白いカードと差し色1色。迷いそうな所には「？」（`HelpTopic`）を置き、説明は160字以内（ADR-0012）。
 - 本棚は最近開いた順で始める（ADR-0014）。デスクトップ版は本をアプリ内の窓ですぐ開き、新しく買った本は裏で確かめて「反映しますか？」と聞いてから保存する（ADR-0015）。
+- ストアは Kindle・楽天Kobo・honto の3つ（honto は ADR-0016、実物の確認待ち）。ストアを足す時は domain の `Store` から足し、コンパイラが示す所を全部埋める。
+- 速さは `scripts/speed.sh`（verify で実行）と `e2e/speed.test.cjs` の上限で守る。遅くなったら上限を緩めず、原因を直す（ADR-0017）。
 - 依存のライセンスは `about.toml` で認めた許容型だけ。依存が変わったら `bash scripts/licenses.sh` で一覧を作り直してコミットする（ADR-0013。verify が検出）。
 
 ## 開発の進め方（毎回これで進める）
@@ -56,7 +58,7 @@
 
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
-- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ブックマークレット, 画面テスト, 起動確認, cargo-audit）
+- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, clippy, test, wasm, ブックマークレット, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）

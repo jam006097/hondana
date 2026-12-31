@@ -13,7 +13,7 @@ const twoKindleBooks = kindlePayload([
 test('starts empty and explains what is stored', async () => {
   const app = await openApp();
   assert.equal(app.text('h1'), '電子書籍まとめ本棚');
-  assert.equal(app.text('.counts'), 'Kindle 0冊・楽天Kobo 0冊・表示 0冊');
+  assert.equal(app.text('.counts'), '表示 0冊');
   assert.equal(app.all('.book').length, 0);
   assert.match(app.text('.site-footer'), /ログイン情報は預かりません/);
   assert.equal(app.window.localStorage.length, 0);
@@ -150,10 +150,11 @@ test('clears the shelf', async () => {
 test('each store has a bookmarklet that carries this app origin and touches no secrets', async () => {
   const app = await openApp();
   const links = app.all('a.bookmarklet');
-  assert.deepEqual(links.map((a) => a.textContent.trim()), ['Kindleの本棚を取り込む', '楽天Koboの本棚を取り込む']);
+  assert.deepEqual(links.map((a) => a.textContent.trim()), ['Kindleの本棚を取り込む', '楽天Koboの本棚を取り込む', 'hontoの本棚を取り込む']);
   const programs = links.map((a) => decodeURIComponent(a.getAttribute('href').slice('javascript:'.length)));
   assert.ok(programs[0].includes(`hondanaRunKindle(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
   assert.ok(programs[1].includes(`hondanaRunKobo(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
+  assert.ok(programs[2].includes(`hondanaRunHonto(${JSON.stringify(APP_ORIGIN)}, hondanaBrowserEnv());`));
   programs.forEach((program) => {
     assert.ok(!/cookie|localStorage|password/i.test(program));
   });
@@ -303,7 +304,7 @@ test('a series is one tile with stacked covers and a book count', async () => {
   assert.equal(app.text('.bundle .authors'), '山田');
   assert.deepEqual(app.all('.bundle img.cover').map((el) => el.getAttribute('src')), ['https://m.media-amazon.com/2.jpg']);
   assert.deepEqual(app.titles(), ['別の本', '山田の随筆']);
-  assert.equal(app.text('.counts'), 'Kindle 4冊・楽天Kobo 0冊・表示 4冊');
+  assert.equal(app.text('.counts'), 'Kindle 4冊・表示 4冊');
 });
 
 test('choosing a series shows only its volumes in order, and back returns to the same place', async () => {
@@ -405,7 +406,7 @@ test('a question mark answer closes with the Escape key', async () => {
 test('the store filter shows each store and how many books it has', async () => {
   const app = await openApp();
   await app.post(KINDLE, twoKindleBooks);
-  assert.deepEqual(app.all('.store-chip').map((b) => b.textContent.trim()), ['すべて', 'Kindle 2', '楽天Kobo 0']);
+  assert.deepEqual(app.all('.store-chip').map((b) => b.textContent.trim()), ['すべて', 'Kindle 2']);
   assert.equal(app.doc.querySelector('.store-chip[data-store="all"]').getAttribute('aria-pressed'), 'true');
   await app.click('.store-chip[data-store="kindle"]');
   assert.equal(app.doc.querySelector('.store-chip[data-store="kindle"]').getAttribute('aria-pressed'), 'true');
@@ -439,4 +440,37 @@ test('the import area says how newly bought books get onto the shelf', async () 
 test('the footer links to the open source licenses', async () => {
   const app = await openApp();
   assert.equal(app.doc.querySelector('a.licenses').getAttribute('href'), 'licenses.html');
+});
+
+test('honto lists sent from honto are shelved with the other stores', async () => {
+  const app = await openApp();
+  await app.post('https://honto.jp', JSON.stringify({
+    format: 'hondana-import',
+    version: 1,
+    store: 'honto',
+    items: [{ id: '12345678', title: 'テスト駆動開発', authors: 'Kent Beck', coverUrl: 'https://image.honto.jp/item/1/x.jpg' }],
+  }));
+  await app.post(KINDLE, twoKindleBooks);
+  assert.equal(app.text('.counts'), 'Kindle 2冊・honto 1冊・表示 2冊');
+  assert.deepEqual(app.all('.book .links a').map((a) => a.getAttribute('aria-label')), ['Kindleで開く', 'hontoで開く', 'Kindleで開く（30%）']);
+  assert.equal(app.doc.querySelector('.book .links a.honto').href, 'https://honto.jp/my.html');
+  assert.deepEqual(app.all('.store-chip').map((b) => b.textContent.trim()), ['すべて', 'Kindle 2', 'honto 1']);
+});
+
+test('recently opened books get their own row while browsing, and it hides while searching', async () => {
+  const app = await openApp();
+  const recent = JSON.stringify({
+    format: 'hondana-import', version: 1, store: 'kindle', order: 'recent',
+    items: [{ asin: 'B000000002', title: '最近の本' }, { asin: 'B000000001', title: '前の本' }],
+  });
+  await app.post(KINDLE, recent);
+  assert.deepEqual(app.all('.recent-row .book .title').map((el) => el.textContent.trim()), ['最近の本', '前の本']);
+  await app.input('input[type=search]', '前');
+  assert.equal(app.all('.recent-row').length, 0);
+});
+
+test('a series tile says which volumes are missing', async () => {
+  const app = await openApp();
+  await app.post(KINDLE, kindlePayload(['1', '2', '4', '5'].map((n) => ({ asin: `B00000000${n}`, title: `架空の冒険 ${n}`, authors: '山田' }))));
+  assert.equal(app.text('.bundle .missing'), '3巻が抜けています');
 });

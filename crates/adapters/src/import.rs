@@ -9,6 +9,8 @@ const FORMAT: &str = "hondana-import";
 const VERSION: u32 = 1;
 const KINDLE_ORIGIN: &str = "https://read.amazon.co.jp";
 const KOBO_ORIGIN: &str = "https://books.rakuten.co.jp";
+const HONTO_ORIGIN: &str = "https://honto.jp";
+const HONTO_ID_MAX_LENGTH: usize = 20;
 const HALF: f64 = 0.5;
 const ASIN_LENGTH: usize = 10;
 const KINDLE_AUTHOR_SEPARATORS: [char; 1] = [':'];
@@ -75,7 +77,7 @@ fn separate_authors(written: &[String], separators: &[char]) -> Vec<Author> {
 pub(crate) fn authors_from_store(store: Store, written: &[String]) -> Vec<Author> {
     match store {
         Store::Kindle => separate_authors(written, &KINDLE_AUTHOR_SEPARATORS),
-        Store::Kobo => separate_authors(written, &KOBO_AUTHOR_SEPARATORS),
+        Store::Kobo | Store::Honto => separate_authors(written, &KOBO_AUTHOR_SEPARATORS),
     }
 }
 
@@ -102,7 +104,7 @@ struct KindleItem {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct KoboItem {
+struct ListedItem {
     id: String,
     title: String,
     authors: Option<AuthorsField>,
@@ -113,6 +115,7 @@ pub fn store_for_origin(origin: &str) -> Option<Store> {
     match origin {
         KINDLE_ORIGIN => Some(Store::Kindle),
         KOBO_ORIGIN => Some(Store::Kobo),
+        HONTO_ORIGIN => Some(Store::Honto),
         _ => None,
     }
 }
@@ -142,6 +145,7 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
     let store = match envelope.store.as_str() {
         "kindle" => Store::Kindle,
         "kobo" => Store::Kobo,
+        "honto" => Store::Honto,
         _ => return Err(ImportError::UnknownStore),
     };
     let total = envelope.items.len();
@@ -154,7 +158,8 @@ pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
             let rank = recent_order.then_some(place);
             match store {
                 Store::Kindle => kindle_holding(item, rank),
-                Store::Kobo => kobo_holding(item, rank),
+                Store::Kobo => listed_holding(Store::Kobo, item, rank),
+                Store::Honto => listed_holding(Store::Honto, item, rank),
             }
         })
         .collect();
@@ -184,6 +189,17 @@ pub(crate) fn is_kobo_id(raw: &str) -> bool {
     !raw.is_empty() && raw.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+fn is_honto_id(raw: &str) -> bool {
+    !raw.is_empty() && raw.len() <= HONTO_ID_MAX_LENGTH && raw.chars().all(|c| c.is_ascii_digit())
+}
+
+fn is_listed_id(store: Store, raw: &str) -> bool {
+    match store {
+        Store::Honto => is_honto_id(raw),
+        Store::Kindle | Store::Kobo => is_kobo_id(raw),
+    }
+}
+
 fn to_percent(raw: f64) -> Option<Percent> {
     let rounded = raw.round();
     (0_u8..=100)
@@ -209,18 +225,18 @@ fn kindle_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
     .ok()
 }
 
-fn kobo_holding(raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
-    let item: KoboItem = serde_json::from_value(raw).ok()?;
-    if !is_kobo_id(&item.id) {
+fn listed_holding(store: Store, raw: Value, recent_rank: Option<u32>) -> Option<Holding> {
+    let item: ListedItem = serde_json::from_value(raw).ok()?;
+    if !is_listed_id(store, &item.id) {
         return None;
     }
     Holding::new(HoldingDraft {
-        store: Store::Kobo,
-        open_url: HttpsUrl::parse(&reading_place(Store::Kobo, &item.id)).ok()?,
+        store,
+        open_url: HttpsUrl::parse(&reading_place(store, &item.id)).ok()?,
         item_id: StoreItemId::parse(&item.id).ok()?,
         title: Title::parse(&item.title).ok()?,
-        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(Store::Kobo)),
-        cover_url: official_cover(Store::Kobo, item.cover_url),
+        authors: item.authors.map_or_else(Vec::new, |a| a.into_authors(store)),
+        cover_url: official_cover(store, item.cover_url),
         percent_read: None,
         recent_rank,
     })

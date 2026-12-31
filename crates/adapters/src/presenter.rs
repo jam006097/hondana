@@ -1,4 +1,6 @@
-use hondana_domain::{Author, Bundle, Grouping, Holding, Percent, ShelfEntry, ShelfGroup, SortKey, Store, StoreChange};
+use hondana_domain::{
+    Author, Bundle, Grouping, Holding, Library, Percent, ShelfEntry, ShelfGroup, SortKey, Store, StoreChange,
+};
 
 const STACKED_COVERS: usize = 3;
 
@@ -38,6 +40,7 @@ pub struct BundleModel {
     pub stores: Vec<StoreCountModel>,
     pub covers: Vec<String>,
     pub cards: Vec<BookCardModel>,
+    pub missing: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -50,6 +53,7 @@ fn store_class(store: Store) -> &'static str {
     match store {
         Store::Kindle => "badge kindle",
         Store::Kobo => "badge kobo",
+        Store::Honto => "badge honto",
     }
 }
 
@@ -59,6 +63,7 @@ fn link_model(holding: &Holding) -> LinkModel {
         (Store::Kindle, Some(percent)) => format!("Kindleで開く（{}%）", percent.value()),
         (Store::Kindle, None) => String::from("Kindleで開く"),
         (Store::Kobo, _) => String::from("楽天Koboで開く"),
+        (Store::Honto, _) => String::from("hontoで開く"),
     };
     LinkModel {
         label,
@@ -106,7 +111,29 @@ fn store_counts(bundle: &Bundle) -> Vec<StoreCountModel> {
         .collect()
 }
 
-fn bundle_model(bundle: &Bundle, authors: String) -> ShelfItemModel {
+const MISSING_LISTED: usize = 5;
+pub const RECENT_ROW_LIMIT: usize = 8;
+
+pub fn recent_row(entries: &[ShelfEntry]) -> Vec<BookCardModel> {
+    let mut placed: Vec<&ShelfEntry> = entries.iter().filter(|e| e.recent_rank().is_some()).collect();
+    placed.sort_by_key(|e| e.recent_rank());
+    placed.into_iter().take(RECENT_ROW_LIMIT).map(card_model).collect()
+}
+
+pub fn missing_volumes_text(missing: &[u32]) -> Option<String> {
+    if missing.is_empty() {
+        return None;
+    }
+    let listed: Vec<String> = missing.iter().take(MISSING_LISTED).map(u32::to_string).collect();
+    let names = listed.join("・");
+    Some(if missing.len() > MISSING_LISTED {
+        format!("{names}巻など{}冊が抜けています", missing.len())
+    } else {
+        format!("{names}巻が抜けています")
+    })
+}
+
+fn bundle_model(bundle: &Bundle, authors: String, missing: Option<String>) -> ShelfItemModel {
     let count_label = format!("{}冊", bundle.entries().len());
     let summary = if authors.is_empty() {
         count_label.clone()
@@ -123,6 +150,7 @@ fn bundle_model(bundle: &Bundle, authors: String) -> ShelfItemModel {
         stores: store_counts(bundle),
         covers: covers.take(STACKED_COVERS).map(|url| url.as_str().to_owned()).collect(),
         cards: bundle.entries().iter().map(card_model).collect(),
+        missing,
     })
 }
 
@@ -138,9 +166,9 @@ pub fn shelf_item_model(group: &ShelfGroup) -> ShelfItemModel {
         ShelfGroup::Single(entry) => ShelfItemModel::Book(card_model(entry)),
         ShelfGroup::Series(bundle) => {
             let authors = bundle.entries().first().map_or_else(String::new, author_names);
-            bundle_model(bundle, authors)
+            bundle_model(bundle, authors, missing_volumes_text(&bundle.missing_volumes()))
         }
-        ShelfGroup::Author(bundle) => bundle_model(bundle, String::new()),
+        ShelfGroup::Author(bundle) => bundle_model(bundle, String::new(), None),
     }
 }
 
@@ -165,8 +193,14 @@ pub fn import_message(store: Store, count: usize, skipped: usize) -> String {
     }
 }
 
-pub fn counts_text(kindle: usize, kobo: usize, shown: usize) -> String {
-    format!("Kindle {kindle}冊・楽天Kobo {kobo}冊・表示 {shown}冊")
+pub fn counts_text(library: &Library, shown: usize) -> String {
+    Store::ALL
+        .into_iter()
+        .filter(|store| library.count(*store) > 0)
+        .map(|store| format!("{} {}冊", store.label(), library.count(store)))
+        .chain(std::iter::once(format!("表示 {shown}冊")))
+        .collect::<Vec<_>>()
+        .join("・")
 }
 
 pub const SORT_CHOICES: [(&str, &str); 3] = [("recent", "最近開いた順"), ("title", "書名順"), ("author", "著者順")];
@@ -194,11 +228,7 @@ pub fn grouping_from_value(value: &str) -> Grouping {
 }
 
 pub fn store_from_value(value: &str) -> Option<Store> {
-    match value {
-        "kindle" => Some(Store::Kindle),
-        "kobo" => Some(Store::Kobo),
-        _ => None,
-    }
+    Store::ALL.into_iter().find(|store| store_value(*store) == value)
 }
 
 fn js_string_literal(value: &str) -> String {
@@ -212,15 +242,17 @@ fn js_string_literal(value: &str) -> String {
 pub enum Bookmarklet {
     Kindle,
     Kobo,
+    Honto,
 }
 
 impl Bookmarklet {
-    pub const ALL: [Self; 2] = [Self::Kindle, Self::Kobo];
+    pub const ALL: [Self; 3] = [Self::Kindle, Self::Kobo, Self::Honto];
 
     fn runner(self) -> &'static str {
         match self {
             Self::Kindle => "hondanaRunKindle",
             Self::Kobo => "hondanaRunKobo",
+            Self::Honto => "hondanaRunHonto",
         }
     }
 
@@ -228,6 +260,7 @@ impl Bookmarklet {
         match self {
             Self::Kindle => "Kindleの本棚を取り込む",
             Self::Kobo => "楽天Koboの本棚を取り込む",
+            Self::Honto => "hontoの本棚を取り込む",
         }
     }
 }
@@ -261,6 +294,7 @@ impl StoreWindow {
         match store {
             Store::Kindle => String::from("Kindleで本を開いています…"),
             Store::Kobo => String::from("楽天Koboで本を開いています。準備に数秒かかることがあります…"),
+            Store::Honto => String::from("hontoの本棚を開いています…"),
         }
     }
 
@@ -297,9 +331,7 @@ pub fn persist_label(desktop: bool) -> &'static str {
 pub fn empty_shelf_message(desktop: bool, filtered: bool) -> &'static str {
     match (filtered, desktop) {
         (true, true | false) => "条件に合う本がありません。検索語や絞り込みを変えてください。",
-        (false, true) => {
-            "まだ本がありません。上の「Kindleから読み込む」か「楽天Koboから読み込む」を押すと、ここに並びます。"
-        }
+        (false, true) => "まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。",
         (false, false) => "まだ本がありません。上の手順でストアの本棚を取り込むと、ここに並びます。",
     }
 }
@@ -387,17 +419,20 @@ pub struct StoreFilterModel {
     pub store: Option<Store>,
 }
 
-pub fn store_filters(kindle: usize, kobo: usize) -> Vec<StoreFilterModel> {
+pub fn store_filters(library: &Library) -> Vec<StoreFilterModel> {
     let all = StoreFilterModel {
         value: "all",
         label: String::from("すべて"),
         store: None,
     };
-    let per_store = [(Store::Kindle, kindle), (Store::Kobo, kobo)].map(|(store, count)| StoreFilterModel {
-        value: store_value(store),
-        label: format!("{} {count}", store.label()),
-        store: Some(store),
-    });
+    let per_store = Store::ALL
+        .into_iter()
+        .filter(|store| library.count(*store) > 0)
+        .map(|store| StoreFilterModel {
+            value: store_value(store),
+            label: format!("{} {}", store.label(), library.count(store)),
+            store: Some(store),
+        });
     std::iter::once(all).chain(per_store).collect()
 }
 
@@ -405,6 +440,7 @@ fn store_value(store: Store) -> &'static str {
     match store {
         Store::Kindle => "kindle",
         Store::Kobo => "kobo",
+        Store::Honto => "honto",
     }
 }
 

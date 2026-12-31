@@ -4,11 +4,11 @@ use hondana_adapters::desktop::store_code;
 use hondana_adapters::presenter::{
     APP_NAME, BookCardModel, Bookmarklet, BundleModel, GROUPING_CHOICES, HelpTopic, LinkModel, NewBooks, Notice,
     SORT_CHOICES, ShelfItemModel, StoreWindow, UpdateNotice, clear_button_label, counts_text, empty_shelf_message,
-    find_bundle, grouping_from_value, import_message, persist_label, privacy_line, refresh_hint, shelf_item_model,
-    shown_books, sort_from_value, store_filters,
+    find_bundle, grouping_from_value, import_message, persist_label, privacy_line, recent_row, refresh_hint,
+    shelf_item_model, shown_books, sort_from_value, store_filters,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store, parse_import, parse_message};
-use hondana_application::{clear_library, import_holdings, preview_import, view_groups};
+use hondana_application::{clear_library, import_holdings, preview_import, view_groups, view_shelf};
 use hondana_domain::{Grouping, Library, SortKey, Store, ViewQuery};
 use leptos::ev;
 use leptos::html;
@@ -535,7 +535,7 @@ fn StoreFilter(shelf: AppState, chosen: RwSignal<Option<Store>>) -> impl IntoVie
     let chips = move || {
         shelf.revision.track();
         let library = shelf.library();
-        store_filters(library.count(Store::Kindle), library.count(Store::Kobo))
+        store_filters(&library)
     };
     view! {
         <div class="segmented" role="group" aria-label="ストアで絞り込む">
@@ -582,10 +582,17 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
             .with_value(|r| view_groups(r, &query, grouping.get()).unwrap_or_default());
         groups.iter().map(shelf_item_model).collect::<Vec<_>>()
     });
-    let counts = Memo::new(move |_| {
+    let counts = Memo::new(move |_| shelf.revision.get());
+    let recent = Memo::new(move |_| {
         shelf.revision.track();
-        let library = shelf.library();
-        (library.count(Store::Kindle), library.count(Store::Kobo))
+        let browsing = search.with(|s| s.trim().is_empty()) && store_filter.get().is_none();
+        if !browsing {
+            return Vec::new();
+        }
+        let entries = shelf
+            .repo
+            .with_value(|r| view_shelf(r, &ViewQuery::default()).unwrap_or_default());
+        recent_row(&entries)
     });
 
     let opened = RwSignal::new(None::<String>);
@@ -623,8 +630,8 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
             </div>
             <p class="counts muted">
                 {move || {
-                    let (kindle, kobo) = counts.get();
-                    counts_text(kindle, kobo, items.with(|list| shown_books(list)))
+                    counts.track();
+                    counts_text(&shelf.library(), items.with(|list| shown_books(list)))
                 }}
             </p>
             <div class="toolbar">
@@ -655,6 +662,13 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
                     </select>
                 </div>
             </div>
+            <Show when=move || !recent.with(Vec::is_empty)>
+                <h3 class="row-title">"最近開いた本"</h3>
+                <ul class="recent-row">
+                    <For each=move || recent.get() key=Clone::clone children=move |card| view! { <BookCard card=card shelf=shelf /> } />
+                </ul>
+                <h3 class="row-title">"すべての本"</h3>
+            </Show>
             <Show when=move || items.with(Vec::is_empty)>
                 <div class="empty">
                     <img class="empty-icon" src="icon.png" alt="" width="72" height="72" />
@@ -686,6 +700,7 @@ fn ShelfPanel(shelf: AppState) -> impl IntoView {
                             <h3 class="series-name" tabindex="-1" node_ref=heading>{series.name}</h3>
                             <p class="series-summary muted">{series.summary}</p>
                             <p class="links series-stores">{store_counts}</p>
+                            {series.missing.map(|text| view! { <p class="missing">{text}</p> })}
                             <ul class="shelf">{cards}</ul>
                         </div>
                     }
@@ -741,7 +756,7 @@ fn StoreLink(shelf: AppState, link: LinkModel, class: &'static str, children: Ch
 }
 
 fn cover_view(src: String) -> impl IntoView {
-    view! { <img class="cover" src=src alt="" loading="lazy" referrerpolicy="no-referrer" /> }
+    view! { <img class="cover" src=src alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /> }
 }
 
 fn cover_or_title(src: Option<String>, title: &str) -> AnyView {
@@ -789,6 +804,7 @@ fn BundleTile(bundle: BundleModel, on_open: impl Fn(String) + 'static) -> impl I
         authors,
         covers,
         stores,
+        missing,
         ..
     } = bundle;
     let store_counts = stores
@@ -810,6 +826,7 @@ fn BundleTile(bundle: BundleModel, on_open: impl Fn(String) + 'static) -> impl I
                 <span class="bundle-name">{name}</span>
                 <span class="authors">{authors}</span>
                 <span class="links store-counts">{store_counts}</span>
+                {missing.map(|text| view! { <span class="missing">{text}</span> })}
             </button>
         </li>
     }

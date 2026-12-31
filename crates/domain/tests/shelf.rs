@@ -7,6 +7,7 @@ fn holding(store: Store, id: &str, title: &str, authors: &[&str]) -> Holding {
     let builder = match store {
         Store::Kindle => kindle(id, title),
         Store::Kobo => kobo(id, title),
+        Store::Honto => hondana_testkit::honto(id, title),
     };
     builder.authors(authors).build().unwrap()
 }

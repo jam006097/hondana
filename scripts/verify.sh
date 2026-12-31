@@ -16,6 +16,7 @@ if ls bookmarklet/*.test.cjs >/dev/null 2>&1; then
   echo "== bookmarklet"; NODE_PATH="$HOME/.hondana-e2e/node_modules" node --test bookmarklet/*.test.cjs
 fi
 echo "== e2e"; bash scripts/e2e.sh
+echo "== speed"; bash scripts/speed.sh
 echo "== desktop"; bash scripts/desktop-smoke.sh
 if command -v cargo-about >/dev/null 2>&1; then
   echo "== licenses"; bash scripts/licenses.sh --check

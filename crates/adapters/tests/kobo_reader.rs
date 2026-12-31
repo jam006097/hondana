@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::desktop::{
-    CollectError, KOBO_READER_WINDOW, MAX_PAGE_CHECKS, PageState, Probe, ReaderWait, Step, kobo_reader_program,
+    CollectError, KOBO_READER_WINDOW, MAX_READER_CHECKS, PageState, Probe, READER_POLL, ReaderWait, Step,
+    kobo_reader_program,
 };
 use hondana_domain::Store;
 
@@ -45,7 +46,7 @@ fn a_refusal_on_the_page_is_passed_on() {
 #[test]
 fn a_reader_that_never_opens_gives_up() {
     let mut wait = ReaderWait::default();
-    for _ in 1..MAX_PAGE_CHECKS {
+    for _ in 1..MAX_READER_CHECKS {
         assert_eq!(wait.observe(PageState::Ready, Probe::Waiting), Step::KeepWaiting);
     }
     assert_eq!(
@@ -91,4 +92,10 @@ fn a_kindle_book_opens_in_the_app_only_at_the_kindle_reader() {
     );
     assert!(KINDLE_READER_WINDOW.starts_with("store-"));
     assert_ne!(KINDLE_READER_WINDOW, KOBO_READER_WINDOW);
+}
+
+#[test]
+fn the_reader_is_watched_often_but_still_given_twenty_seconds() {
+    assert!(READER_POLL <= std::time::Duration::from_millis(200));
+    assert!(READER_POLL.saturating_mul(MAX_READER_CHECKS) >= std::time::Duration::from_secs(20));
 }

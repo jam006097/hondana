@@ -18,6 +18,10 @@ impl Volume {
         Self { whole, fraction }
     }
 
+    pub fn whole_number(self) -> Option<u32> {
+        (self.fraction == 0).then_some(self.whole)
+    }
+
     pub(crate) fn whole(number: u32) -> Self {
         Self::new(number, 0)
     }

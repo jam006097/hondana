@@ -257,3 +257,33 @@ fn a_list_without_an_order_has_no_recent_place() {
         None
     );
 }
+
+#[test]
+fn honto_lists_come_only_from_honto_and_open_the_honto_bookshelf() {
+    assert_eq!(store_for_origin("https://honto.jp"), Some(Store::Honto));
+    let json = r#"{"format":"hondana-import","version":1,"store":"honto","items":[
+        {"id":"12345678","title":"架空の本 1","authors":"山田 太郎／佐藤 花子","coverUrl":"https://image.honto.jp/item/1/a.jpg"},
+        {"id":"not-a-number","title":"変な本"},
+        {"id":"87654321","title":"表紙が外の本","coverUrl":"https://evil.example/x.jpg"}]}"#;
+    let result = parse_message("https://honto.jp", json).unwrap();
+    assert_eq!(result.store, Store::Honto);
+    assert_eq!(result.skipped, 1);
+    let first = result.holdings.first().unwrap();
+    assert_eq!(first.open_url().as_str(), "https://honto.jp/my.html");
+    assert_eq!(
+        first
+            .authors()
+            .iter()
+            .map(hondana_domain::Author::as_str)
+            .collect::<Vec<_>>(),
+        ["山田 太郎", "佐藤 花子"]
+    );
+    assert_eq!(
+        result.holdings.get(1).and_then(hondana_domain::Holding::cover_url),
+        None
+    );
+    assert_eq!(
+        parse_message("https://books.rakuten.co.jp", json),
+        Err(ImportError::OriginMismatch)
+    );
+}

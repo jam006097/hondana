@@ -89,10 +89,14 @@ impl ShelfEntry {
         )
     }
 
+    pub fn recent_rank(&self) -> Option<u32> {
+        self.holdings.iter().filter_map(Holding::recent_rank).min()
+    }
+
     fn sort_key(&self, sort: SortKey) -> (bool, u32, String, ReadingOrder) {
         match sort {
             SortKey::Recent => {
-                let rank = self.holdings.iter().filter_map(Holding::recent_rank).min();
+                let rank = self.recent_rank();
                 (
                     rank.is_none(),
                     rank.unwrap_or_default(),

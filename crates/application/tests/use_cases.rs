@@ -30,6 +30,7 @@ fn holding(store: Store, id: &str, title: &str) -> Holding {
     match store {
         Store::Kindle => kindle(id, title),
         Store::Kobo => kobo(id, title),
+        Store::Honto => hondana_testkit::honto(id, title),
     }
     .build()
     .unwrap()

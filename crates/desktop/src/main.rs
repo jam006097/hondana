@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use hondana_adapters::desktop::{
     CollectError, CollectWait, KINDLE_READER_WINDOW, KOBO_READER_WINDOW, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT,
-    ReaderWait, Step, UpdateError, kindle_reader_link, kobo_reader_program, library_page_url, page_reply,
+    READER_POLL, ReaderWait, Step, UpdateError, kindle_reader_link, kobo_reader_program, library_page_url, page_reply,
     parse_store_code, read_page_state, read_probe, store_collector, store_origin_matches, store_window_label,
     updater_pubkey,
 };
@@ -188,7 +188,7 @@ async fn open_kobo_book(app: AppHandle, id: String) -> Result<(), CollectError> 
     window.eval(program).map_err(|_| CollectError::WindowGone)?;
     let mut wait = ReaderWait::default();
     loop {
-        tokio::time::sleep(POLL_INTERVAL).await;
+        tokio::time::sleep(READER_POLL).await;
         let page = read_page_state(Store::Kobo, &ask_page(&window, PAGE_STATE_SCRIPT).await?);
         let probe = read_probe(&ask_page(&window, PROBE_SCRIPT).await?);
         match wait.observe(page, probe) {
