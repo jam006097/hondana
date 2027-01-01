@@ -506,3 +506,36 @@ fn many_arrivals_show_the_first_eight_and_count_them_all() {
     assert_eq!(shown.cards.len(), 8);
     assert_eq!(shown.heading, "新しく入った本（12冊）");
 }
+
+fn trip(n: u32) -> hondana_testkit::HoldingBuilder {
+    kindle(&format!("B{n}"), &format!("架空の旅 {n}")).authors(&["山田"])
+}
+
+#[test]
+fn a_series_offers_the_volume_after_the_last_opened_one() {
+    let library = shelf([trip(1).recent(0), trip(2)]).unwrap();
+    let items = items_by(&library, hondana_domain::Grouping::Series);
+    let next = bundle_in(&items).next.clone().unwrap();
+    assert_eq!(next.label, "2巻を開く");
+    assert_eq!(next.spoken, "架空の旅の2巻を開く");
+    assert_eq!(next.link.item_id, "B2");
+}
+
+#[test]
+fn a_series_read_partway_offers_to_go_on() {
+    let library = shelf([trip(1).recent(0).percent(30), trip(2)]).unwrap();
+    let items = items_by(&library, hondana_domain::Grouping::Series);
+    let next = bundle_in(&items).next.clone().unwrap();
+    assert_eq!(next.label, "1巻の続きを開く");
+    assert_eq!(next.link.item_id, "B1");
+}
+
+#[test]
+fn only_series_offer_a_next_volume() {
+    let library = shelf([trip(1).recent(0), trip(2)]).unwrap();
+    let items = items_by(&library, hondana_domain::Grouping::Author);
+    assert_eq!(bundle_in(&items).next, None);
+    let none_opened = shelf([trip(1), trip(2)]).unwrap();
+    let unopened = items_by(&none_opened, hondana_domain::Grouping::Series);
+    assert_eq!(bundle_in(&unopened).next, None);
+}

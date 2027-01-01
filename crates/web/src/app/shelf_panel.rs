@@ -159,7 +159,8 @@ fn BookList(
         }
         ShelfItemModel::Bundle(series) => {
             let open = move |key| opened.open(key);
-            view! { <BundleTile bundle=series on_open=open /> }.into_any()
+            view! { <BundleTile bundle=series shelf=shelf on_open=open /> }
+                .into_any()
         }
     };
     view! {

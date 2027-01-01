@@ -1,6 +1,6 @@
 use hondana_domain::{
-    Author, Bundle, Holding, Library, Percent, ShelfEntry, ShelfGroup, Store,
-    StoreItemId,
+    Author, Bundle, Holding, Library, NextRead, Percent, ShelfEntry,
+    ShelfGroup, Store, StoreItemId,
 };
 
 use crate::store_code::store_code;
@@ -38,6 +38,13 @@ pub struct StoreCountModel {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct NextReadModel {
+    pub label: String,
+    pub spoken: String,
+    pub link: LinkModel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BundleModel {
     pub key: String,
     pub name: String,
@@ -49,6 +56,7 @@ pub struct BundleModel {
     pub cards: Vec<BookCardModel>,
     pub missing: Option<String>,
     pub spoken: String,
+    pub next: Option<Box<NextReadModel>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -222,6 +230,25 @@ fn bundle_count_label(bundle: &Bundle) -> String {
     }
 }
 
+fn next_read_model(bundle: &Bundle) -> Option<NextReadModel> {
+    let (entry, going_on) = match bundle.next_to_read()? {
+        NextRead::Continue(entry) => (entry, true),
+        NextRead::Next(entry) => (entry, false),
+    };
+    let number = entry.series().volume()?.whole_number()?;
+    let label = if going_on {
+        format!("{number}巻の続きを開く")
+    } else {
+        format!("{number}巻を開く")
+    };
+    let link = link_model(entry.title().as_str(), entry.holdings().first()?);
+    Some(NextReadModel {
+        spoken: format!("{}の{label}", bundle.name()),
+        label,
+        link,
+    })
+}
+
 fn spoken_bundle(name: &str, summary: &str, missing: Option<&str>) -> String {
     let gap = missing.map_or_else(String::new, |text| format!("、{text}"));
     format!("{name}、{summary}{gap}。{SEE_SERIES}")
@@ -253,7 +280,21 @@ fn bundle_model(
         cards: bundle.entries().iter().map(card_model).collect(),
         spoken: spoken_bundle(bundle.name(), &summary, missing.as_deref()),
         missing,
+        next: None,
     })
+}
+
+fn series_model(bundle: &Bundle) -> ShelfItemModel {
+    let authors = bundle
+        .entries()
+        .first()
+        .map_or_else(String::new, author_names);
+    let missing = missing_volumes_text(&bundle.missing_volumes());
+    let mut item = bundle_model(bundle, authors, missing);
+    if let ShelfItemModel::Bundle(model) = &mut item {
+        model.next = next_read_model(bundle).map(Box::new);
+    }
+    item
 }
 
 pub fn find_bundle<'a>(
@@ -269,17 +310,7 @@ pub fn find_bundle<'a>(
 pub fn shelf_item_model(group: &ShelfGroup) -> ShelfItemModel {
     match group {
         ShelfGroup::Single(entry) => ShelfItemModel::Book(card_model(entry)),
-        ShelfGroup::Series(bundle) => {
-            let authors = bundle
-                .entries()
-                .first()
-                .map_or_else(String::new, author_names);
-            bundle_model(
-                bundle,
-                authors,
-                missing_volumes_text(&bundle.missing_volumes()),
-            )
-        }
+        ShelfGroup::Series(bundle) => series_model(bundle),
         ShelfGroup::Author(bundle) => bundle_model(bundle, String::new(), None),
     }
 }

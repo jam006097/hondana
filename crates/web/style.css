@@ -133,6 +133,8 @@ select:hover { background: var(--fill-2); }
 .row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .row-head .row-title { margin-top: 0; }
 .arrivals-close { padding: 4px 12px; border: none; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.bundle-next { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
+.bundle-next:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .recent-row { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 22px; margin: 14px 0 0; padding: 0 0 10px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .recent-row .book { scroll-snap-align: start; content-visibility: visible; }
 

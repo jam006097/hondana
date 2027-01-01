@@ -16,6 +16,31 @@ pub enum Grouping {
     Separate,
 }
 
+const FINISHED_PERCENT: u8 = 90;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextRead<'a> {
+    Continue(&'a ShelfEntry),
+    Next(&'a ShelfEntry),
+}
+
+fn whole_volume(entry: &ShelfEntry) -> Option<u32> {
+    entry
+        .series()
+        .volume()
+        .and_then(crate::volume::Volume::whole_number)
+}
+
+fn read_partway(entry: &ShelfEntry) -> bool {
+    let furthest = entry
+        .holdings()
+        .iter()
+        .filter_map(crate::holding::Holding::percent_read)
+        .map(crate::values::Percent::value)
+        .max();
+    furthest.is_some_and(|percent| percent < FINISHED_PERCENT)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bundle {
     name: String,
@@ -29,6 +54,25 @@ impl Bundle {
 
     pub fn entries(&self) -> &[ShelfEntry] {
         &self.entries
+    }
+
+    pub fn next_to_read(&self) -> Option<NextRead<'_>> {
+        let last = self
+            .entries
+            .iter()
+            .filter(|entry| entry.recent_rank().is_some())
+            .min_by_key(|entry| entry.recent_rank())?;
+        let opened = whole_volume(last)?;
+        if read_partway(last) {
+            return Some(NextRead::Continue(last));
+        }
+        self.entries
+            .iter()
+            .filter(|entry| !entry.is_sample())
+            .filter_map(|entry| Some((whole_volume(entry)?, entry)))
+            .filter(|(number, _)| *number > opened)
+            .min_by_key(|(number, _)| *number)
+            .map(|(_, entry)| NextRead::Next(entry))
     }
 
     pub fn missing_volumes(&self) -> Vec<u32> {

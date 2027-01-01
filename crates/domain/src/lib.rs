@@ -12,7 +12,7 @@ mod values;
 mod volume;
 
 pub use error::DomainError;
-pub use grouping::{Bundle, Grouping, ShelfGroup, group_entries};
+pub use grouping::{Bundle, Grouping, NextRead, ShelfGroup, group_entries};
 pub use holding::{Edition, Holding, HoldingDraft, Store, official_store_link};
 pub use library::{Library, StoreChange};
 pub use series::SeriesTitle;

@@ -6,7 +6,7 @@ use hondana_adapters::presenter::{
 use leptos::html;
 use leptos::prelude::*;
 
-use super::cards::{BookCard, store_counts};
+use super::cards::{BookCard, next_read, store_counts};
 use super::state::AppState;
 
 fn after_render(work: impl FnOnce() + 'static) {
@@ -74,6 +74,7 @@ pub(super) fn SeriesView(
     shelf: AppState,
     opened: OpenedSeries,
 ) -> impl IntoView {
+    let next = series.next.map(|next| next_read(shelf, *next));
     let cards = series
         .cards
         .into_iter()
@@ -89,6 +90,7 @@ pub(super) fn SeriesView(
             </h3>
             <p class="series-summary muted">{series.summary}</p>
             <p class="links series-stores">{store_counts(series.stores)}</p>
+            {next}
             {series.missing.map(|text| view! { <p class="missing">{text}</p> })}
             <ul class="shelf">{cards}</ul>
         </div>

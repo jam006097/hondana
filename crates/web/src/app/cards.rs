@@ -1,5 +1,5 @@
 use hondana_adapters::presenter::{
-    BookCardModel, BundleModel, LinkModel, StoreCountModel,
+    BookCardModel, BundleModel, LinkModel, NextReadModel, StoreCountModel,
 };
 use hondana_domain::Store;
 use leptos::ev;
@@ -134,12 +134,27 @@ fn stack(covers: Vec<String>, name: &str) -> AnyView {
     }
 }
 
+pub(super) fn next_read(shelf: AppState, next: NextReadModel) -> impl IntoView {
+    view! {
+        <StoreLink
+            shelf=shelf
+            link=next.link
+            class="bundle-next"
+            spoken=next.spoken
+        >
+            {next.label}
+        </StoreLink>
+    }
+}
+
 #[component]
 pub(super) fn BundleTile(
     bundle: BundleModel,
+    shelf: AppState,
     on_open: impl Fn(String) + 'static,
 ) -> impl IntoView {
     let key = bundle.key;
+    let next = bundle.next.map(|next| next_read(shelf, *next));
     let stack = stack(bundle.covers, &bundle.name);
     view! {
         <li class="bundle">
@@ -159,6 +174,7 @@ pub(super) fn BundleTile(
                 </span>
                 {mark("missing", bundle.missing)}
             </button>
+            {next}
         </li>
     }
 }
