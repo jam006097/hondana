@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ONE_KINDLE_BOOK } from './books.ts';
 import { openApp } from './harness.ts';
 
 const helpFor = (topic: string) => `.help-button[data-help="${topic}"]`;
@@ -61,9 +62,22 @@ test('the tagline names all three stores', async () => {
   assert.doesNotMatch(app.text('body'), /準備中/);
 });
 
-test('the import area says how new books get onto the shelf', async () => {
+test('the refresh button explains itself', async () => {
   const app = await openApp();
-  assert.match(app.text('.refresh-hint'), /新しく買った本/);
+  await app.collect('kindle', ONE_KINDLE_BOOK);
+  await app.click(helpFor('refresh'));
+  assert.match(app.text('.help-bubble'), /新しく買った本/);
+  assert.match(app.text('.help-bubble'), /勝手に/);
+});
+
+test('the first steps are there only until books are', async () => {
+  const app = await openApp();
+  assert.equal(app.all('.first-steps li').length, 3);
+  assert.match(app.text('.empty'), /^まだ本がありません/);
+  await app.collect('kindle', ONE_KINDLE_BOOK);
+  assert.equal(app.all('.first-steps').length, 0);
+  assert.equal(app.all('.empty').length, 0);
+  assert.equal(app.all('.login-is-yours').length, 0);
 });
 
 test('the footer links to the open source licenses', async () => {
@@ -75,10 +89,10 @@ test('explains that the login is never read', async () => {
   const app = await openApp();
   assert.match(
     app.text('body'),
-    /ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります/,
+    /ログイン状態は普通のブラウザと同じく、このパソコンの中だけに残ります/,
   );
   assert.match(
     app.text('body'),
-    /入力した内容をこのアプリが見たり保存したりすることはありません/,
+    /入力した内容を、このアプリが見たり保存したりすることはありません/,
   );
 });

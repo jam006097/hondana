@@ -1,7 +1,5 @@
 use hondana_adapters::desktop::store_code;
-use hondana_adapters::presenter::{
-    HelpTopic, Notice, REFRESH_HINT, StoreWindow, Words,
-};
+use hondana_adapters::presenter::{HelpTopic, StoreWindow, Words};
 use hondana_domain::Store;
 use leptos::prelude::*;
 
@@ -22,15 +20,21 @@ pub(super) fn ImportPanel(shelf: AppState) -> impl IntoView {
                 <Help shelf=shelf topic=HelpTopic::LOGIN />
             </div>
             <div class="store-tiles">{store_tiles}</div>
-            <details class="how-to" prop:open=move || !shelf.has_books()>
-                <summary>{Words::HOW_TO_SUMMARY}</summary>
-                <p>{Words::HOW_TO_BODY}</p>
-            </details>
-            <p class="refresh-hint">{REFRESH_HINT}</p>
-            <p class=move || shelf.notice.with(Notice::css_class) role="status">
-                {move || shelf.notice.with(|n| n.text().to_owned())}
-            </p>
+            <Show when=move || !shelf.has_books()>
+                <FirstSteps />
+            </Show>
         </section>
+    }
+}
+
+#[component]
+fn FirstSteps() -> impl IntoView {
+    let steps = Words::FIRST_STEPS
+        .map(|step| view! { <li>{step}</li> })
+        .collect_view();
+    view! {
+        <ol class="first-steps">{steps}</ol>
+        <p class="login-is-yours">{Words::LOGIN_IS_YOURS}</p>
     }
 }
 
@@ -40,10 +44,13 @@ fn StoreTile(shelf: AppState, store: Store) -> impl IntoView {
     view! {
         <div class="store-tile" data-store=code>
             <div class="store-meta">
-                <span class="store-name">
-                    <span class="dot" data-store=code></span>
-                    {store.label()}
-                </span>
+                <div class="store-title">
+                    <span class="store-name">
+                        <span class="dot" data-store=code></span>
+                        {store.label()}
+                    </span>
+                    <LoginMark shelf=shelf store=store />
+                </div>
                 <LoginButton shelf=shelf store=store />
             </div>
             <button
@@ -59,6 +66,17 @@ fn StoreTile(shelf: AppState, store: Store) -> impl IntoView {
 }
 
 #[component]
+fn LoginMark(shelf: AppState, store: Store) -> impl IntoView {
+    let state =
+        Memo::new(move |_| shelf.logins.with(|board| board.state(store)));
+    view! {
+        <span class="login-state" data-login=move || state.get().key()>
+            {move || state.get().label()}
+        </span>
+    }
+}
+
+#[component]
 fn LoginButton(shelf: AppState, store: Store) -> impl IntoView {
     view! {
         <button
@@ -66,7 +84,7 @@ fn LoginButton(shelf: AppState, store: Store) -> impl IntoView {
             data-store=store_code(store)
             on:click=move |_| shelf.open_store_window(store)
         >
-            {StoreWindow::login_label(store)}
+            {move || StoreWindow::login_label(store, shelf.is_signed_in(store))}
         </button>
     }
 }

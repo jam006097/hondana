@@ -2,6 +2,8 @@
 
 #[cfg(debug_assertions)]
 mod live_check;
+mod login;
+mod menu;
 #[cfg(debug_assertions)]
 use live_check::start_if_asked as check_live_if_asked;
 
@@ -10,8 +12,8 @@ use std::time::Duration;
 use hondana_adapters::desktop::{
     CollectError, CollectWait, LibraryWait, PAGE_STATE_SCRIPT, PROBE_SCRIPT,
     Probe, READER_POLL, ReaderErrand, ReaderWait, ReaderWindowMove, Step,
-    UpdateError, kindle_reader_link, library_page_url, page_reply,
-    parse_store_code, read_page_state, read_probe, reader_program,
+    UpdateError, kindle_reader_link, library_page_url, never_opened,
+    page_reply, parse_store_code, read_page_state, read_probe, reader_program,
     reader_window_label, reader_window_move, store_collector,
     store_origin_matches, store_window_label, updater_pubkey,
     waiting_reader_store,
@@ -27,6 +29,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 const SIGNED_OUT_CHECK: &str = "HONDANA_LIVE_CHECK_SIGNED_OUT";
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const PAGE_REPLY_LIMIT: Duration = Duration::from_secs(5);
+const UPDATE_CHECK_LIMIT: Duration = Duration::from_secs(15);
 const LOGIN_WINDOW_SIZE: (f64, f64) = (1000.0, 800.0);
 const FAILED_TO_START: i32 = 1;
 const UPDATER_PUBKEY: &str = include_str!("../updater.pub");
@@ -45,6 +48,7 @@ fn open_store_page(url: &str) -> Result<(), CollectError> {
 }
 
 fn bring_forward(window: &WebviewWindow) -> Result<(), CollectError> {
+    window.unminimize().map_err(window_failure)?;
     window.show().map_err(window_failure)?;
     window.set_focus().map_err(window_failure)
 }
@@ -53,16 +57,27 @@ fn starts_signed_out() -> bool {
     cfg!(debug_assertions) && std::env::var_os(SIGNED_OUT_CHECK).is_some()
 }
 
+fn with_a_page(
+    window: WebviewWindow,
+    start: tauri::Url,
+) -> Result<WebviewWindow, CollectError> {
+    let page = window.url().ok();
+    if never_opened(page.as_ref().map(tauri::Url::as_str)) {
+        window.navigate(start).map_err(window_failure)?;
+    }
+    Ok(window)
+}
+
 fn page_window(
     app: &AppHandle,
     label: &str,
     title: &str,
     start: &str,
 ) -> Result<WebviewWindow, CollectError> {
-    if let Some(window) = app.get_webview_window(label) {
-        return Ok(window);
-    }
     let start = start.parse().map_err(window_failure)?;
+    if let Some(window) = app.get_webview_window(label) {
+        return with_a_page(window, start);
+    }
     let (width, height) = LOGIN_WINDOW_SIZE;
     let built =
         WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
@@ -71,7 +86,7 @@ fn page_window(
             .visible(false)
             .incognito(starts_signed_out())
             .build();
-    built.or_else(|error| {
+    built.inspect(login::follow).or_else(|error| {
         app.get_webview_window(label)
             .ok_or_else(|| window_failure(error))
     })
@@ -163,7 +178,9 @@ async fn wait_for_library(
             Step::KeepWaiting => tokio::time::sleep(POLL_INTERVAL).await,
             Step::Stop(reason) => {
                 let _shown = bring_forward(window);
-                return Err(reason);
+                let outcome = Err(reason);
+                login::tell_outcome(window, store, &outcome);
+                return outcome;
             }
         }
     }
@@ -204,9 +221,9 @@ async fn read_store(
     let chosen = parse_store_code(store)?;
     let window = store_window(app, chosen)?;
     wait_for_library(&window, chosen).await?;
-    collect_on_page(&window, chosen)
-        .await
-        .map_err(|reason| offer_login(&window, chosen, reason))
+    let reply = collect_on_page(&window, chosen).await;
+    login::tell_outcome(&window, chosen, &reply);
+    reply.map_err(|reason| offer_login(&window, chosen, reason))
 }
 
 fn run_on_store(
@@ -270,6 +287,14 @@ async fn prepare_reader(
 }
 
 #[tauri::command]
+async fn check_login(
+    app: AppHandle,
+    store: String,
+) -> Result<(), CollectError> {
+    store_window(&app, parse_store_code(&store)?).map(|_| ())
+}
+
+#[tauri::command]
 async fn open_in_reader(
     app: AppHandle,
     store: String,
@@ -281,11 +306,11 @@ async fn open_in_reader(
     wait_for_library(&window, chosen)
         .await
         .map_err(CollectError::while_opening_a_book)?;
-    turn_to_the_book(&window, chosen, &program)
-        .await
-        .map_err(|reason| {
-            offer_login(&window, chosen, reason).while_opening_a_book()
-        })
+    let reply = turn_to_the_book(&window, chosen, &program).await;
+    login::tell_outcome(&window, chosen, &reply);
+    reply.map_err(|reason| {
+        offer_login(&window, chosen, reason).while_opening_a_book()
+    })
 }
 
 async fn turn_to_the_book(
@@ -312,7 +337,11 @@ async fn find_update(app: &AppHandle) -> Result<Option<Update>, UpdateError> {
     if updater_pubkey(UPDATER_PUBKEY).is_none() {
         return Ok(None);
     }
-    let updater = app.updater().map_err(|_| UpdateError::CheckFailed)?;
+    let updater = app
+        .updater_builder()
+        .timeout(UPDATE_CHECK_LIMIT)
+        .build()
+        .map_err(|_| UpdateError::CheckFailed)?;
     updater.check().await.map_err(|_| UpdateError::CheckFailed)
 }
 
@@ -364,13 +393,14 @@ fn main() {
             collect_from_store,
             open_kindle_book,
             prepare_reader,
+            check_login,
             open_in_reader,
             check_for_update,
             install_update
         ])
         .setup(|app| {
             check_live_if_asked(app.handle());
-            Ok(())
+            Ok(menu::install(app.handle())?)
         })
         .run(tauri::generate_context!());
     if started.is_err() {

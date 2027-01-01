@@ -6,8 +6,12 @@ pub const APP_NAME: &str = "電子書籍まとめ本棚";
 pub struct StoreWindow;
 
 impl StoreWindow {
-    pub fn login_label(store: Store) -> String {
-        format!("{}にログイン", store.label())
+    pub fn login_label(store: Store, signed_in: bool) -> String {
+        if signed_in {
+            String::from("公式ページを開く")
+        } else {
+            format!("{}にログイン", store.label())
+        }
     }
 
     pub fn collect_label(store: Store) -> String {
@@ -67,15 +71,17 @@ pub const TAGLINE: &str = "Kindle・楽天Kobo・hontoの本を、ひとつの�
 
 pub const PRIVACY_LINE: &str = "ストアのログイン情報をアプリは扱いません。本の一覧はこのパソコンの外へ送りません。";
 
-pub const REFRESH_HINT: &str = "新しく買った本は、本棚の「一覧を更新」を押すと加わります。アプリが勝手に本の一覧を読み直すことはありません。";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Words;
 
 impl Words {
     pub const IMPORT_HEADING: &'static str = "本棚を読み込む";
-    pub const HOW_TO_SUMMARY: &'static str = "使い方";
-    pub const HOW_TO_BODY: &'static str = "「読み込む」で各ストアの本棚を読み込みます。初めてのときやログインが切れたときは、開いた窓でストアの公式ページにご自分でログインしてください。ログイン状態は普通のブラウザと同じくこのパソコンの中だけに残ります。入力した内容をこのアプリが見たり保存したりすることはありません。";
+    pub const FIRST_STEPS: [&'static str; 3] = [
+        "使っているストアの「…にログイン」を押し、開いた公式ページでログイン",
+        "この窓に戻って、「…から読み込む」を押す",
+        "下の本棚に、持っている本が並びます",
+    ];
+    pub const LOGIN_IS_YOURS: &'static str = "ログインで入力した内容を、このアプリが見たり保存したりすることはありません。ログイン状態は普通のブラウザと同じく、このパソコンの中だけに残ります。";
     pub const IMPORT_FAILED: &'static str = "取り込めませんでした";
     pub const NO_REPLY: &'static str = "アプリから返事がありませんでした";
     pub const SHELF_HEADING: &'static str = "本棚";

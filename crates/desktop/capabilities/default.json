@@ -12,6 +12,7 @@
     "allow-collect-from-store",
     "allow-open-kindle-book",
     "allow-prepare-reader",
+    "allow-check-login",
     "allow-open-in-reader",
     "allow-check-for-update",
     "allow-install-update"

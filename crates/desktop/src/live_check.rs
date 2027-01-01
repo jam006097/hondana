@@ -5,16 +5,20 @@ use hondana_adapters::desktop::{
     READER_LOOK_SCRIPT, judge_reader_look, parse_store_code,
     reader_window_label, store_code, store_window_label,
 };
+use hondana_adapters::presenter::{LoginState, UpdateNotice};
 use hondana_adapters::{ImportResult, parse_from_store};
 use hondana_domain::{Holding, Store};
 use tauri::{AppHandle, Manager};
 
 use crate::{
-    CollectError, ask_page, open_in_reader, open_kindle_book, read_store,
-    starts_signed_out,
+    CollectError, MAIN_WINDOW, POLL_INTERVAL, ask_page, menu, open_in_reader,
+    open_kindle_book, read_store, starts_signed_out,
 };
 
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
+const SCREEN_LOOKS: u32 = 40;
+const VERSION_TOLD_SCRIPT: &str =
+    "document.querySelector('.setting-row.version').innerText";
 const START_AFTER: Duration = Duration::from_secs(5);
 const READER_SETTLES_IN: Duration = Duration::from_secs(12);
 
@@ -30,6 +34,13 @@ pub fn start_if_asked(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(START_AFTER).await;
         let mut failures = 0;
+        match check_version_from_menu(&app).await {
+            Ok(()) => report("update ok"),
+            Err(reason) => {
+                failures = 1;
+                report(&format!("update FAILED {reason}"));
+            }
+        }
         for name in stores.split_whitespace() {
             if let Err(reason) = check_named(&app, name).await {
                 failures = 1;
@@ -42,8 +53,59 @@ pub fn start_if_asked(app: &AppHandle) {
     });
 }
 
+async fn check_version_from_menu(app: &AppHandle) -> Result<(), String> {
+    menu::press_check_item(app).ok_or("the menu item is missing")?;
+    let answers = [UpdateNotice::LATEST, UpdateNotice::BUTTON];
+    let told = wait_for_text(app, VERSION_TOLD_SCRIPT, &answers).await?;
+    report(&format!("update says {told}"));
+    Ok(())
+}
+
+async fn wait_for_text(
+    app: &AppHandle,
+    script: &str,
+    answers: &[&str],
+) -> Result<String, String> {
+    let main = app
+        .get_webview_window(MAIN_WINDOW)
+        .ok_or("the main window is gone")?;
+    let mut told = String::new();
+    for _ in 0..SCREEN_LOOKS {
+        tokio::time::sleep(POLL_INTERVAL).await;
+        told = ask_page(&main, script)
+            .await
+            .map_err(|error| error.to_string())?;
+        if answers.iter().any(|answer| told.contains(answer)) {
+            return Ok(told);
+        }
+    }
+    Err(format!("the screen says {told}"))
+}
+
+fn login_state_script(store: Store) -> String {
+    let tile = store_code(store);
+    format!(
+        "document.querySelector('[data-store={tile}] .login-state').innerText"
+    )
+}
+
+async fn check_login_state(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
+    let expected = if starts_signed_out() {
+        LoginState::SignedOut
+    } else {
+        LoginState::SignedIn
+    };
+    wait_for_text(app, &login_state_script(store), &[expected.label()]).await?;
+    report(&format!("{} says {}", store_code(store), expected.label()));
+    Ok(())
+}
+
 async fn check_named(app: &AppHandle, name: &str) -> Result<(), String> {
     let store = parse_store_code(name).map_err(|error| error.to_string())?;
+    check_login_state(app, store).await?;
     if starts_signed_out() {
         return asks_to_log_in(app, store).await;
     }

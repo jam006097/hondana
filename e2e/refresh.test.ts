@@ -21,8 +21,7 @@ const KOBO_WITH_NEWS = listOf('kobo', [
   book('abc123', '架空の漫画'),
   book('new999', '架空の続き'),
 ]);
-const NOTHING_NEW =
-  '一覧を更新しました。増えた本・なくなった本はありませんでした';
+const NOTHING_NEW = '一覧を更新しました（本の増減はありません）';
 
 const numbered = (...order: number[]) =>
   recentListOf(

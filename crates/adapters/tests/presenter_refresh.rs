@@ -15,7 +15,7 @@ fn a_refresh_with_no_books_added_or_gone_claims_only_that() {
             &[(Store::Kindle, NOTHING), (Store::Kobo, NOTHING)],
             &[]
         ),
-        "一覧を更新しました。増えた本・なくなった本はありませんでした"
+        "一覧を更新しました（本の増減はありません）"
     );
 }
 
@@ -82,6 +82,6 @@ fn a_store_whose_list_had_no_readable_books_is_kept_and_named() {
 fn kept_stores_are_named_even_when_nothing_else_changed() {
     assert_eq!(
         Refresh::summary(&[], &[Store::Kindle, Store::Honto]),
-        "一覧を更新しました。増えた本・なくなった本はありませんでした。Kindle・hontoは一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は、それぞれの「…から読み込む」で空にできます"
+        "一覧を更新しました（本の増減はありません）。Kindle・hontoは一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は、それぞれの「…から読み込む」で空にできます"
     );
 }

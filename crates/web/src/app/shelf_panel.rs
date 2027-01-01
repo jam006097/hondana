@@ -4,7 +4,6 @@ use hondana_adapters::presenter::{
 };
 use leptos::prelude::*;
 
-use super::banners::OpeningNotice;
 use super::cards::{BookCard, BundleTile};
 use super::choices::Choices;
 use super::help::Help;
@@ -34,7 +33,6 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
                 <BookList shelf=shelf items=items opened=opened />
             </div>
             {move || bundle.get().map(series)}
-            <OpeningNotice shelf=shelf />
         </section>
     }
 }
@@ -51,6 +49,7 @@ fn ShelfHead(shelf: AppState, items: Items) -> impl IntoView {
             <Help shelf=shelf topic=HelpTopic::OPEN_BOOK />
             <span class="card-head-spacer"></span>
             <Show when=move || shelf.has_books()>
+                <Help shelf=shelf topic=HelpTopic::REFRESH />
                 <RefreshButton shelf=shelf />
             </Show>
         </div>

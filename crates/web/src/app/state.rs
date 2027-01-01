@@ -4,7 +4,8 @@ use hondana_adapters::desktop::{
     WAITING_READERS, is_unreadable_reply, store_code,
 };
 use hondana_adapters::presenter::{
-    HelpTopic, Notice, Refresh, StoreWindow, Words, import_message,
+    HelpTopic, LoginBoard, LoginState, Notice, Refresh, StoreWindow,
+    UpdateState, Words, import_notice,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{import_holdings, preview_import, record_opening};
@@ -16,7 +17,8 @@ use crate::desktop_bridge;
 use crate::device_storage::BrowserRepository;
 use hondana_application::LibraryRepository;
 
-pub(super) const READER_WARM_UP_AFTER: Duration = Duration::from_secs(3);
+const VISIT_STORES_AFTER: Duration = Duration::from_secs(3);
+const STOP_WAITING_AFTER: Duration = Duration::from_secs(20);
 
 enum Reread {
     Updated(StoreChange),
@@ -33,6 +35,8 @@ pub(super) struct AppState {
     pub(super) opening: RwSignal<Notice>,
     pub(super) opening_busy: RwSignal<bool>,
     pub(super) help: RwSignal<Option<HelpTopic>>,
+    pub(super) update: RwSignal<UpdateState>,
+    pub(super) logins: RwSignal<LoginBoard>,
 }
 
 impl AppState {
@@ -45,6 +49,8 @@ impl AppState {
             opening: RwSignal::new(Notice::default()),
             opening_busy: RwSignal::new(false),
             help: RwSignal::new(None),
+            update: RwSignal::new(UpdateState::default()),
+            logins: RwSignal::new(LoginBoard::default()),
         }
     }
 
@@ -70,9 +76,7 @@ impl AppState {
         });
         self.refresh();
         match saved {
-            Some(Ok(count)) => {
-                Notice::info(import_message(store, count, samples, skipped))
-            }
+            Some(Ok(count)) => import_notice(store, count, samples, skipped),
             Some(Err(error)) => Notice::error(error.to_string()),
             None => Notice::error(Words::IMPORT_FAILED),
         }
@@ -98,11 +102,17 @@ impl AppState {
         self.reading.set(false);
     }
 
+    pub(super) fn is_signed_in(self, store: Store) -> bool {
+        self.logins
+            .with(|board| board.state(store) == LoginState::SignedIn)
+    }
+
     pub(super) fn open_store_window(self, store: Store) {
         spawn_local(async move {
             let opened = desktop_bridge::open_store_window(store_code(store));
             let message = match opened.await {
-                Ok(()) => Notice::info(StoreWindow::opened_notice(store)),
+                Ok(()) if self.is_signed_in(store) => Notice::default(),
+                Ok(()) => Notice::guide(StoreWindow::opened_notice(store)),
                 Err(reason) => Notice::error(reason),
             };
             self.notice.set(message);
@@ -115,7 +125,7 @@ impl AppState {
         }
         self.opening_busy.set(true);
         self.opening
-            .set(Notice::info(StoreWindow::opening_book(store)));
+            .set(Notice::progress(StoreWindow::opening_book(store)));
         true
     }
 
@@ -171,7 +181,7 @@ impl AppState {
         }
         self.reading.set(true);
         self.notice
-            .set(Notice::info(StoreWindow::collecting_notice(store)));
+            .set(Notice::progress(StoreWindow::collecting_notice(store)));
         spawn_local(async move {
             self.apply_store_reply(
                 store,
@@ -203,7 +213,7 @@ impl AppState {
         let mut kept = Vec::new();
         for store in stores {
             self.notice
-                .set(Notice::info(StoreWindow::collecting_notice(store)));
+                .set(Notice::progress(StoreWindow::collecting_notice(store)));
             match self.reread(store).await {
                 Ok(Reread::Updated(change)) => changes.push((store, change)),
                 Ok(Reread::NothingReadable) => kept.push(store),
@@ -214,7 +224,7 @@ impl AppState {
                 }
             }
         }
-        Some(Notice::info(Refresh::summary(&changes, &kept)))
+        Some(Refresh::notice(&changes, &kept))
     }
 
     async fn reread(self, store: Store) -> Result<Reread, String> {
@@ -272,15 +282,26 @@ async fn readable_reply(store: Store) -> Result<Option<String>, String> {
     }
 }
 
-fn prepare_readers(shelf: AppState) {
+fn visit_stores(shelf: AppState) {
     let on_shelf = shelf.stores_on_shelf();
-    for store in WAITING_READERS {
-        if on_shelf.contains(&store) {
-            spawn_local(desktop_bridge::prepare_reader(store_code(store)));
+    for store in Store::ALL {
+        let code = store_code(store);
+        if WAITING_READERS.contains(&store) && on_shelf.contains(&store) {
+            spawn_local(desktop_bridge::prepare_reader(code));
+        } else {
+            spawn_local(desktop_bridge::check_login(code));
         }
     }
 }
 
 pub(super) fn start_desktop_helpers(shelf: AppState) {
-    set_timeout(move || prepare_readers(shelf), READER_WARM_UP_AFTER);
+    let logins = shelf.logins;
+    desktop_bridge::on_login_report(move |report| {
+        logins.update(|board| board.hear(report));
+    });
+    set_timeout(move || visit_stores(shelf), VISIT_STORES_AFTER);
+    set_timeout(
+        move || logins.update(LoginBoard::stop_waiting),
+        STOP_WAITING_AFTER,
+    );
 }

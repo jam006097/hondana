@@ -98,7 +98,7 @@ for (const store of Object.keys(JOURNEYS) as StoreCode[]) {
     assert.deepEqual(app.titles(), [TITLE]);
     await app.click('.shelf .book a.open-cover');
     await app.pause(10);
-    assert.equal(arrived.length, 1, app.text('.opening-text'));
+    assert.equal(arrived.length, 1, app.text('.opening .notice'));
     assert.match(arrived[0] ?? '', JOURNEYS[store].reader);
     assert.equal(app.all('.opening').length, 0);
   });

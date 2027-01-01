@@ -21,8 +21,14 @@ fn import_message_mentions_skipped_items_only_when_any() {
 
 #[test]
 fn login_window_buttons_and_title_name_the_store() {
-    assert_eq!(StoreWindow::login_label(Store::Kindle), "Kindleにログイン");
-    assert_eq!(StoreWindow::login_label(Store::Kobo), "楽天Koboにログイン");
+    assert_eq!(
+        StoreWindow::login_label(Store::Kindle, false),
+        "Kindleにログイン"
+    );
+    assert_eq!(
+        StoreWindow::login_label(Store::Kobo, false),
+        "楽天Koboにログイン"
+    );
     let read = Store::ALL.map(StoreWindow::collect_label);
     assert_eq!(
         read,
@@ -153,15 +159,6 @@ fn opening_a_book_says_what_is_happening_so_waiting_does_not_look_broken() {
 }
 
 #[test]
-fn the_import_area_says_new_purchases_need_another_read() {
-    use hondana_adapters::presenter::REFRESH_HINT;
-    assert_eq!(
-        REFRESH_HINT,
-        "新しく買った本は、本棚の「一覧を更新」を押すと加わります。アプリが勝手に本の一覧を読み直すことはありません。"
-    );
-}
-
-#[test]
 fn the_tagline_names_every_store() {
     use hondana_adapters::presenter::TAGLINE;
     use hondana_domain::Store;
@@ -176,4 +173,47 @@ fn screen_words_speak_of_this_computer_not_a_device() {
     for text in [Words::SAVING_ON, Words::SAVING_OFF, Words::SAVE_FAILED] {
         assert!(text.contains("このパソコン"), "{text}");
     }
+}
+
+#[test]
+fn only_good_news_goes_away_by_itself() {
+    use hondana_adapters::presenter::Notice;
+    assert!(Notice::info("済み").fades());
+    for stays in [
+        Notice::default(),
+        Notice::guide("次へ"),
+        Notice::progress("途中"),
+        Notice::error("失敗"),
+    ] {
+        assert!(!stays.fades(), "{stays:?}");
+    }
+}
+
+#[test]
+fn each_kind_of_notice_has_its_own_sign() {
+    use hondana_adapters::presenter::Notice;
+    assert_eq!(Notice::info("済み").mark(), "✓");
+    assert_eq!(Notice::guide("次へ").mark(), "→");
+    assert_eq!(Notice::error("失敗").mark(), "!");
+    assert_eq!(Notice::progress("途中").mark(), "");
+    assert!(Notice::progress("途中").is_progress());
+    assert!(!Notice::info("済み").is_progress());
+}
+
+#[test]
+fn once_logged_in_the_button_no_longer_asks_for_a_login() {
+    let label = StoreWindow::login_label(Store::Kindle, true);
+    assert_eq!(label, "公式ページを開く");
+}
+
+#[test]
+fn news_with_advice_stays_until_it_is_read() {
+    use hondana_adapters::presenter::{Refresh, import_notice};
+    assert!(import_notice(Store::Kindle, 3, 1, 0).fades());
+    assert!(!import_notice(Store::Kindle, 3, 0, 2).fades());
+    assert!(Refresh::notice(&[], &[]).fades());
+    let kept = Refresh::notice(&[], &[Store::Kobo]);
+    assert!(!kept.fades());
+    assert!(!kept.is_error());
+    assert_eq!(kept.text(), Refresh::summary(&[], &[Store::Kobo]));
 }

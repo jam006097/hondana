@@ -6,6 +6,7 @@ const APP_COMMANDS: &[&str] = &[
     "collect_from_store",
     "open_kindle_book",
     "prepare_reader",
+    "check_login",
     "open_in_reader",
     "check_for_update",
     "install_update",

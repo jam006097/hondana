@@ -50,7 +50,7 @@ test('a Kobo book opens once, and says it is opening', async () => {
     { command: 'open_in_reader', args: { store: 'kobo', id: 'abc123' } },
   ]);
   assert.equal(
-    app.text('.opening-text'),
+    app.text('.opening .notice'),
     '楽天Koboで本を開いています。準備に数秒かかることがあります…',
   );
   assert.equal(app.all('.opening .spinner').length, 1);
@@ -65,7 +65,7 @@ test('a Kobo book that cannot be read says so', async () => {
   const app = await shelfOf('kobo', KOBO_BOOK, replies);
   await app.click(LINK);
   assert.ok(app.text('.opening').includes(message));
-  assert.ok(app.is('.opening', '.notice-error'));
+  assert.ok(app.is('.opening', '.failed'));
   await app.click('.opening button');
   assert.equal(app.all('.opening').length, 0);
 });
@@ -88,7 +88,7 @@ test('a book that did not open keeps its place', async () => {
   const app = await shelfOf('honto', HONTO_BOOKS, replies);
   await app.openTitled('い・後の本');
   assert.deepEqual(app.titles(), ['あ・先の本', 'い・後の本']);
-  assert.equal(app.text('.opening-text'), 'だめ');
+  assert.equal(app.text('.opening .notice'), 'だめ');
 });
 
 for (const [store, list, prepared] of [

@@ -3,10 +3,16 @@ use serde::Deserialize;
 
 use crate::store_for_origin;
 
+mod login;
 mod program;
 mod reader;
 mod update;
 mod wait;
+
+pub use login::{
+    LOGIN_EVENT, LoginNews, LoginReport, PageWatch, never_opened,
+    store_of_window,
+};
 
 pub use program::{
     PAGE_STATE_SCRIPT, PROBE_SCRIPT, READER_LOOK_SCRIPT, reader_program,
@@ -14,8 +20,8 @@ pub use program::{
 };
 
 pub use update::{
-    UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError, UpdateRelease,
-    update_manifest, update_platform, updater_pubkey,
+    MENU_CHECK_EVENT, UPDATE_BASE_URL, UPDATE_ENDPOINT, UpdateError,
+    UpdateRelease, update_manifest, update_platform, updater_pubkey,
 };
 
 pub use reader::{

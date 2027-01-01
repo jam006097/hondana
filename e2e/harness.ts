@@ -130,9 +130,13 @@ export class App {
     await this.pause(5);
   }
 
-  async prepareReaders(): Promise<void> {
+  prepareReaders(): Promise<void> {
+    return this.runTimers(PREPARE_AFTER_MS);
+  }
+
+  async runTimers(ms: number): Promise<void> {
     this.fake.timers
-      .filter((timer) => !timer.repeats && timer.ms === PREPARE_AFTER_MS)
+      .filter((timer) => !timer.repeats && timer.ms === ms)
       .forEach((timer) => {
         timer.run();
       });

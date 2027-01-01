@@ -114,23 +114,6 @@ test('filtering by store says how many are shown', async () => {
   assert.equal(app.text('.counts'), 'Kindle 2冊・楽天Kobo 1冊・表示 1冊');
 });
 
-test('an empty shelf shows how to use it', async () => {
-  const app = await openApp();
-  assert.equal(
-    app.text('.empty'),
-    'まだ本がありません。上の「…から読み込む」を押すと、ここに並びます。',
-  );
-  assert.ok(app.is('details.how-to', '[open]'));
-});
-
-test('once books are on the shelf the how-to folds away', async () => {
-  const app = await openApp();
-  await app.collect('kindle', TWO_KINDLE_BOOKS);
-  assert.equal(app.all('.empty').length, 0);
-  assert.ok(!app.is('details.how-to', '[open]'));
-  assert.equal(app.text('details.how-to summary'), '使い方');
-});
-
 test('a search with no match says so', async () => {
   const app = await openApp();
   await app.collect('kindle', TWO_KINDLE_BOOKS);

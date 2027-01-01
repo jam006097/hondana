@@ -1,7 +1,9 @@
 mod choices;
 mod help;
+mod logins;
 mod notices;
 mod shelf;
+mod updates;
 mod wording;
 
 pub use choices::{
@@ -9,9 +11,10 @@ pub use choices::{
     store_from_value,
 };
 pub use help::{HelpText, HelpTopic};
+pub use logins::{LoginBoard, LoginState};
 pub use notices::{
     Notice, Refresh, UpdateNotice, clear_button_label, empty_shelf_message,
-    import_message,
+    import_message, import_notice,
 };
 pub use shelf::{
     BookCardModel, BundleModel, LinkModel, RECENT_ROW_LIMIT, ShelfItemModel,
@@ -19,7 +22,7 @@ pub use shelf::{
     missing_volumes_text, recent_row, samples_toggle_label, shelf_item_model,
     shown_books, store_filters,
 };
+pub use updates::{UpdateState, version_label};
 pub use wording::{
-    APP_NAME, PERSIST_LABEL, PRIVACY_LINE, REFRESH_HINT, StoreWindow, TAGLINE,
-    Words,
+    APP_NAME, PERSIST_LABEL, PRIVACY_LINE, StoreWindow, TAGLINE, Words,
 };

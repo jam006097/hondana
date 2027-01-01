@@ -8,6 +8,7 @@ mod settings;
 mod shelf_panel;
 mod state;
 mod toolbar;
+mod updates;
 
 use hondana_adapters::presenter::{
     APP_NAME, HelpTopic, PRIVACY_LINE, TAGLINE, Words,
@@ -15,12 +16,13 @@ use hondana_adapters::presenter::{
 use leptos::ev;
 use leptos::prelude::*;
 
-use self::banners::UpdateBanner;
+use self::banners::Toasts;
 use self::help::Help;
 use self::import_panel::ImportPanel;
 use self::settings::SettingsPanel;
 use self::shelf_panel::ShelfPanel;
 use self::state::{AppState, start_desktop_helpers};
+use self::updates::UpdateBanner;
 
 fn close_help_with_escape(shelf: AppState) {
     let escape = window_event_listener(ev::keydown, move |event| {
@@ -44,6 +46,7 @@ pub fn App() -> impl IntoView {
             <ShelfPanel shelf=shelf />
             <SettingsPanel shelf=shelf />
         </main>
+        <Toasts shelf=shelf />
         <SiteFooter />
     }
 }

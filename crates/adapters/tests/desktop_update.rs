@@ -77,7 +77,7 @@ fn the_update_list_follows_the_tauri_format() {
 fn update_errors_explain_what_happened() {
     assert_eq!(
         UpdateError::CheckFailed.to_string(),
-        "新しい版を確かめられませんでした"
+        "新しい版を確かめられませんでした。ネットにつながっているか確かめて、もう一度押してください"
     );
     assert_eq!(UpdateError::NoUpdate.to_string(), "新しい版はありません");
     assert_eq!(

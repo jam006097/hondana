@@ -6,6 +6,7 @@ use leptos::prelude::*;
 
 use super::help::Help;
 use super::state::AppState;
+use super::updates::VersionRow;
 use crate::device_storage::BrowserRepository;
 
 fn outcome(
@@ -66,6 +67,7 @@ pub(super) fn SettingsPanel(shelf: AppState) -> impl IntoView {
                 </button>
                 <Help shelf=shelf topic=HelpTopic::CLEAR />
             </div>
+            <VersionRow shelf=shelf />
         </section>
     }
 }

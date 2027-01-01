@@ -1,64 +1,61 @@
-use hondana_adapters::presenter::{Notice, UpdateNotice, Words};
+use std::time::Duration;
+
+use hondana_adapters::presenter::{Notice, Words};
 use leptos::prelude::*;
-use leptos::task::spawn_local;
 
 use super::state::AppState;
-use crate::desktop_bridge;
 
-fn install_update(shelf: AppState, installing: RwSignal<bool>) {
-    installing.set(true);
-    shelf.notice.set(Notice::info(UpdateNotice::INSTALLING));
-    spawn_local(async move {
-        if let Err(reason) = desktop_bridge::install_update().await {
-            shelf.notice.set(Notice::error(reason));
-            installing.set(false);
+const GOOD_NEWS_STAYS_FOR: Duration = Duration::from_secs(8);
+
+fn fade_good_news(notice: RwSignal<Notice>) {
+    let shown = StoredValue::new(0_u32);
+    Effect::new(move |_| {
+        let fades = notice.with(Notice::fades);
+        shown.update_value(|count| *count = count.wrapping_add(1));
+        let this = shown.get_value();
+        if fades {
+            let hide = move || {
+                if shown.get_value() == this {
+                    notice.set(Notice::default());
+                }
+            };
+            set_timeout(hide, GOOD_NEWS_STAYS_FOR);
         }
     });
 }
 
 #[component]
-pub(super) fn UpdateBanner(shelf: AppState) -> impl IntoView {
-    let available = RwSignal::new(None::<String>);
-    let installing = RwSignal::new(false);
-    spawn_local(async move {
-        available.set(desktop_bridge::check_for_update().await);
-    });
-    let banner = move |version: String| {
-        view! {
-            <section class="banner update" role="status">
-                <p>{UpdateNotice::available(&version)}</p>
-                <button
-                    class="install-update primary"
-                    prop:disabled=move || installing.get()
-                    on:click=move |_| install_update(shelf, installing)
-                >
-                    {UpdateNotice::BUTTON}
-                </button>
-            </section>
-        }
-    };
-    move || available.get().map(banner)
+pub(super) fn Toasts(shelf: AppState) -> impl IntoView {
+    fade_good_news(shelf.notice);
+    view! {
+        <div class="toasts" role="status">
+            <Toast notice=shelf.notice kind="toast" />
+            <Toast notice=shelf.opening kind="toast opening" />
+        </div>
+    }
 }
 
-fn spinner() -> impl IntoView {
-    view! { <span class="spinner" aria-hidden="true"></span> }
+fn sign(notice: &Notice) -> AnyView {
+    if notice.is_progress() {
+        view! { <span class="spinner" aria-hidden="true"></span> }.into_any()
+    } else {
+        let mark = notice.mark();
+        view! { <span class="toast-mark" aria-hidden="true">{mark}</span> }
+            .into_any()
+    }
 }
 
 #[component]
-pub(super) fn OpeningNotice(shelf: AppState) -> impl IntoView {
-    let shown = move |notice: Notice| {
-        let failed = notice.is_error();
+fn Toast(notice: RwSignal<Notice>, kind: &'static str) -> impl IntoView {
+    let shown = move |told: Notice| {
         view! {
-            <div
-                class=("notice-error", failed)
-                class="opening"
-                role="status"
-            >
-                {(!failed).then(spinner)}
-                <span class="opening-text">{notice.text().to_owned()}</span>
+            <div class=kind class=("failed", told.is_error())>
+                {sign(&told)}
+                <span class=told.css_class()>{told.text().to_owned()}</span>
                 <button
+                    type="button"
                     aria-label=Words::CLOSE
-                    on:click=move |_| shelf.opening.set(Notice::default())
+                    on:click=move |_| notice.set(Notice::default())
                 >
                     "✕"
                 </button>
@@ -66,7 +63,7 @@ pub(super) fn OpeningNotice(shelf: AppState) -> impl IntoView {
         }
     };
     move || {
-        let notice = shelf.opening.get();
-        (!notice.is_empty()).then(|| shown(notice))
+        let told = notice.get();
+        (!told.is_empty()).then(|| shown(told))
     }
 }

@@ -1,6 +1,7 @@
 use serde_json::json;
 
 pub const UPDATE_BASE_URL: &str = "https://hondana-efk.pages.dev/desktop";
+pub const MENU_CHECK_EVENT: &str = "check-for-updates";
 pub const UPDATE_ENDPOINT: &str =
     "https://hondana-efk.pages.dev/desktop/latest.json";
 
@@ -14,7 +15,9 @@ pub enum UpdateError {
 impl core::fmt::Display for UpdateError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
-            Self::CheckFailed => "新しい版を確かめられませんでした",
+            Self::CheckFailed => {
+                "新しい版を確かめられませんでした。ネットにつながっているか確かめて、もう一度押してください"
+            },
             Self::NoUpdate => "新しい版はありません",
             Self::InstallFailed => {
                 "更新できませんでした。時間をおいてもう一度試してください"

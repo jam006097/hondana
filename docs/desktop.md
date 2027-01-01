@@ -29,7 +29,7 @@ cd crates/desktop && cargo tauri dev      # 起動
 - 初回だけ: `bash scripts/updater-keygen.sh` で署名の鍵を作る（秘密鍵は `~/.tauri/hondana-updater.key`、このMacの外に出さない）。できた `crates/desktop/updater.pub` をコミットする。
 - 新しい版を出す: `tauri.conf.json` の version を上げてコミット → `git tag v<版>` → `bash scripts/release-desktop.sh`（更新ファイル・dmg・SHA256SUMS ができる）→ Ki の確認を取って `bash scripts/deploy-updates.sh`。Apple の署名をする時は、先に `APPLE_SIGNING_IDENTITY` などを設定する（ADR-0019）。
 - 署名の鍵がないと `cargo tauri build` は止まる（更新ファイルの署名が要る設定のため）。版を作る時は `release-desktop.sh` を使う。
-- 入っているアプリは、起動時に新しい版を見つけると「更新して再起動」を出す。
+- 入っているアプリは、起動時に新しい版を見つけると「更新して再起動」を出す。設定の「最新バージョンを確認」か、メニューの「Help」からも確かめられる。
 
 ## Mac で確かめること（クラウドではできない）
 人の手が要るのは 3 と 7 のログインだけ。

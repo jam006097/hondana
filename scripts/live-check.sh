@@ -17,6 +17,9 @@ HONDANA_LIVE_CHECK_SIGNED_OUT=1 check signed-out
 sed 's/^live-check/ログインあり:/' "$work/signed-in"
 sed 's/^live-check/ログインなし:/' "$work/signed-out"
 failed=0
+for run in signed-in signed-out; do
+  grep -qx "live-check update ok" "$work/$run" || { echo "最新バージョンの確認に失敗しました。どのストアも記録しません"; exit 1; }
+done
 for store in $stores; do
   if grep -qx "live-check $store ok" "$work/signed-in" && grep -qx "live-check $store ok" "$work/signed-out"; then
     bash scripts/live-check-status.sh --record "$store"
@@ -24,4 +27,4 @@ for store in $stores; do
     failed=1
   fi
 done
-[ "$failed" -eq 0 ] || { echo "実物確認に失敗したストアがあります。直すまで完了と言わない"; exit 1; }
+[ "$failed" -eq 0 ] || { echo "実物確認に失敗した所があります。直すまで完了と言わない"; exit 1; }

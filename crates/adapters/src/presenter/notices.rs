@@ -24,6 +24,20 @@ pub fn import_message(
     }
 }
 
+pub fn import_notice(
+    store: Store,
+    count: usize,
+    samples: usize,
+    skipped: usize,
+) -> Notice {
+    let text = import_message(store, count, samples, skipped);
+    if skipped == 0 {
+        Notice::info(text)
+    } else {
+        Notice::guide(text)
+    }
+}
+
 pub fn empty_shelf_message(filtered: bool) -> &'static str {
     if filtered {
         "条件に合う本がありません。検索語や絞り込みを変えるか、「サンプルも表示」があれば押してください。"
@@ -36,6 +50,8 @@ pub fn empty_shelf_message(filtered: bool) -> &'static str {
 enum Tone {
     #[default]
     Info,
+    Guide,
+    Progress,
     Error,
 }
 
@@ -57,6 +73,20 @@ impl Notice {
         }
     }
 
+    pub fn guide(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            tone: Tone::Guide,
+        }
+    }
+
+    pub fn progress(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            tone: Tone::Progress,
+        }
+    }
+
     pub fn error(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -72,9 +102,26 @@ impl Notice {
         self.tone == Tone::Error
     }
 
+    pub fn is_progress(&self) -> bool {
+        self.tone == Tone::Progress
+    }
+
+    pub fn fades(&self) -> bool {
+        self.tone == Tone::Info && !self.is_empty()
+    }
+
+    pub fn mark(&self) -> &'static str {
+        match self.tone {
+            Tone::Info => "✓",
+            Tone::Guide => "→",
+            Tone::Progress => "",
+            Tone::Error => "!",
+        }
+    }
+
     pub fn css_class(&self) -> &'static str {
         match self.tone {
-            Tone::Info => "notice",
+            Tone::Info | Tone::Guide | Tone::Progress => "notice",
             Tone::Error => "notice notice-error",
         }
     }
@@ -93,6 +140,10 @@ pub struct UpdateNotice;
 
 impl UpdateNotice {
     pub const BUTTON: &'static str = "更新して再起動";
+    pub const CHECK_BUTTON: &'static str = "最新バージョンを確認";
+    pub const MENU_ITEM: &'static str = "最新バージョンを確認…";
+    pub const CHECKING: &'static str = "新しい版があるか確かめています…";
+    pub const LATEST: &'static str = "お使いの版が最新です";
     pub const INSTALLING: &'static str =
         "更新しています。終わるとアプリが再起動します…";
 
@@ -107,6 +158,15 @@ pub struct Refresh;
 impl Refresh {
     pub const BUTTON: &'static str = "一覧を更新";
 
+    pub fn notice(changes: &[(Store, StoreChange)], kept: &[Store]) -> Notice {
+        let text = Self::summary(changes, kept);
+        if kept.is_empty() {
+            Notice::info(text)
+        } else {
+            Notice::guide(text)
+        }
+    }
+
     pub fn summary(changes: &[(Store, StoreChange)], kept: &[Store]) -> String {
         let named: Vec<String> = changes
             .iter()
@@ -116,9 +176,7 @@ impl Refresh {
             })
             .collect();
         let done = if named.is_empty() {
-            String::from(
-                "一覧を更新しました。増えた本・なくなった本はありませんでした",
-            )
+            String::from("一覧を更新しました（本の増減はありません）")
         } else {
             format!("一覧を更新しました（{}）", named.join("、"))
         };

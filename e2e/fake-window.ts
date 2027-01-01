@@ -8,6 +8,8 @@ export type Handler = (args: Args) => unknown;
 export type Replies = Partial<Record<string, string | Handler>>;
 type WasmInit = (from: { module_or_path: ArrayBuffer }) => Promise<unknown>;
 
+type Listener = (event: { payload: string | null }) => void;
+
 export interface Timer {
   run: () => void;
   ms: number;
@@ -26,10 +28,13 @@ export interface FakeWindow {
   commands: string[];
   calls: Call[];
   replies: Replies;
+  heard: Map<string, Listener>;
 }
 
 const APP_URL = 'https://hondana.example/';
 const PAGE = '<!DOCTYPE html><html lang="ja"><head></head><body></body></html>';
+export const RUNNING_VERSION = '0.2.1';
+const ASK_VERSION = 'plugin:app|version';
 const LONG_WAIT_MS = 1000;
 
 export function neededFolder(name: string): string {
@@ -70,6 +75,9 @@ function recordScrolls(window: DOMWindow, scrolls: (string | number)[]): void {
 
 function invokeOn({ commands, calls, replies }: FakeWindow) {
   return async (command: string, args?: Args): Promise<unknown> => {
+    if (command === ASK_VERSION) {
+      return RUNNING_VERSION;
+    }
     commands.push(command);
     const given = { ...args } as Args;
     if (command !== 'check_for_update') {
@@ -78,6 +86,14 @@ function invokeOn({ commands, calls, replies }: FakeWindow) {
     const reply = replies[command];
     return (typeof reply === 'function' ? await reply(given) : reply) ?? null;
   };
+}
+
+function tauriOf(fake: FakeWindow) {
+  const listen = (name: string, listener: Listener) => {
+    fake.heard.set(name, listener);
+    return Promise.resolve();
+  };
+  return { core: { invoke: invokeOn(fake) }, event: { listen } };
 }
 
 export function fakeWindow(
@@ -90,10 +106,11 @@ export function fakeWindow(
     pretendToBeVisual: true,
   });
   const records = { timers: [], scrolls: [], commands: [], calls: [] };
-  const fake: FakeWindow = { window, replies, ...records };
+  const heard = new Map<string, Listener>();
+  const fake: FakeWindow = { window, replies, heard, ...records };
   holdLongTimers(window, fake.timers);
   recordScrolls(window, fake.scrolls);
-  Object.assign(window, { __TAURI__: { core: { invoke: invokeOn(fake) } } });
+  Object.assign(window, { __TAURI__: tauriOf(fake) });
   for (const [key, value] of Object.entries(storage)) {
     window.localStorage.setItem(key, value);
   }

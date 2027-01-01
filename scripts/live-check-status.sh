@@ -5,7 +5,7 @@ record="docs/live-check.txt"
 stores="kindle kobo honto"
 
 shared="bookmarklet/built/look.js crates/adapters/src/desktop/program.rs
-  crates/desktop/src/main.rs crates/desktop/src/live_check.rs crates/desktop/build.rs crates/desktop/capabilities/default.json
+  crates/desktop/src/main.rs crates/desktop/src/live_check.rs crates/desktop/src/menu.rs crates/desktop/src/login.rs crates/adapters/src/desktop/login.rs crates/adapters/src/desktop/update.rs crates/web/src/app/updates.rs crates/desktop/build.rs crates/desktop/capabilities/default.json
   crates/adapters/src/desktop.rs crates/adapters/src/desktop/reader.rs crates/adapters/src/desktop/wait.rs
   crates/adapters/src/import.rs crates/adapters/src/reading_place.rs crates/domain/src/holding.rs
   crates/web/src/desktop_bridge.rs crates/web/src/app/state.rs crates/web/src/app/cards.rs"
