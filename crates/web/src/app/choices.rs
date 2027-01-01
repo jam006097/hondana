@@ -1,5 +1,6 @@
 use hondana_adapters::presenter::{
-    BookCardModel, ShelfItemModel, recent_row, shelf_item_model,
+    BookCardModel, ShelfItemModel, choices_text, recent_row,
+    remembered_choices, shelf_item_model,
 };
 use hondana_application::{view_groups, view_shelf};
 use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
@@ -17,14 +18,25 @@ pub(super) struct Choices {
 }
 
 impl Choices {
-    pub(super) fn new() -> Self {
-        Self {
+    pub(super) fn new(app: AppState) -> Self {
+        let saved = app.remembered_view();
+        let (grouping, sort) = remembered_choices(saved.as_deref());
+        let choices = Self {
             search: RwSignal::new(String::new()),
-            sort: RwSignal::new(SortKey::default()),
+            sort: RwSignal::new(sort),
             store: RwSignal::new(None),
-            grouping: RwSignal::new(Grouping::default()),
+            grouping: RwSignal::new(grouping),
             show_samples: RwSignal::new(false),
-        }
+        };
+        choices.remember(app);
+        choices
+    }
+
+    fn remember(self, app: AppState) {
+        Effect::new(move |_| {
+            let text = choices_text(self.grouping.get(), self.sort.get());
+            app.remember_view(&text);
+        });
     }
 
     fn query(self) -> ViewQuery {

@@ -16,7 +16,7 @@ type Items = Memo<Vec<ShelfItemModel>>;
 
 #[component]
 pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
-    let choices = Choices::new();
+    let choices = Choices::new(shelf);
     let items = choices.items(shelf);
     let opened = OpenedSeries::new();
     let bundle = opened.among(items);

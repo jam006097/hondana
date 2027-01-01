@@ -27,3 +27,34 @@ pub fn grouping_from_value(value: &str) -> Grouping {
         _ => Grouping::Series,
     }
 }
+
+#[must_use]
+pub fn grouping_value(grouping: Grouping) -> &'static str {
+    match grouping {
+        Grouping::Series => "series",
+        Grouping::Author => "author",
+        Grouping::Separate => "none",
+    }
+}
+
+#[must_use]
+pub fn sort_value(sort: SortKey) -> &'static str {
+    match sort {
+        SortKey::Recent => "recent",
+        SortKey::Title => "title",
+        SortKey::Author => "author",
+    }
+}
+
+#[must_use]
+pub fn choices_text(grouping: Grouping, sort: SortKey) -> String {
+    format!("{},{}", grouping_value(grouping), sort_value(sort))
+}
+
+#[must_use]
+pub fn remembered_choices(stored: Option<&str>) -> (Grouping, SortKey) {
+    let mut parts = stored.unwrap_or_default().split(',');
+    let grouping = parts.next().map(grouping_from_value);
+    let sort = parts.next().map(sort_from_value);
+    (grouping.unwrap_or_default(), sort.unwrap_or_default())
+}

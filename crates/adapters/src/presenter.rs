@@ -9,7 +9,8 @@ mod wording;
 
 pub use crate::store_code::store_from_code as store_from_value;
 pub use choices::{
-    GROUPING_CHOICES, SORT_CHOICES, grouping_from_value, sort_from_value,
+    GROUPING_CHOICES, SORT_CHOICES, choices_text, grouping_from_value,
+    grouping_value, remembered_choices, sort_from_value, sort_value,
 };
 pub use help::{HelpText, HelpTopic};
 pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};

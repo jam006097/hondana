@@ -1,6 +1,7 @@
 use hondana_adapters::presenter::{
     GROUPING_CHOICES, HelpTopic, SORT_CHOICES, StoreFilterModel, Words,
-    grouping_from_value, samples_toggle_label, sort_from_value, store_filters,
+    grouping_from_value, grouping_value, samples_toggle_label, sort_from_value,
+    sort_value, store_filters,
 };
 use hondana_domain::Store;
 use leptos::ev;
@@ -128,6 +129,7 @@ fn GroupingMenu(choices: Choices) -> impl IntoView {
             <select
                 class="grouping"
                 aria-label=Words::GROUPING_LABEL
+                prop:value=move || grouping_value(choices.grouping.get())
                 on:change=choose
             >
                 {options(GROUPING_CHOICES)}
@@ -144,7 +146,12 @@ fn SortMenu(choices: Choices) -> impl IntoView {
     };
     view! {
         <span class="menu">
-            <select class="sort" aria-label=Words::SORT_LABEL on:change=choose>
+            <select
+                class="sort"
+                aria-label=Words::SORT_LABEL
+                prop:value=move || sort_value(choices.sort.get())
+                on:change=choose
+            >
                 {options(SORT_CHOICES)}
             </select>
         </span>

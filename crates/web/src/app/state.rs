@@ -62,6 +62,14 @@ impl AppState {
         self.repo.with_value(|r| r.load().unwrap_or_default())
     }
 
+    pub(super) fn remembered_view(self) -> Option<String> {
+        self.repo.with_value(BrowserRepository::remembered_view)
+    }
+
+    pub(super) fn remember_view(self, choices: &str) {
+        let _kept = self.repo.with_value(|r| r.remember_view(choices));
+    }
+
     pub(super) fn has_books(self) -> bool {
         self.revision.track();
         !self.library().stores().is_empty()

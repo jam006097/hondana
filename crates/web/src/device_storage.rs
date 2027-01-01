@@ -9,6 +9,7 @@ use web_sys::Storage;
 
 const LIBRARY_KEY: &str = "hondana.library.v1";
 const PERSIST_KEY: &str = "hondana.persist";
+const VIEW_KEY: &str = "hondana.view.v1";
 
 fn device_storage() -> Option<Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -32,6 +33,12 @@ fn write(key: &str, value: &str) -> Result<(), RepositoryError> {
 
 fn forget(key: &str) -> Result<(), RepositoryError> {
     on_storage(|storage| storage.remove_item(key))
+}
+
+fn forget_on_device() -> Result<(), RepositoryError> {
+    forget(LIBRARY_KEY)?;
+    forget(VIEW_KEY)?;
+    write(PERSIST_KEY, PERSIST_OFF)
 }
 
 #[derive(Debug)]
@@ -58,16 +65,30 @@ impl BrowserRepository {
         self.persist
     }
 
+    pub fn remembered_view(&self) -> Option<String> {
+        self.persist.then(|| read(VIEW_KEY)).flatten()
+    }
+
+    pub fn remember_view(&self, choices: &str) -> Result<(), RepositoryError> {
+        if self.persist {
+            write(VIEW_KEY, choices)?;
+        }
+        Ok(())
+    }
+
     pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
         if on {
-            write(LIBRARY_KEY, &library_to_json(&self.memory.load()?))?;
-            write(PERSIST_KEY, PERSIST_ON)?;
+            self.keep_on_device()?;
         } else {
-            forget(LIBRARY_KEY)?;
-            write(PERSIST_KEY, PERSIST_OFF)?;
+            forget_on_device()?;
         }
         self.persist = on;
         Ok(())
+    }
+
+    fn keep_on_device(&self) -> Result<(), RepositoryError> {
+        write(LIBRARY_KEY, &library_to_json(&self.memory.load()?))?;
+        write(PERSIST_KEY, PERSIST_ON)
     }
 }
 
