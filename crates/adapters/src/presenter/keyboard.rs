@@ -24,6 +24,7 @@ impl Focus {
 pub struct Keys<'a> {
     pub key: &'a str,
     pub command: bool,
+    pub held: bool,
     pub composing: bool,
 }
 
@@ -68,6 +69,7 @@ fn step_of(key: &str) -> Option<Step> {
 #[must_use]
 pub fn may_act(keys: Keys<'_>) -> bool {
     !keys.composing
+        && !keys.held
         && if keys.command {
             keys.key.eq_ignore_ascii_case("f")
         } else {
@@ -81,22 +83,26 @@ pub fn key_action(
     focus: Focus,
     tiles: &[Tile],
 ) -> Option<KeyAction> {
-    if keys.composing {
+    if !may_act(keys) {
         return None;
     }
     if keys.command {
-        return keys
-            .key
-            .eq_ignore_ascii_case("f")
-            .then_some(KeyAction::FindBooks);
+        return Some(KeyAction::FindBooks);
     }
     let step = step_of(keys.key)?;
     let chosen = match focus {
         Focus::Typing | Focus::Control => None,
-        Focus::Free => (!tiles.is_empty()).then_some(0),
+        Focus::Free => first_on_screen(tiles),
         Focus::Tile(from) => next_tile(step, from, tiles),
     };
     chosen.map(KeyAction::Choose)
+}
+
+fn first_on_screen(tiles: &[Tile]) -> Option<usize> {
+    tiles
+        .iter()
+        .position(|tile| tile.top + tile.height > 0.0)
+        .or_else(|| tiles.len().checked_sub(1))
 }
 
 fn next_tile(step: Step, from: usize, tiles: &[Tile]) -> Option<usize> {

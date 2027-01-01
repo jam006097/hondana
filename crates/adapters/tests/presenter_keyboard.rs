@@ -28,6 +28,7 @@ fn pressed(key: &str) -> Keys<'_> {
     Keys {
         key,
         command: false,
+        held: false,
         composing: false,
     }
 }
@@ -41,6 +42,7 @@ fn command_f_finds_books_from_anywhere() {
     let keys = Keys {
         key: "f",
         command: true,
+        held: false,
         composing: false,
     };
     for focus in [Focus::Typing, Focus::Control, Focus::Free, Focus::Tile(2)] {
@@ -61,12 +63,14 @@ fn other_command_keys_are_left_alone() {
     let keys = Keys {
         key: "ArrowDown",
         command: true,
+        held: false,
         composing: false,
     };
     assert_eq!(key_action(keys, Focus::Tile(0), &grid(6)), None);
     let letter = Keys {
         key: "g",
         command: true,
+        held: false,
         composing: false,
     };
     assert_eq!(key_action(letter, Focus::Free, &grid(6)), None);
@@ -77,12 +81,14 @@ fn nothing_is_taken_while_japanese_is_converted() {
     let keys = Keys {
         key: "f",
         command: true,
+        held: false,
         composing: true,
     };
     assert_eq!(key_action(keys, Focus::Typing, &grid(6)), None);
     let arrow = Keys {
         key: "ArrowDown",
         command: false,
+        held: false,
         composing: true,
     };
     assert_eq!(key_action(arrow, Focus::Free, &grid(6)), None);
@@ -177,6 +183,7 @@ fn only_arrows_and_command_f_may_act() {
     let key = |key, command, composing| Keys {
         key,
         command,
+        held: false,
         composing,
     };
     assert!(may_act(key("ArrowUp", false, false)));
@@ -225,4 +232,51 @@ fn a_tile_half_a_tile_lower_is_still_in_the_same_row() {
     let tiles = vec![tile(0.0, 300.0, 280.0), tile(150.0, 440.0, 280.0)];
     assert_eq!(moved("ArrowDown", 0, &tiles), None);
     assert_eq!(moved("ArrowUp", 1, &tiles), None);
+}
+
+#[test]
+fn keys_held_with_control_option_or_shift_are_left_alone() {
+    let held = |key, command| Keys {
+        key,
+        command,
+        held: true,
+        composing: false,
+    };
+    assert!(!may_act(held("f", true)));
+    assert!(!may_act(held("f", false)));
+    assert!(!may_act(held("ArrowDown", false)));
+    assert_eq!(
+        key_action(held("ArrowDown", false), Focus::Tile(0), &grid(6)),
+        None
+    );
+}
+
+#[test]
+fn an_arrow_with_nothing_chosen_chooses_the_first_tile_on_screen() {
+    let mut tiles = grid(9);
+    for tile in &mut tiles {
+        tile.top -= 450.0;
+    }
+    let action = key_action(pressed("ArrowDown"), Focus::Free, &tiles);
+    assert_eq!(action, Some(KeyAction::Choose(3)));
+}
+
+#[test]
+fn an_arrow_below_the_last_tile_chooses_the_last_tile() {
+    let mut tiles = grid(4);
+    for tile in &mut tiles {
+        tile.top -= 2000.0;
+    }
+    let action = key_action(pressed("ArrowDown"), Focus::Free, &tiles);
+    assert_eq!(action, Some(KeyAction::Choose(3)));
+}
+
+#[test]
+fn a_tile_ending_at_the_top_edge_is_off_screen() {
+    let mut tiles = grid(6);
+    for tile in &mut tiles {
+        tile.top -= 280.0;
+    }
+    let action = key_action(pressed("ArrowDown"), Focus::Free, &tiles);
+    assert_eq!(action, Some(KeyAction::Choose(3)));
 }

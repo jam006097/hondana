@@ -186,6 +186,11 @@ fn bundle_count_label(bundle: &Bundle) -> String {
     }
 }
 
+fn spoken_bundle(name: &str, summary: &str, missing: Option<&str>) -> String {
+    let gap = missing.map_or_else(String::new, |text| format!("、{text}"));
+    format!("{name}、{summary}{gap}。{SEE_SERIES}")
+}
+
 fn bundle_model(
     bundle: &Bundle,
     authors: String,
@@ -210,7 +215,7 @@ fn bundle_model(
             .map(|url| url.as_str().to_owned())
             .collect(),
         cards: bundle.entries().iter().map(card_model).collect(),
-        spoken: format!("{}、{summary}。{SEE_SERIES}", bundle.name()),
+        spoken: spoken_bundle(bundle.name(), &summary, missing.as_deref()),
         missing,
     })
 }

@@ -37,15 +37,23 @@ async function fullShelf(): Promise<App> {
 test('each cover says which book it opens', async () => {
   const app = await fullShelf();
   await app.choose('select.grouping', 'none');
-  const names = app.all('.shelf a.open-cover').map(nameOf);
-  assert.equal(names.length, 3);
-  assert.ok(
-    names.some((name) => name.includes('架空の旅（１）')),
-    names[0],
-  );
-  assert.ok(names.some((name) => name.includes('40%')));
-  assert.ok(names.every((name) => name.includes('開く')));
-  assert.equal(new Set(names).size, names.length);
+  const covers = app.all('.shelf a.open-cover');
+  assert.equal(covers.length, 3);
+  for (const cover of covers) {
+    const title = cover.closest('.book')?.querySelector('.title');
+    const name = nameOf(cover);
+    assert.ok(name.startsWith(`${title?.textContent ?? '?'}、`), name);
+    assert.match(name, /で開く$/);
+  }
+  const progress = app.all('.shelf a.open-cover').map(nameOf);
+  assert.ok(progress.some((name) => name.includes('40%まで読んだ')));
+});
+
+test('a cover keeps a short hint when the pointer rests on it', async () => {
+  const app = await fullShelf();
+  await app.choose('select.grouping', 'none');
+  const hints = app.attributes('.shelf a.open-cover', 'title');
+  assert.ok(hints.includes('架空の一冊をKindleで開く'), hints.join());
 });
 
 test('each store button says which book and store it opens', async () => {

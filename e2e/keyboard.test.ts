@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { kindleBook, listOf } from './books.ts';
+import { kindleBook, listOf, recentListOf } from './books.ts';
 import type { App } from './harness.ts';
 import { openApp } from './harness.ts';
 import { declarationOf } from './style-rules.ts';
 
-const TILES = '.shelf a.open-cover, .shelf .bundle-open';
+const TILES =
+  '.recent-row a.open-cover, .shelf a.open-cover, .shelf .bundle-open';
 const COLUMNS = 3;
 const SEARCH = 'input[type="search"]';
 
@@ -25,6 +26,7 @@ const SERIES = listOf('kindle', [
 interface Keys {
   meta?: boolean;
   ctrl?: boolean;
+  shift?: boolean;
   composing?: boolean;
 }
 
@@ -58,6 +60,7 @@ async function press(app: App, key: string, keys: Keys = {}) {
     cancelable: true,
     metaKey: keys.meta ?? false,
     ctrlKey: keys.ctrl ?? false,
+    shiftKey: keys.shift ?? false,
     isComposing: keys.composing ?? false,
   });
   target.dispatchEvent(event);
@@ -76,10 +79,28 @@ test('command F moves to the search field', async () => {
   assert.equal(app.document.activeElement, app.one(SEARCH));
 });
 
-test('control F also moves to the search field', async () => {
+test('control F in the search field keeps moving the cursor', async () => {
   const app = await shelfOf(SIX_BOOKS);
-  await press(app, 'F', { ctrl: true });
-  assert.equal(app.document.activeElement, app.one(SEARCH));
+  app.one(SEARCH).focus();
+  assert.equal(await press(app, 'f', { ctrl: true }), false);
+  assert.equal(await press(app, 'f', { meta: true, ctrl: true }), false);
+});
+
+test('shift with an arrow is left alone', async () => {
+  const app = await shelfOf(SIX_BOOKS);
+  assert.equal(await press(app, 'ArrowDown', { shift: true }), false);
+  assert.equal(chosenTitle(app), undefined);
+});
+
+test('the recently opened row is reached first', async () => {
+  const app = await openApp();
+  const books = [1, 2].map((n) => kindleBook(n, `架空の近作${String(n)}`));
+  await app.collect('kindle', recentListOf('kindle', books));
+  layOutInGrid(app);
+  await press(app, 'ArrowDown');
+  const chosen = app.document.activeElement;
+  assert.ok(chosen?.closest('.recent-row'), chosen?.outerHTML);
+  assert.equal(chosenTitle(app), '架空の近作1');
 });
 
 test('command F inside a series goes back to the shelf first', async () => {

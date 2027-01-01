@@ -11,7 +11,8 @@ use web_sys::{
 
 use super::series::OpenedSeries;
 
-const TILES: &str = ".shelf a.open-cover, .shelf .bundle-open";
+const TILES: &str =
+    ".recent-row a.open-cover, .shelf a.open-cover, .shelf .bundle-open";
 const SEARCH: &str = "input[type=\"search\"]";
 
 fn shown(element: &Element) -> bool {
@@ -87,7 +88,8 @@ fn act(event: &KeyboardEvent, opened: OpenedSeries) {
     let key = event.key();
     let keys = Keys {
         key: &key,
-        command: event.meta_key() || event.ctrl_key(),
+        command: event.meta_key(),
+        held: event.ctrl_key() || event.alt_key() || event.shift_key(),
         composing: event.is_composing(),
     };
     if !may_act(keys) {

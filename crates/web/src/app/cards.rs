@@ -19,10 +19,12 @@ pub(super) fn StoreLink(
     shelf: AppState,
     link: LinkModel,
     class: &'static str,
+    #[prop(optional)] spoken: Option<String>,
     children: Children,
 ) -> impl IntoView {
     let href = link.href.clone();
     let label = link.label.clone();
+    let name = spoken.unwrap_or_else(|| label.clone());
     let open_in_app = move |event: ev::MouseEvent| {
         event.prevent_default();
         open_book(shelf, link.store, link.href.clone(), link.item_id.clone());
@@ -31,8 +33,8 @@ pub(super) fn StoreLink(
         <a
             class=class
             href=href
-            title=label.clone()
-            aria-label=label
+            title=label
+            aria-label=name
             target="_blank"
             rel="noopener noreferrer"
             on:click=open_in_app
@@ -85,13 +87,9 @@ fn picture(shelf: AppState, card: &BookCardModel) -> AnyView {
         {mark("sample-mark", card.sample_mark.map(str::to_owned))}
     };
     let spoken = card.spoken.clone();
-    let cover_link = card.links.first().cloned().map(|link| LinkModel {
-        label: spoken,
-        ..link
-    });
-    match cover_link {
+    match card.links.first().cloned() {
         Some(link) => view! {
-            <StoreLink shelf=shelf link=link class="open-cover">
+            <StoreLink shelf=shelf link=link class="open-cover" spoken=spoken>
                 {picture}
             </StoreLink>
         }

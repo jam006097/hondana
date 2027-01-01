@@ -456,3 +456,14 @@ fn a_card_is_spoken_with_its_authors_and_progress() {
         "テストの架空読本、Kasora Name、山田 太郎、42%まで読んだ。Kindleで開く"
     );
 }
+
+#[test]
+fn a_series_with_gaps_says_which_volumes_are_missing() {
+    let library = shelf(["1", "2", "4"].map(|n| {
+        kindle(&format!("B{n}"), &format!("架空の冒険 {n}")).authors(&["山田"])
+    }))
+    .unwrap();
+    let items = items_by(&library, hondana_domain::Grouping::Series);
+    let spoken = &bundle_in(&items).spoken;
+    assert!(spoken.contains("3巻が抜けています"), "{spoken}");
+}
