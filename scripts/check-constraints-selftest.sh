@@ -27,6 +27,7 @@ expect_from() {
   rm -rf "$work.case"
 }
 
+expect "配布ページでメールアドレスを集める" "人の個人情報（メールアドレスなど）を集めない" "perl -pi -e 's#</body>#<p>お知らせがほしい方はメールアドレスを書いてください</p></body>#' site-draft/index.html"
 expect "コメント" "コメントは禁止" "echo '// note' >> crates/domain/src/text.rs"
 expect "lintを黙らせる" "lint を黙らせない" "echo '#[allow(dead_code)] fn f() {}' >> crates/domain/src/text.rs"
 expect "通信のクレート" "通信・解析のクレート" "echo 'reqwest = \"0.12\"' >> crates/adapters/Cargo.toml"
