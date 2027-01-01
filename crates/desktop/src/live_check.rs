@@ -15,7 +15,7 @@ use hondana_domain::Store;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::checking::{
-    MENU_CHECK, UNREACHABLE_CHECK, UPDATE_CHECK, checking, starts_signed_out,
+    UNREACHABLE_CHECK, UPDATE_CHECK, checking, starts_signed_out,
 };
 use crate::login::{self, looking_window_label};
 use crate::store_pages::store_window;
@@ -25,6 +25,7 @@ use screen::{
     wait_until_shown,
 };
 
+const MENU_CHECK: &str = "HONDANA_PRESS_MENU";
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
 const VERSION_ROW: &str = ".setting-row.version";
 const VERSION_BUTTON: &str = ".setting-row.version button";

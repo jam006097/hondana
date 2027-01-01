@@ -40,6 +40,7 @@ selftest() { group selftest "bash scripts/check-constraints-selftest.sh"; }
 rust() {
   group rust "cargo clippy --workspace --all-targets -- -D warnings" \
     "cargo clippy -p hondana-web --target wasm32-unknown-unknown -- -D warnings" \
+    "cargo clippy --release -p hondana-desktop --all-targets -- -D warnings" \
     "cargo test --workspace --quiet" "bash scripts/coverage.sh"
 }
 supplies() { group supplies "bash scripts/licenses.sh --check" "cargo-audit audit --quiet"; }

@@ -124,7 +124,8 @@ env_reads=$(grep -rnE 'env::var' crates/desktop/src | grep -vE '/live_check(\.rs
 grep -qx 'warnings = { level = "deny", priority = -1 }' Cargo.toml || report "静的解析の警告はエラーとして扱う（Cargo.toml の warnings = deny を外さない）"
 unlinted=$(for f in crates/*/Cargo.toml; do grep -qx 'workspace = true' <<<"$(grep -A1 '^\[lints\]' "$f")" || echo "$f"; done)
 [ -z "$unlinted" ] || report "どの部品も workspace の lint を使う: $unlinted"
-[ "$(grep -c -- '-- -D warnings' scripts/verify.sh)" -eq 2 ] || report "静的解析の警告はエラーとして扱う（verify.sh の -D warnings を外さない）"
+[ "$(grep -c -- '-- -D warnings' scripts/verify.sh)" -eq 3 ] || report "静的解析の警告はエラーとして扱う（verify.sh の -D warnings を外さない）"
+grep -qE '^[^#]*cargo clippy --release -p hondana-desktop' scripts/verify.sh || report "配布用の設定でもデスクトップ版を検査する（verify.sh の cargo clippy --release。開発版でしか使わない物が配布用のビルドを止める）"
 grep -q -- '--max-warnings 0' scripts/typescript.sh || report "静的解析の警告はエラーとして扱う（typescript.sh の --max-warnings 0 を外さない）"
 grep -q -- 'shellcheck --severity=warning' scripts/shell-lint.sh && grep -q 'shell-lint.sh' scripts/verify.sh || report "静的解析の警告はエラーとして扱う（シェルの検査を外さない）"
 renamed_crates=$(grep -rnE 'package *= *"hondana' Cargo.toml crates/*/Cargo.toml || true)
