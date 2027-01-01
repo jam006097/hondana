@@ -1,5 +1,8 @@
 export type SignedIn = 'in' | 'out';
-export type Reply = { json: unknown } | { html: string } | { to: string };
+export type Reply =
+  | { json: unknown; lasting?: true }
+  | { html: string; lasting?: true }
+  | { to: string };
 
 export interface Ask {
   method: string;
@@ -46,6 +49,9 @@ function pageOf<T>(pages: [T, T], asked: string | null): T | null {
 }
 
 const json = (value: unknown): Reply | null => (value ? { json: value } : null);
+
+const LATER_BOOK = { asin: 'B000000003', title: '架空の本 う' };
+let kindleListsRead = 0;
 
 const kindlePages: [object, object] = [
   {
@@ -94,19 +100,39 @@ function asks({ searchParams }: URL, wanted: Record<string, string>): boolean {
 function koboList({ url }: Ask): Reply | null {
   const wanted = { sort: '2', pc: '100', pv: '0' };
   const asked = url.searchParams.get('pn');
-  return asks(url, wanted) ? json(pageOf(koboPages, asked)) : null;
+  return asks(url, wanted) ? lasting(json(pageOf(koboPages, asked))) : null;
 }
 
 function hontoShelf({ url }: Ask): Reply | null {
   const asked = url.searchParams.get('pgno');
   const list = { icl: '2', dsptp: '2', dspno: '50' };
-  return !url.search || asks(url, list) ? pageOf(hontoPages, asked) : null;
+  const listed = !url.search || asks(url, list);
+  return listed ? lasting(pageOf(hontoPages, asked)) : null;
+}
+
+function kindleLastPage(): object {
+  const [, last] = kindlePages;
+  kindleListsRead += 1;
+  if (kindleListsRead === 1) return last;
+  return { itemsList: [...kindleItems(last), LATER_BOOK] };
+}
+
+function kindleItems(page: object): object[] {
+  return 'itemsList' in page && Array.isArray(page.itemsList)
+    ? (page.itemsList as object[])
+    : [];
 }
 
 function kindleList({ url }: Ask): Reply | null {
   const wanted = { libraryType: 'BOOKS', sortType: 'recency', querySize: '50' };
+  if (!asks(url, wanted)) return null;
   const asked = url.searchParams.get('paginationToken');
-  return asks(url, wanted) ? json(pageOf(kindlePages, asked)) : null;
+  const page = asked === '2' ? kindleLastPage() : pageOf(kindlePages, asked);
+  return lasting(json(page));
+}
+
+function lasting(reply: Reply | null): Reply | null {
+  return reply && !('to' in reply) ? { ...reply, lasting: true } : reply;
 }
 
 function koboReader({ body }: Ask): Reply | null {

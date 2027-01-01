@@ -155,8 +155,12 @@ impl UpdateNotice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Refresh;
 
+const NO_CHANGE: &str = "増減なし";
+
 impl Refresh {
     pub const BUTTON: &'static str = "一覧を更新";
+    pub const DONE: &'static str = "一覧を更新しました";
+    pub const STOPPED: &'static str = "で止まりました";
 
     pub fn notice(changes: &[(Store, StoreChange)], kept: &[Store]) -> Notice {
         let text = Self::summary(changes, kept);
@@ -170,15 +174,16 @@ impl Refresh {
     pub fn summary(changes: &[(Store, StoreChange)], kept: &[Store]) -> String {
         let named: Vec<String> = changes
             .iter()
-            .filter_map(|(store, change)| {
-                let text = change_text(*change)?;
-                Some(format!("{} {text}", store.label()))
+            .map(|(store, change)| {
+                let text = change_text(*change);
+                let told = text.as_deref().unwrap_or(NO_CHANGE);
+                format!("{} {told}", store.label())
             })
             .collect();
         let done = if named.is_empty() {
-            String::from("一覧を更新しました（本の増減はありません）")
+            format!("{}（本の増減はありません）", Self::DONE)
         } else {
-            format!("一覧を更新しました（{}）", named.join("、"))
+            format!("{}（{}）", Self::DONE, named.join("、"))
         };
         [done, kept_text(kept)].concat()
     }
@@ -188,7 +193,7 @@ impl Refresh {
         reason: &str,
         done: &[(Store, StoreChange)],
     ) -> String {
-        let stopped = format!("{}で止まりました。{reason}", store.label());
+        let stopped = format!("{}{}。{reason}", store.label(), Self::STOPPED);
         if done.is_empty() {
             return stopped;
         }

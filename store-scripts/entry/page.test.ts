@@ -143,3 +143,12 @@ test('an error is told in its own words', () => {
   assert.equal(errorText(new Error('HTTP 500')), 'HTTP 500');
   assert.equal(errorText('止まった'), '止まった');
 });
+
+test('no request takes a reply the browser kept', async () => {
+  const asked = inBrowser({ ok: true, status: 200, body: '{"a":1}' });
+  const page = browserPage();
+  await page.fetchJson('/list');
+  await page.fetchPage('/my/shelf.html');
+  const caches = asked.map(([, init]) => init?.cache);
+  assert.deepEqual(caches, ['no-store', 'no-store']);
+});

@@ -72,7 +72,7 @@
     }
   }
   function ask(path, init) {
-    return reached(() => window.fetch(path, init));
+    return reached(() => window.fetch(path, { ...init, cache: "no-store" }));
   }
   function textOf2(response) {
     return reached(() => response.text());

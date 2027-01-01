@@ -10,7 +10,12 @@ import { STORE_HOSTS, storeReply } from './store-replies.ts';
 
 const [, , folder = '', state = ''] = process.argv;
 
+const KEEP_FOR_AN_HOUR = 'private, max-age=3600';
+
 function send(response: ServerResponse, reply: Reply): void {
+  if ('lasting' in reply) {
+    response.setHeader('cache-control', KEEP_FOR_AN_HOUR);
+  }
   if ('to' in reply) {
     response.writeHead(302, { location: reply.to }).end();
   } else if ('json' in reply) {

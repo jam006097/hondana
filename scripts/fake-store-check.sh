@@ -38,7 +38,7 @@ uses_app() {
   for _ in $(seq 100); do ! grep -q '^port ' "$place/asked" || break; sleep 0.1; done
   port=$(sed -n 's/^port //p' "$place/asked")
   [ -n "$port" ] || { echo "にせのストアが始まりません"; return 1; }
-  local settings=(HOME="$place/home" HONDANA_LIVE_CHECK="$store" HTTPS_PROXY="http://127.0.0.1:$port")
+  local settings=(HOME="$place/home" HONDANA_LIVE_CHECK="$store" HONDANA_LIVE_CHECK_GROWS=1 HTTPS_PROXY="http://127.0.0.1:$port")
   settings+=(https_proxy="http://127.0.0.1:$port" http_proxy="http://127.0.0.1:$port")
   [ "$state" = "in" ] || settings+=(HONDANA_LIVE_CHECK_SIGNED_OUT=1)
   [ "$start" = "reached" ] || settings+=(HONDANA_LIVE_CHECK_UNREACHABLE=1)

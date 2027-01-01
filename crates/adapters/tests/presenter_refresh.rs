@@ -9,18 +9,18 @@ fn the_refresh_button_says_what_it_does() {
 }
 
 #[test]
-fn a_refresh_with_no_books_added_or_gone_claims_only_that() {
+fn a_refresh_with_no_books_added_or_gone_names_each_store_it_read() {
     assert_eq!(
         Refresh::summary(
             &[(Store::Kindle, NOTHING), (Store::Kobo, NOTHING)],
             &[]
         ),
-        "一覧を更新しました（本の増減はありません）"
+        "一覧を更新しました（Kindle 増減なし、楽天Kobo 増減なし）"
     );
 }
 
 #[test]
-fn a_refresh_names_only_the_stores_that_changed() {
+fn a_refresh_names_every_store_it_read() {
     let summary = Refresh::summary(
         &[
             (Store::Kindle, StoreChange { added: 2, gone: 1 }),
@@ -31,7 +31,7 @@ fn a_refresh_names_only_the_stores_that_changed() {
     );
     assert_eq!(
         summary,
-        "一覧を更新しました（Kindle 新しく2冊・なくなった1冊、honto 新しく1冊）"
+        "一覧を更新しました（Kindle 新しく2冊・なくなった1冊、楽天Kobo 増減なし、honto 新しく1冊）"
     );
 }
 

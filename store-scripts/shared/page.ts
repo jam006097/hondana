@@ -41,7 +41,7 @@ async function reached<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export function ask(path: string, init?: RequestInit): Promise<Response> {
-  return reached(() => window.fetch(path, init));
+  return reached(() => window.fetch(path, { ...init, cache: 'no-store' }));
 }
 
 export function textOf(response: Response): Promise<string> {

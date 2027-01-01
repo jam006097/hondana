@@ -9,9 +9,9 @@ use hondana_adapters::desktop::{
     store_code, store_window_label,
 };
 use hondana_adapters::presenter::{
-    LoginState, Notice, StoreWindow, UpdateNotice,
+    LoginState, Notice, Refresh, StoreWindow, UpdateNotice,
 };
-use hondana_domain::Store;
+use hondana_domain::{Store, StoreChange};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::checking::{
@@ -26,6 +26,9 @@ use screen::{
 };
 
 const MENU_CHECK: &str = "HONDANA_PRESS_MENU";
+const GROWING_KINDLE: &str = "HONDANA_LIVE_CHECK_GROWS";
+const REFRESH_BUTTON: &str = "button.refresh-list";
+const REFRESHED: [&str; 2] = [Refresh::DONE, Refresh::STOPPED];
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
 const VERSION_ROW: &str = ".setting-row.version";
 const VERSION_BUTTON: &str = ".setting-row.version button";
@@ -191,8 +194,37 @@ async fn reads_the_shelf(app: &AppHandle, store: Store) -> Result<(), String> {
     check_login_state(app, store, LoginState::SignedIn).await
 }
 
-async fn reads_and_opens(app: &AppHandle, store: Store) -> Result<(), String> {
+fn refresh_went_right(store: Store, told: &str) -> bool {
+    if store == Store::Kindle && checking(GROWING_KINDLE) {
+        let one_more = StoreChange { added: 1, gone: 0 };
+        return told.contains(&Refresh::summary(&[(store, one_more)], &[]));
+    }
+    let named = format!("{} ", store.label());
+    told.contains(Refresh::DONE) && told.contains(&named)
+}
+
+async fn refreshes_the_shelf(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
+    press(app, REFRESH_BUTTON)?;
+    let told = screen::wait_for_toast(app, &REFRESHED).await?;
+    report(&format!("{} refresh {told}", store_code(store)));
+    refresh_went_right(store, &told)
+        .then_some(())
+        .ok_or_else(|| format!("the refresh left out {}", store_code(store)))
+}
+
+async fn reads_and_refreshes(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
     reads_the_shelf(app, store).await?;
+    refreshes_the_shelf(app, store).await
+}
+
+async fn reads_and_opens(app: &AppHandle, store: Store) -> Result<(), String> {
+    reads_and_refreshes(app, store).await?;
     opens_a_book(app, store).await?;
     opens_again_after_closing(app, store).await?;
     if store == Store::Kindle && !checking(UNREACHABLE_CHECK) {

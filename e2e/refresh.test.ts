@@ -22,7 +22,7 @@ const KOBO_WITH_NEWS = listOf('kobo', [
   book('abc123', '架空の漫画'),
   book('new999', '架空の続き'),
 ]);
-const NOTHING_NEW = '一覧を更新しました（本の増減はありません）';
+const NOTHING_NEW = '一覧を更新しました（Kindle 増減なし）';
 
 const numbered = (...order: number[]) =>
   recentListOf(
@@ -65,7 +65,7 @@ test('refreshing reads every store and says what changed', async () => {
   ]);
   const shown = ['架空の新刊', '架空の本', '架空の漫画'];
   assert.deepEqual(app.titles().sort(), shown.sort());
-  const news = '一覧を更新しました（Kindle 新しく1冊）';
+  const news = '一覧を更新しました（Kindle 新しく1冊、楽天Kobo 増減なし）';
   assert.equal(app.text('.notice'), news);
 });
 
@@ -164,4 +164,48 @@ test('a refresh begun before opening does not undo it', async () => {
   await app.settle();
   assert.equal(app.text('.notice'), NOTHING_NEW);
   assert.deepEqual(app.titles(), ['本3', '本1', '本2']);
+});
+
+const TRIP_AUTHORS = ['山田'];
+const tripVolume = (n: number) =>
+  kindleBook(n, `架空の旅（${String(n)}）`, { authors: TRIP_AUTHORS });
+const TRIP_KOBO = listOf('kobo', [
+  book('k3', '架空の旅（３）', { authors: '山田' }),
+]);
+
+async function tripShelfRefreshedWith(newer: string) {
+  const first = await openApp();
+  await first.collect('kindle', recentListOf('kindle', [tripVolume(1)]));
+  await first.collect('kobo', TRIP_KOBO);
+  const app = await reopened(first, {
+    collect_from_store: ({ store }) => (store === 'kindle' ? newer : TRIP_KOBO),
+  });
+  await app.refreshList();
+  return app;
+}
+
+test('a series opened after a refresh has the new Kindle volume', async () => {
+  const newer = recentListOf('kindle', [tripVolume(2), tripVolume(1)]);
+  const app = await tripShelfRefreshedWith(newer);
+  assert.match(app.text('.notice'), /Kindle 新しく1冊、楽天Kobo 増減なし/);
+  await app.click('.bundle-open');
+  const inside = app.texts('.series .book .title').sort();
+  const expected = ['架空の旅（1）', '架空の旅（2）', '架空の旅（３）'];
+  assert.deepEqual(inside, expected.sort());
+});
+
+test('a series opened before Kindle answers fills in', async () => {
+  const first = await openApp();
+  const first2 = [tripVolume(1), tripVolume(3)];
+  await first.collect('kindle', recentListOf('kindle', first2));
+  const answer = Promise.withResolvers<string>();
+  const app = await reopened(first, {
+    collect_from_store: () => answer.promise,
+  });
+  await app.click(REFRESH);
+  await app.click('.bundle-open');
+  answer.resolve(recentListOf('kindle', [tripVolume(2), ...first2]));
+  await app.settle();
+  const inside = app.texts('.series .book .title').sort();
+  assert.deepEqual(inside, ['架空の旅（1）', '架空の旅（2）', '架空の旅（3）']);
 });
