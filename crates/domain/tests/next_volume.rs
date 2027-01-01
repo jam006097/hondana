@@ -48,12 +48,6 @@ fn a_volume_read_only_partway_is_continued_first() {
 }
 
 #[test]
-fn a_volume_read_almost_to_the_end_counts_as_finished() {
-    let bundle = series([volume(2).recent(0).percent(95), volume(3)]);
-    assert_eq!(next_volume(&bundle), Some((3, false)));
-}
-
-#[test]
 fn a_gap_skips_to_the_next_volume_owned() {
     let bundle = series([volume(2).recent(0), volume(5), volume(4)]);
     assert_eq!(next_volume(&bundle), Some((4, false)));
@@ -88,7 +82,7 @@ fn a_last_opened_book_without_a_number_offers_nothing() {
 }
 
 #[test]
-fn a_volume_read_to_ninety_percent_counts_as_finished() {
+fn a_volume_read_to_ninety_percent_or_more_counts_as_finished() {
     let bundle = series([volume(2).recent(0).percent(90), volume(3)]);
     assert_eq!(next_volume(&bundle), Some((3, false)));
     let short = series([volume(2).recent(0).percent(89), volume(3)]);
