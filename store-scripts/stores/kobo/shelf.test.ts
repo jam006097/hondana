@@ -79,6 +79,17 @@ test('a list without a count is no whole shelf', async () => {
   }
 });
 
+test('a page with only one of its two counts is no whole shelf', async () => {
+  const next = listOf([{ ...FULL_BOOK, productId: 'z9y8x7' }], 2, 2);
+  for (const meta of [
+    { endNum: 1, sumCount: null },
+    { endNum: null, sumCount: 2 },
+  ]) {
+    const { page } = koboStore({ result: { items: [FULL_BOOK], meta } }, next);
+    await assert.rejects(collectKobo(page), /返事を読めませんでした/);
+  }
+});
+
 test('an answer that is no list is an error, not an empty shelf', async () => {
   for (const reply of [
     null,

@@ -148,6 +148,9 @@ build_hook=$(sed -nE 's/.*"beforeBuildCommand": "bash ([^"]+)".*/\1/p' crates/de
 
 grep -q 'pubkey.*crates/desktop/updater.pub' scripts/release-desktop.sh && grep -q 'HONDANA_BUNDLE_CONFIG=.*pubkey' scripts/release-desktop.sh || report "版作りに公開鍵（crates/desktop/updater.pub）を渡す（渡さないと更新の署名で止まる）"
 
+personal_hits=$(grep -nE '<form|<input[^>]*type="?(email|tel)|メールアドレスを(書|入力|登録)' site-draft/*.html || true)
+[ -z "$personal_hits" ] || report "配布ページで人の個人情報（メールアドレスなど）を集めない（ADR-0029）: $personal_hits"
+
 requirement_tests=$(grep -E '^\| [A-Z][0-9]+ ' docs/domain/*.md 2>/dev/null | grep -oE '`[a-z0-9]+(_[a-z0-9]+){2,}`' | tr -d '`' | sort -u || true)
 for requirement_test in $requirement_tests; do
   grep -rqE "fn ${requirement_test}\(" crates/*/tests || report "docs/domain の要件が指すテストが無い: $requirement_test"
