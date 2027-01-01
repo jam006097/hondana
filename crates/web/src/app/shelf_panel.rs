@@ -7,6 +7,7 @@ use leptos::prelude::*;
 use super::cards::{BookCard, BundleTile};
 use super::choices::Choices;
 use super::help::Help;
+use super::keys::listen_for_keys;
 use super::series::{OpenedSeries, SeriesView};
 use super::state::AppState;
 use super::toolbar::Toolbar;
@@ -19,6 +20,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
     let items = choices.items(shelf);
     let opened = OpenedSeries::new();
     let bundle = opened.among(items);
+    listen_for_keys(opened);
     let inside = move || bundle.with(Option::is_some);
     let series = move |series| {
         view! { <SeriesView series=series shelf=shelf opened=opened /> }

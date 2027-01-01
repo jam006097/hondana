@@ -5,6 +5,8 @@ use hondana_domain::{
 use crate::store_code::store_code;
 
 const SAMPLE_MARK: &str = "サンプル";
+const READ_UP_TO: &str = "まで読んだ";
+const SEE_SERIES: &str = "シリーズの本を見る";
 const STACKED_COVERS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -25,6 +27,7 @@ pub struct BookCardModel {
     pub progress: Option<String>,
     pub sample_mark: Option<&'static str>,
     pub links: Vec<LinkModel>,
+    pub spoken: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -44,6 +47,7 @@ pub struct BundleModel {
     pub covers: Vec<String>,
     pub cards: Vec<BookCardModel>,
     pub missing: Option<String>,
+    pub spoken: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -60,18 +64,21 @@ fn store_class(store: Store) -> &'static str {
     }
 }
 
-fn link_model(holding: &Holding) -> LinkModel {
-    let store = holding.store();
-    let label = match (store, holding.percent_read()) {
+fn open_words(store: Store, holding: &Holding) -> String {
+    match (store, holding.percent_read()) {
         (Store::Kindle, Some(percent)) => {
             format!("Kindleで開く（{}%）", percent.value())
         }
         (Store::Kindle, None) => String::from("Kindleで開く"),
         (Store::Kobo, _) => String::from("楽天Koboで開く"),
         (Store::Honto, _) => String::from("hontoで開く"),
-    };
+    }
+}
+
+fn link_model(title: &str, holding: &Holding) -> LinkModel {
+    let store = holding.store();
     LinkModel {
-        label,
+        label: format!("{title}を{}", open_words(store, holding)),
         store_name: store.label(),
         store,
         item_id: holding.item_id().as_str().to_owned(),
@@ -95,14 +102,34 @@ fn reading_progress(entry: &ShelfEntry) -> Option<String> {
     Some(format!("{furthest}%"))
 }
 
+fn spoken_card(entry: &ShelfEntry, title: &str, authors: &str) -> String {
+    let progress = reading_progress(entry).map(|p| format!("{p}{READ_UP_TO}"));
+    let sample = entry.is_sample().then(|| SAMPLE_MARK.to_owned());
+    let mut parts = vec![title.to_owned()];
+    parts.extend((!authors.is_empty()).then(|| authors.to_owned()));
+    parts.extend(progress);
+    parts.extend(sample);
+    let store = entry.holdings().first().map_or_else(String::new, |first| {
+        format!("。{}で開く", first.store().label())
+    });
+    format!("{}{store}", parts.join("、"))
+}
+
 pub fn card_model(entry: &ShelfEntry) -> BookCardModel {
+    let title = entry.title().as_str();
+    let authors = author_names(entry);
     BookCardModel {
-        title: entry.title().as_str().to_owned(),
-        authors: author_names(entry),
+        title: title.to_owned(),
+        spoken: spoken_card(entry, title, &authors),
+        authors,
         cover_src: entry.cover_url().map(|url| url.as_str().to_owned()),
         progress: reading_progress(entry),
         sample_mark: entry.is_sample().then_some(SAMPLE_MARK),
-        links: entry.holdings().iter().map(link_model).collect(),
+        links: entry
+            .holdings()
+            .iter()
+            .map(|holding| link_model(title, holding))
+            .collect(),
     }
 }
 
@@ -176,13 +203,14 @@ fn bundle_model(
         name: bundle.name().to_owned(),
         count_label,
         authors,
-        summary,
+        summary: summary.clone(),
         stores: store_counts(bundle),
         covers: covers
             .take(STACKED_COVERS)
             .map(|url| url.as_str().to_owned())
             .collect(),
         cards: bundle.entries().iter().map(card_model).collect(),
+        spoken: format!("{}、{summary}。{SEE_SERIES}", bundle.name()),
         missing,
     })
 }

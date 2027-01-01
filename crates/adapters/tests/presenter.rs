@@ -34,7 +34,12 @@ fn card_model_lists_one_link_per_store() {
     );
     let labels: Vec<&str> =
         card.links.iter().map(|l| l.label.as_str()).collect();
-    assert_eq!(labels, vec!["Kindleで開く（42%）", "楽天Koboで開く"]);
+    let title = "テストの架空読本";
+    let opens = [
+        format!("{title}をKindleで開く（42%）"),
+        format!("{title}を楽天Koboで開く"),
+    ];
+    assert_eq!(labels, opens);
     assert_eq!(
         card.links[1].href,
         "https://books.rakuten.co.jp/e-book/kobo/library/"
@@ -109,6 +114,10 @@ fn a_series_shows_its_name_count_authors_and_covers() {
     assert_eq!(bundle.authors, "山田、佐藤");
     assert_eq!(bundle.covers, ["https://m.media-amazon.com/1.jpg"]);
     assert_eq!(bundle.cards.len(), 2);
+    assert_eq!(
+        bundle.spoken,
+        "架空の冒険、2冊・山田、佐藤。シリーズの本を見る"
+    );
 }
 
 #[test]
@@ -278,7 +287,7 @@ fn honto_books_are_named_and_opened_as_honto() {
     let link = card.links.first().unwrap();
     assert_eq!(
         (link.label.as_str(), link.store_name, link.css_class),
-        ("hontoで開く", "honto", "badge honto")
+        ("架空の本をhontoで開く", "honto", "badge honto")
     );
     assert_eq!((link.store, link.item_id.as_str()), (Store::Honto, "123"));
     assert_eq!(store_from_value("honto"), Some(Store::Honto));
@@ -423,4 +432,27 @@ fn a_shown_sample_is_marked() {
         ("見本".to_owned(), Some("サンプル")),
     ];
     assert_eq!(marks, expected);
+}
+
+#[test]
+fn a_sample_without_authors_is_spoken_by_title_and_store() {
+    let library = shelf([kobo("x", "架空の試し読み").sample()]).unwrap();
+    let query = ViewQuery {
+        show_samples: true,
+        ..ViewQuery::default()
+    };
+    let entry = library.view(&query).remove(0);
+    let card = card_model(&entry);
+    assert_eq!(card.spoken, "架空の試し読み、サンプル。楽天Koboで開く");
+}
+
+#[test]
+fn a_card_is_spoken_with_its_authors_and_progress() {
+    let mut library = Library::default();
+    library.replace_store(Store::Kindle, vec![book(Store::Kindle, Some(42))]);
+    let entry = library.view(&ViewQuery::default()).remove(0);
+    assert_eq!(
+        card_model(&entry).spoken,
+        "テストの架空読本、Kasora Name、山田 太郎、42%まで読んだ。Kindleで開く"
+    );
 }

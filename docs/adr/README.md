@@ -33,5 +33,6 @@
 | [0029](0029-no-personal-information.md) | アプリもプロジェクトも、人の個人情報を持たない |
 | [0030](0030-folders-as-layers.md) | フォルダを層にし、参照の向きを表で決めて機械で守る |
 | [0031](0031-tests-without-screen-or-login.md) | 本物のアプリを、画面もログインも使わずに毎回確かめる |
+| [0032](0032-keyboard-and-spoken-names.md) | キーボードで本を選び、読み上げで本を区別できるようにする |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

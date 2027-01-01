@@ -3,6 +3,7 @@ mod cards;
 mod choices;
 mod help;
 mod import_panel;
+mod keys;
 mod series;
 mod settings;
 mod shelf_panel;

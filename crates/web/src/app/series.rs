@@ -56,7 +56,11 @@ impl OpenedSeries {
         });
     }
 
-    fn close(self) {
+    pub(super) fn is_open(self) -> bool {
+        self.key.with_untracked(Option::is_some)
+    }
+
+    pub(super) fn close(self) {
         self.key.set(None);
         after_render(move || {
             window().scroll_to_with_x_and_y(0.0, self.place.get_value());

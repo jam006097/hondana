@@ -42,8 +42,8 @@ test('shows Kindle books with links to their reader', async () => {
   assert.deepEqual(app.attributes(LINKS, 'href'), links);
   assert.deepEqual(app.attributes('.book a.open-cover', 'href'), links);
   assert.deepEqual(app.attributes(LINKS, 'aria-label'), [
-    'Kindleで開く',
-    'Kindleで開く（30%）',
+    'テストの架空読本をKindleで開く',
+    'リフォームの架空読本をKindleで開く（30%）',
   ]);
 });
 
@@ -73,8 +73,8 @@ test('merges the same book from both stores into one card', async () => {
   await app.collect('kobo', listOf('kobo', [kobo]));
   assert.equal(app.all('.book').length, 1);
   assert.deepEqual(app.attributes(LINKS, 'aria-label'), [
-    'Kindleで開く',
-    '楽天Koboで開く',
+    `${title}をKindleで開く`,
+    `${title}を楽天Koboで開く`,
   ]);
   assert.equal(app.text('.counts'), 'Kindle 1冊・楽天Kobo 1冊・表示 1冊');
 });
@@ -169,9 +169,9 @@ test('honto books are shelved with the other stores', async () => {
   await app.collect('kindle', TWO_KINDLE_BOOKS);
   assert.equal(app.text('.counts'), 'Kindle 2冊・honto 1冊・表示 2冊');
   assert.deepEqual(app.attributes(LINKS, 'aria-label'), [
-    'Kindleで開く',
-    'hontoで開く',
-    'Kindleで開く（30%）',
+    'テストの架空読本をKindleで開く',
+    'テストの架空読本をhontoで開く',
+    'リフォームの架空読本をKindleで開く（30%）',
   ]);
   const shelf = 'https://honto.jp/my/shelf.html';
   assert.equal(app.attribute(`${LINKS}.honto`, 'href'), shelf);

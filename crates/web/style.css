@@ -161,6 +161,7 @@ a.badge:hover { color: var(--accent); }
 .stack .cover:nth-of-type(2) { transform: translate(7%, 3%); z-index: 1; filter: brightness(0.92); }
 .stack .cover:nth-of-type(3) { transform: translate(14%, 6%); z-index: 0; filter: brightness(0.84); }
 .open-cover:focus-visible, .bundle-open:focus-visible, .back:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.open-cover, .bundle-open { scroll-margin: 96px 24px 24px; }
 .back { padding: 6px 12px 6px 6px; border: none; border-radius: 999px; background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
 .back:hover { background: var(--accent-soft); }
 .series-name { margin: 12px 0 0; font-size: 2rem; font-weight: 800; line-height: 1.15; outline: none; }

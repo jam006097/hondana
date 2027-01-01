@@ -84,7 +84,12 @@ fn picture(shelf: AppState, card: &BookCardModel) -> AnyView {
         {mark("progress", card.progress.clone())}
         {mark("sample-mark", card.sample_mark.map(str::to_owned))}
     };
-    match card.links.first().cloned() {
+    let spoken = card.spoken.clone();
+    let cover_link = card.links.first().cloned().map(|link| LinkModel {
+        label: spoken,
+        ..link
+    });
+    match cover_link {
         Some(link) => view! {
             <StoreLink shelf=shelf link=link class="open-cover">
                 {picture}
@@ -140,7 +145,11 @@ pub(super) fn BundleTile(
     let stack = stack(bundle.covers, &bundle.name);
     view! {
         <li class="bundle">
-            <button class="bundle-open" on:click=move |_| on_open(key.clone())>
+            <button
+                class="bundle-open"
+                aria-label=bundle.spoken
+                on:click=move |_| on_open(key.clone())
+            >
                 <span class="stack">
                     {stack}
                     <span class="count-badge">{bundle.count_label}</span>

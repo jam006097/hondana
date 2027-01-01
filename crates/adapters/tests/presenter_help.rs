@@ -55,3 +55,12 @@ fn the_reading_help_points_to_the_refresh_button() {
     use hondana_adapters::presenter::HelpTopic;
     assert!(HelpTopic::IMPORT.help().body.contains("一覧を更新"));
 }
+
+#[test]
+fn the_open_book_help_tells_the_keys() {
+    use hondana_adapters::presenter::HelpTopic;
+    let body = HelpTopic::OPEN_BOOK.help().body;
+    for key in ["矢印", "return", "⌘F"] {
+        assert!(body.contains(key), "{key}: {body}");
+    }
+}

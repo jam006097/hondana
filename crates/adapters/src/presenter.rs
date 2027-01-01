@@ -1,5 +1,6 @@
 mod choices;
 mod help;
+mod keyboard;
 mod logins;
 mod notices;
 mod shelf;
@@ -11,6 +12,7 @@ pub use choices::{
     GROUPING_CHOICES, SORT_CHOICES, grouping_from_value, sort_from_value,
 };
 pub use help::{HelpText, HelpTopic};
+pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};
 pub use logins::{LoginBoard, LoginState};
 pub use notices::{
     Notice, Refresh, UpdateNotice, clear_button_label, empty_shelf_message,

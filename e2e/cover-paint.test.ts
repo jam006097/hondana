@@ -1,22 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-
-const STYLE_FILE = new URL('../crates/web/style.css', import.meta.url);
-const STYLE = readFileSync(STYLE_FILE, 'utf8');
-
-function declarationOf(selector: string, property: string): string | undefined {
-  for (const rule of STYLE.split('}')) {
-    const [head, body] = rule.split('{');
-    if (head === undefined || body === undefined) continue;
-    const selectors = head.split(',').map((part) => part.trim());
-    if (!selectors.includes(selector)) continue;
-    const pattern = `(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`;
-    const found = new RegExp(pattern).exec(body);
-    if (found?.[1]) return found[1].trim();
-  }
-  return undefined;
-}
+import { STYLE, declarationOf } from './style-rules.ts';
 
 function resolved(value: string): string {
   return value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => {
