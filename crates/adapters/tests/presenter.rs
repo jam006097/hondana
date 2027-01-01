@@ -467,3 +467,42 @@ fn a_series_with_gaps_says_which_volumes_are_missing() {
     let spoken = &bundle_in(&items).spoken;
     assert!(spoken.contains("3巻が抜けています"), "{spoken}");
 }
+
+#[test]
+fn arrivals_are_shown_in_the_order_they_came() {
+    use hondana_adapters::presenter::arrivals;
+    use hondana_domain::StoreItemId;
+    let library = shelf([
+        kindle("B1", "架空の本"),
+        kindle("B2", "架空の新刊"),
+        kindle("B3", "架空の続刊"),
+    ])
+    .unwrap();
+    let entries = library.view(&ViewQuery::default());
+    let came = ["B3", "B2", "B9"]
+        .map(|id| (Store::Kindle, StoreItemId::parse(id).unwrap()));
+    let shown = arrivals(&entries, &came).unwrap();
+    let titles: Vec<&str> =
+        shown.cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles, ["架空の続刊", "架空の新刊"]);
+    assert_eq!(shown.heading, "新しく入った本（2冊）");
+    assert_eq!(arrivals(&entries, &[]), None);
+}
+
+#[test]
+fn many_arrivals_show_the_first_eight_and_count_them_all() {
+    use hondana_adapters::presenter::arrivals;
+    use hondana_domain::StoreItemId;
+    let ids: Vec<String> = (10..22).map(|n| format!("B{n}")).collect();
+    let library =
+        shelf(ids.iter().map(|id| kindle(id, &format!("架空の本{id}"))))
+            .unwrap();
+    let entries = library.view(&ViewQuery::default());
+    let came: Vec<(Store, StoreItemId)> = ids
+        .iter()
+        .map(|id| (Store::Kindle, StoreItemId::parse(id).unwrap()))
+        .collect();
+    let shown = arrivals(&entries, &came).unwrap();
+    assert_eq!(shown.cards.len(), 8);
+    assert_eq!(shown.heading, "新しく入った本（12冊）");
+}

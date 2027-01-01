@@ -1,6 +1,6 @@
 use hondana_adapters::presenter::{
-    BookCardModel, HelpTopic, Refresh, ShelfItemModel, Words, counts_text,
-    empty_shelf_message, shown_books,
+    ArrivalsModel, BookCardModel, HelpTopic, Refresh, ShelfItemModel, Words,
+    counts_text, empty_shelf_message, shown_books,
 };
 use leptos::prelude::*;
 
@@ -30,6 +30,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
             <div class="browse" prop:hidden=inside>
                 <ShelfHead shelf=shelf items=items />
                 <Toolbar shelf=shelf choices=choices />
+                <ArrivalsRow shelf=shelf shown=choices.arrivals(shelf) />
                 <RecentRow shelf=shelf recent=choices.recent(shelf) />
                 <EmptyShelf shelf=shelf items=items />
                 <BookList shelf=shelf items=items opened=opened />
@@ -70,6 +71,37 @@ fn RefreshButton(shelf: AppState) -> impl IntoView {
             {Refresh::BUTTON}
         </button>
     }
+}
+
+#[component]
+fn ArrivalsRow(
+    shelf: AppState,
+    shown: Memo<Option<ArrivalsModel>>,
+) -> impl IntoView {
+    let row = move |model: ArrivalsModel| {
+        let cards = model
+            .cards
+            .into_iter()
+            .map(|card| view! { <BookCard card=card shelf=shelf /> })
+            .collect_view();
+        view! {
+            <div class="arrivals">
+                <div class="row-head">
+                    <h3 class="row-title">{model.heading}</h3>
+                    <button
+                        class="arrivals-close"
+                        type="button"
+                        aria-label=Words::CLOSE_ARRIVALS
+                        on:click=move |_| shelf.arrivals.set(Vec::new())
+                    >
+                        {Words::CLOSE}
+                    </button>
+                </div>
+                <ul class="recent-row">{cards}</ul>
+            </div>
+        }
+    };
+    move || shown.get().map(row)
 }
 
 #[component]

@@ -11,8 +11,8 @@ use web_sys::{
 
 use super::series::OpenedSeries;
 
-const TILES: &str =
-    ".recent-row a.open-cover, .shelf a.open-cover, .shelf .bundle-open";
+const TILES: &str = ".recent-row a.open-cover, .shelf a.open-cover, \
+    .shelf .bundle-open";
 const SEARCH: &str = "input[type=\"search\"]";
 
 fn shown(element: &Element) -> bool {

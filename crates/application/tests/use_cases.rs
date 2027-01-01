@@ -298,3 +298,18 @@ fn a_change_that_cannot_be_saved_is_reported() {
     let refreshed = refresh_known_books(&mut repo, store, &moved);
     assert_eq!(refreshed, Err(failed));
 }
+
+#[test]
+fn arrivals_are_the_books_a_reading_would_add() {
+    use hondana_application::preview_arrivals;
+    let mut repo = FakeRepository::default();
+    let old = holding(Store::Kobo, "k1", "既刊");
+    import_holdings(&mut repo, Store::Kobo, vec![old.clone()]).unwrap();
+    let fresh = vec![old, holding(Store::Kobo, "k2", "新刊")];
+    let arrived = preview_arrivals(&repo, Store::Kobo, &fresh).unwrap();
+    let ids: Vec<&str> = arrived
+        .iter()
+        .map(hondana_domain::StoreItemId::as_str)
+        .collect();
+    assert_eq!(ids, ["k2"]);
+}

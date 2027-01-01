@@ -129,6 +129,10 @@ select:hover { background: var(--fill-2); }
 .recent { margin: 24px calc(var(--gutter) * -1) 0; padding: 4px var(--gutter) 18px; background: linear-gradient(180deg, var(--accent-soft), transparent 92%); }
 .row-title { margin: 28px 0 0; font-size: 1.15rem; font-weight: 700; }
 .recent .row-title { margin-top: 18px; }
+.arrivals { margin: 24px 0 0; }
+.row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.row-head .row-title { margin-top: 0; }
+.arrivals-close { padding: 4px 12px; border: none; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 0.85rem; cursor: pointer; }
 .recent-row { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 22px; margin: 14px 0 0; padding: 0 0 10px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .recent-row .book { scroll-snap-align: start; content-visibility: visible; }
 

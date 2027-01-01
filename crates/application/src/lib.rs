@@ -76,6 +76,14 @@ pub fn preview_import<R: LibraryRepository>(
     Ok(repository.load()?.change_for(store, fresh))
 }
 
+pub fn preview_arrivals<R: LibraryRepository>(
+    repository: &R,
+    store: Store,
+    fresh: &[Holding],
+) -> Result<Vec<StoreItemId>, RepositoryError> {
+    Ok(repository.load()?.arrivals(store, fresh))
+}
+
 pub fn view_shelf<R: LibraryRepository>(
     repository: &R,
     query: &ViewQuery,

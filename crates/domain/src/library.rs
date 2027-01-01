@@ -388,6 +388,24 @@ impl Library {
         }
     }
 
+    pub fn arrivals(
+        &self,
+        store: Store,
+        fresh: &[Holding],
+    ) -> Vec<StoreItemId> {
+        if self.holdings(store).is_empty() {
+            return Vec::new();
+        }
+        let known = owned_ids(self.holdings(store), store);
+        fresh
+            .iter()
+            .filter(|h| h.store() == store && !h.is_sample())
+            .map(Holding::item_id)
+            .filter(|id| !known.contains(id))
+            .cloned()
+            .collect()
+    }
+
     pub fn holdings(&self, store: Store) -> &[Holding] {
         self.by_store.get(&store).map_or(&[], Vec::as_slice)
     }

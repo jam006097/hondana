@@ -8,7 +8,9 @@ use hondana_adapters::presenter::{
     RefreshReport, StoreWindow, UpdateState, Words, import_notice,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
-use hondana_application::{import_holdings, preview_import, record_opening};
+use hondana_application::{
+    import_holdings, preview_arrivals, preview_import, record_opening,
+};
 use hondana_domain::{Holding, Library, Store, StoreChange, StoreItemId};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -37,6 +39,7 @@ pub(super) struct AppState {
     pub(super) help: RwSignal<Option<HelpTopic>>,
     pub(super) update: RwSignal<UpdateState>,
     pub(super) logins: RwSignal<LoginBoard>,
+    pub(super) arrivals: RwSignal<Vec<(Store, StoreItemId)>>,
 }
 
 impl AppState {
@@ -51,6 +54,7 @@ impl AppState {
             help: RwSignal::new(None),
             update: RwSignal::new(UpdateState::default()),
             logins: RwSignal::new(LoginBoard::default()),
+            arrivals: RwSignal::new(Vec::new()),
         }
     }
 
@@ -79,9 +83,13 @@ impl AppState {
         let store = imported.store;
         let skipped = imported.skipped;
         let samples = imported.samples();
+        let came = self.arrivals_in(store, &imported.holdings);
         let saved = self.repo.try_update_value(|repo| {
             import_holdings(repo, store, imported.holdings)
         });
+        if matches!(saved, Some(Ok(_))) {
+            self.welcome(store, came);
+        }
         self.refresh();
         match saved {
             Some(Ok(count)) => import_notice(store, count, samples, skipped),
@@ -264,15 +272,38 @@ impl AppState {
             .repo
             .with_value(|r| preview_import(r, store, &holdings))
             .map_err(|error| error.to_string())?;
+        let came = self.arrivals_in(store, &holdings);
         let saved = self
             .repo
             .try_update_value(|r| import_holdings(r, store, holdings));
+        if matches!(saved, Some(Ok(_))) {
+            self.welcome(store, came);
+        }
         self.refresh();
         match saved {
             Some(Ok(_)) => Ok(change),
             Some(Err(error)) => Err(error.to_string()),
             None => Err(Words::IMPORT_FAILED.to_owned()),
         }
+    }
+
+    fn arrivals_in(self, store: Store, fresh: &[Holding]) -> Vec<StoreItemId> {
+        self.repo
+            .with_value(|r| preview_arrivals(r, store, fresh))
+            .unwrap_or_default()
+    }
+
+    fn welcome(self, store: Store, came: Vec<StoreItemId>) {
+        if came.is_empty() {
+            return;
+        }
+        self.arrivals.update(|list| {
+            let mut fresh: Vec<(Store, StoreItemId)> =
+                came.into_iter().map(|item| (store, item)).collect();
+            list.retain(|old| !fresh.contains(old));
+            fresh.append(list);
+            *list = fresh;
+        });
     }
 
     pub(super) fn toggle_help(self, topic: HelpTopic) {

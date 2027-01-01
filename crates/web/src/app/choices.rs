@@ -1,6 +1,6 @@
 use hondana_adapters::presenter::{
-    BookCardModel, ShelfItemModel, choices_text, recent_row,
-    remembered_choices, shelf_item_model,
+    ArrivalsModel, BookCardModel, ShelfItemModel, arrivals, choices_text,
+    recent_row, remembered_choices, shelf_item_model,
 };
 use hondana_application::{view_groups, view_shelf};
 use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
@@ -60,6 +60,20 @@ impl Choices {
                 view_groups(r, &query, self.grouping.get()).unwrap_or_default()
             });
             groups.iter().map(shelf_item_model).collect()
+        })
+    }
+
+    pub(super) fn arrivals(self, app: AppState) -> Memo<Option<ArrivalsModel>> {
+        Memo::new(move |_| {
+            app.revision.track();
+            let came = app.arrivals.get();
+            if !self.browsing() || came.is_empty() {
+                return None;
+            }
+            let entries = app.repo.with_value(|r| {
+                view_shelf(r, &ViewQuery::default()).unwrap_or_default()
+            });
+            arrivals(&entries, &came)
         })
     }
 

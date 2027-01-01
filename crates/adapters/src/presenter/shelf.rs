@@ -1,5 +1,6 @@
 use hondana_domain::{
     Author, Bundle, Holding, Library, Percent, ShelfEntry, ShelfGroup, Store,
+    StoreItemId,
 };
 
 use crate::store_code::store_code;
@@ -146,6 +147,41 @@ fn store_counts(bundle: &Bundle) -> Vec<StoreCountModel> {
 }
 
 const MISSING_LISTED: usize = 5;
+const ARRIVALS_SHOWN: usize = 8;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArrivalsModel {
+    pub heading: String,
+    pub cards: Vec<BookCardModel>,
+}
+
+fn holds(entry: &ShelfEntry, store: Store, item: &StoreItemId) -> bool {
+    entry
+        .holdings()
+        .iter()
+        .any(|h| h.store() == store && h.item_id() == item)
+}
+
+pub fn arrivals(
+    entries: &[ShelfEntry],
+    came: &[(Store, StoreItemId)],
+) -> Option<ArrivalsModel> {
+    let mut found: Vec<&ShelfEntry> = Vec::new();
+    for (store, item) in came {
+        let entry = entries.iter().find(|e| holds(e, *store, item));
+        if let Some(entry) = entry.filter(|e| !found.contains(e)) {
+            found.push(entry);
+        }
+    }
+    (!found.is_empty()).then(|| ArrivalsModel {
+        heading: format!("新しく入った本（{}冊）", found.len()),
+        cards: found
+            .into_iter()
+            .take(ARRIVALS_SHOWN)
+            .map(card_model)
+            .collect(),
+    })
+}
 pub const RECENT_ROW_LIMIT: usize = 8;
 
 pub fn recent_row(entries: &[ShelfEntry]) -> Vec<BookCardModel> {
