@@ -8,11 +8,7 @@ use hondana_domain::{
     Grouping, HandGrouping, Library, Placement, Store, StoreItemId, ViewQuery,
     group_entries_by_hand,
 };
-use hondana_testkit::{HoldingBuilder, kindle, kobo, shelf};
-
-fn trip(n: u32) -> HoldingBuilder {
-    kindle(&format!("B{n}"), &format!("架空の旅 {n}")).authors(&["山田"])
-}
+use hondana_testkit::{kindle, kobo, shelf, trip_volume as trip};
 
 fn items(library: &Library, hand: &HandGrouping) -> Vec<ShelfItemModel> {
     let entries = library.view(&ViewQuery::default());

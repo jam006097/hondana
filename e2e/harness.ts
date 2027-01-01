@@ -82,6 +82,14 @@ export class App {
     return this.fake.window.localStorage.getItem(key);
   }
 
+  device(): Record<string, string> {
+    const kept = this.fake.window.localStorage;
+    const keys = Array.from({ length: kept.length }, (_, at) => kept.key(at));
+    return Object.fromEntries(
+      keys.flatMap((key) => (key === null ? [] : [[key, kept.getItem(key)]])),
+    ) as Record<string, string>;
+  }
+
   async settle(): Promise<void> {
     for (let turn = 0; turn < TURNS_TO_SETTLE; turn += 1) {
       await new Promise((resolve) => setImmediate(resolve));
@@ -185,11 +193,5 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
 }
 
 export async function reopened(app: App, replies: Replies = {}): Promise<App> {
-  const storage = Object.fromEntries(
-    [LIBRARY_KEY, PERSIST_KEY, VIEW_KEY, HAND_KEY].flatMap((key) => {
-      const value = app.saved(key);
-      return value === null ? [] : [[key, value]];
-    }),
-  ) as Record<string, string>;
-  return openApp({ replies, storage });
+  return openApp({ replies, storage: app.device() });
 }

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use hondana_adapters::presenter::{
-    BookCardModel, BundleModel, ShelfItemModel, Words, card_books,
+    BookCardModel, BundleModel, Notice, ShelfItemModel, Words, card_books,
     edit_grouping_label, join_choices, pick_label, split_name,
 };
 use hondana_domain::{HandGrouping, Placement, Store, StoreItemId};
@@ -38,11 +38,7 @@ impl HandPlace {
 
     fn place(self, books: Books, placement: Placement, name: &str) {
         if books.is_empty() {
-            self.shelf
-                .notice
-                .set(hondana_adapters::presenter::Notice::guide(
-                    Words::PICK_FIRST,
-                ));
+            self.shelf.notice.set(Notice::guide(Words::PICK_FIRST));
             return;
         }
         self.shelf.change_hand(

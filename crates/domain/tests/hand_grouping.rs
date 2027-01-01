@@ -4,7 +4,9 @@ use hondana_domain::{
     Grouping, HandGrouping, Placement, ShelfGroup, Store, StoreItemId,
     ViewQuery, group_entries_by_hand,
 };
-use hondana_testkit::{HoldingBuilder, kindle, kobo, shelf};
+use hondana_testkit::{
+    HoldingBuilder, kindle, kobo, shelf, trip_volume as trip,
+};
 
 fn id(text: &str) -> (Store, StoreItemId) {
     (Store::Kindle, StoreItemId::parse(text).unwrap())
@@ -34,10 +36,6 @@ fn groups(
             }
         })
         .collect()
-}
-
-fn trip(n: u32) -> HoldingBuilder {
-    kindle(&format!("B{n}"), &format!("架空の旅 {n}")).authors(&["山田"])
 }
 
 #[test]

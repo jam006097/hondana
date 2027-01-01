@@ -2,7 +2,7 @@
 
 use hondana_adapters::presenter::{StoreWindow, card_model, counts_text};
 use hondana_domain::{Holding, Library, Store, ViewQuery};
-use hondana_testkit::{kindle, kobo, shelf};
+use hondana_testkit::{kindle, kobo, shelf, trip_volume as trip};
 
 fn book(store: Store, percent: Option<u8>) -> Holding {
     let builder = match store {
@@ -505,10 +505,6 @@ fn many_arrivals_show_the_first_eight_and_count_them_all() {
     let shown = arrivals(&entries, &came).unwrap();
     assert_eq!(shown.cards.len(), 8);
     assert_eq!(shown.heading, "新しく入った本（12冊）");
-}
-
-fn trip(n: u32) -> hondana_testkit::HoldingBuilder {
-    kindle(&format!("B{n}"), &format!("架空の旅 {n}")).authors(&["山田"])
 }
 
 #[test]

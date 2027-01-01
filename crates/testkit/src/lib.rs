@@ -39,6 +39,10 @@ pub fn kindle(asin: &str, title: &str) -> HoldingBuilder {
     )
 }
 
+pub fn trip_volume(n: u32) -> HoldingBuilder {
+    kindle(&format!("B{n}"), &format!("架空の旅 {n}")).authors(&["山田"])
+}
+
 pub fn kobo(id: &str, title: &str) -> HoldingBuilder {
     HoldingBuilder::new(
         Store::Kobo,
