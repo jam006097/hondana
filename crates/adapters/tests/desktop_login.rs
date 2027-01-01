@@ -200,3 +200,21 @@ fn reading_in_the_kindle_window_means_signed_in() {
         assert_eq!(page(Store::Kobo, url), None, "{url}");
     }
 }
+
+#[test]
+fn a_slow_redirect_is_followed_until_the_login_page() {
+    let mut watch = PageWatch::new(Store::Kindle);
+    let pages = [LIBRARY, LIBRARY, LIBRARY, LIBRARY, LANDING, LANDING];
+    let heard: Vec<_> = pages
+        .into_iter()
+        .filter_map(|page| watch.observe(page))
+        .map(|report| (report.news, report.news.is_final()))
+        .collect();
+    assert_eq!(
+        heard,
+        [
+            (LoginNews::LibraryShown, false),
+            (LoginNews::LoginPageShown, true),
+        ],
+    );
+}

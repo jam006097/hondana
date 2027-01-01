@@ -29,5 +29,6 @@
 | [0025](0025-gpl.md) | 自分のコードを GPL-3.0-or-later にして、OSS として出す準備をする |
 | [0026](0026-typescript-and-limits.md) | JavaScript をやめて TypeScript にし、桁・行数・複雑さ・カバレッジの上限を検査する |
 | [0027](0027-login-state-and-notices.md) | ストアごとのログイン状態を出し、知らせを画面の下に浮かべる |
+| [0028](0028-prove-before-release.md) | 機能とテストをセットにし、本物で確かめた版だけを出す |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

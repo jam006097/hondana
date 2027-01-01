@@ -27,15 +27,6 @@ fn choose(app: &AppHandle, event: &MenuEvent) {
     }
 }
 
-#[cfg(debug_assertions)]
-pub fn press_check_item(app: &AppHandle) -> Option<()> {
-    let help = app.menu()?.get(HELP_SUBMENU_ID)?;
-    let item = help.as_submenu()?.get(MENU_CHECK_EVENT)?;
-    let id = item.id().clone();
-    choose(app, &MenuEvent { id });
-    Some(())
-}
-
 fn show_version(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _shown = bring_forward(&window);

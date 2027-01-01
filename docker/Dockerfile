@@ -18,7 +18,7 @@ FROM node:22-bookworm-slim AS node
 FROM ubuntu:24.04
 RUN apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    build-essential ca-certificates curl file git pkg-config python3-venv xauth xvfb \
+    build-essential ca-certificates curl file git pkg-config python3-venv shellcheck xauth xvfb \
     libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=trunk /usr/local/cargo/bin /usr/local/cargo/bin

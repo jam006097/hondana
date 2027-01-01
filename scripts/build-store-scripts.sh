@@ -3,8 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:-bookmarklet/built}"
 bundle() {
-  node_modules/.bin/esbuild "$@" --bundle --format=iife --target=safari16 \
-    --charset=utf8 --log-level=warning --legal-comments=none
+  local said
+  said=$(node_modules/.bin/esbuild "$@" --bundle --format=iife \
+    --target=safari16 --charset=utf8 --log-level=warning \
+    --legal-comments=none 2>&1) || { echo "$said"; exit 1; }
+  [ -z "$said" ] || { echo "$said"; echo "esbuild の警告はエラーとして扱う"; exit 1; }
 }
 mkdir -p "$out"
 for entry in bookmarklet/entry/collect-*.ts bookmarklet/entry/read-*.ts; do

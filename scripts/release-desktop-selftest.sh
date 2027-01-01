@@ -29,5 +29,23 @@ expect "タグが古いコミット" "タグ v$version が今のコミットを�
 echo y >> extra.txt
 expect "コミットしていない変更" "コミットしていない変更があります"
 
+export HONDANA_RELEASES="$work/releases/desktop"
+mkdir -p "$HONDANA_RELEASES/9.9.9"
+echo '{"version":"9.9.9"}' > "$HONDANA_RELEASES/latest.json"
+echo app > "$HONDANA_RELEASES/9.9.9/x.app.tar.gz"
+proven() {
+  local name="$1" wanted="$2" got=0
+  bash scripts/proven.sh > /dev/null || got=1
+  [ "$got" -eq "$wanted" ] && echo "ok   $name" || { echo "失敗 $name"; failed=1; }
+}
+proven "更新を確かめていない版は公開しない" 1
+bash scripts/proven.sh --record
+proven "更新を確かめた版は公開できる" 0
+echo other > "$HONDANA_RELEASES/9.9.9/x.app.tar.gz"
+proven "確かめた後に入れ替えたアプリは公開しない" 1
+bash scripts/proven.sh --record
+echo '{"version":"9.9.9","url":"other"}' > "$HONDANA_RELEASES/latest.json"
+proven "確かめた後に変えた案内は公開しない" 1
+
 [ "$failed" = 0 ] && echo "版作りの事前確認はすべて働いています"
 exit "$failed"

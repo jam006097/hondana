@@ -27,6 +27,11 @@ use tauri::{
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const SIGNED_OUT_CHECK: &str = "HONDANA_LIVE_CHECK_SIGNED_OUT";
+const UNREACHABLE_CHECK: &str = "HONDANA_LIVE_CHECK_UNREACHABLE";
+const UPDATE_CHECK: &str = "HONDANA_UPDATE_CHECK";
+const UNREACHABLE: &str = "https://127.0.0.1:9/";
+const DOWNLOAD_LIMIT: Duration = Duration::from_secs(600);
+const SHORT_DOWNLOAD_LIMIT: Duration = Duration::from_secs(5);
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const PAGE_REPLY_LIMIT: Duration = Duration::from_secs(5);
 const UPDATE_CHECK_LIMIT: Duration = Duration::from_secs(15);
@@ -53,8 +58,28 @@ fn bring_forward(window: &WebviewWindow) -> Result<(), CollectError> {
     window.set_focus().map_err(window_failure)
 }
 
+fn checking(what: &str) -> bool {
+    cfg!(debug_assertions) && std::env::var_os(what).is_some()
+}
+
 fn starts_signed_out() -> bool {
-    cfg!(debug_assertions) && std::env::var_os(SIGNED_OUT_CHECK).is_some()
+    checking(SIGNED_OUT_CHECK)
+}
+
+fn first_page(start: tauri::Url) -> tauri::Url {
+    if checking(UNREACHABLE_CHECK) {
+        UNREACHABLE.parse().unwrap_or(start)
+    } else {
+        start
+    }
+}
+
+fn download_limit() -> Duration {
+    if checking(UPDATE_CHECK) {
+        SHORT_DOWNLOAD_LIMIT
+    } else {
+        DOWNLOAD_LIMIT
+    }
 }
 
 fn with_a_page(
@@ -79,13 +104,16 @@ fn page_window(
         return with_a_page(window, start);
     }
     let (width, height) = LOGIN_WINDOW_SIZE;
-    let built =
-        WebviewWindowBuilder::new(app, label, WebviewUrl::External(start))
-            .title(title)
-            .inner_size(width, height)
-            .visible(false)
-            .incognito(starts_signed_out())
-            .build();
+    let built = WebviewWindowBuilder::new(
+        app,
+        label,
+        WebviewUrl::External(first_page(start)),
+    )
+    .title(title)
+    .inner_size(width, height)
+    .visible(false)
+    .incognito(starts_signed_out())
+    .build();
     built.inspect(login::follow).or_else(|error| {
         app.get_webview_window(label)
             .ok_or_else(|| window_failure(error))
@@ -354,7 +382,8 @@ async fn check_for_update(
 
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), UpdateError> {
-    let update = find_update(&app).await?.ok_or(UpdateError::NoUpdate)?;
+    let mut update = find_update(&app).await?.ok_or(UpdateError::NoUpdate)?;
+    update.timeout = Some(download_limit());
     update
         .download_and_install(|_, _| {}, || {})
         .await

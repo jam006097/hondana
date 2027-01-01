@@ -15,7 +15,7 @@
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
 - デスクトップ版はストアごとの窓で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限も常駐のスクリプトも与えない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
 - デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。
-- 公開範囲・GitHubリポジトリ作成・Cloudflareへのデプロイは Ki の確認を取ってから。
+- 検査をすべて通った新しい版は、確認を待たずに公開し、公開した後に知らせる（2027-01-01、Ki。ADR-0028）。公開範囲や配り方を変える時（リポジトリの公開設定、置き場所、有料にするなど）は、Ki の確認を取ってから。
 - 名前は「電子書籍まとめ本棚」（`presenter::APP_NAME`）。見た目は Apple 風のシンプルさ: 本棚が主役、半透明の上の帯、丸い部品、差し色1色（ADR-0012 と 2026-12-31 の改訂）。迷いそうな所には「？」（`HelpTopic`）を置き、説明は160字以内（ADR-0012）。
 - 本棚は最近開いた順で始める（ADR-0014）。アプリで開いた本はすぐ先頭へ。サンプルは初め隠し、買った本があれば出さない（ADR-0020）。デスクトップ版は本をアプリ内の窓ですぐ開く（ADR-0015）。アプリは自分から本の一覧を読み直さない。新しく買った本や別の端末で読んだ順は「一覧を更新」を押した時だけ読み直す（ADR-0021）。
 - ストアは Kindle・楽天Kobo・honto の3つ（honto は ADR-0016・0020）。ストアを足す時は domain の `Store` から足し、コンパイラが示す所を全部埋める。
@@ -34,6 +34,11 @@
 8. 読み方・開き方・窓を変えたら、Mac で `bash scripts/live-check.sh` を通し、別のサブエージェントの確認とレビューを受けてから完了と言う（ADR-0020、quality-gate の7・8）。
 
 ## 制約（Lauren Tan流: 文章より仕組みで守る）
+- **機能とテストはセット。テストで証明できない機能は出さない。** 画面・メニュー・更新・再起動のような OS との境目も、本物のアプリで自動で確かめてから出す。「試していません」と書いて出すことはしない。確かめる手段が作れない機能は、作る前に Ki に言って、外すか決める（ADR-0028）。
+  - 製品コードを変えてテストの変更が1つも無いコミットは止まる（`scripts/paired-tests.sh`）。
+  - `docs/reviews/` に確かめていない所が残る版と、テスト一覧が終わっていない版は作れない（`scripts/proof-check.sh`）。
+  - 本物のアプリで「更新して再起動」が通った版だけを公開できる（`scripts/update-check.sh`、`deploy-updates.sh` が照合）。
+- 静的解析の警告はエラーとして扱う（Rust・clippy・TypeScript・シェル・実物確認の部品。検出）。
 - 1つの関数は24行まで、1行は80桁まで（日本語は2桁。長い日本語の文言と URL だけ例外）、複雑さ（循環的複雑度）は7まで。製品もテストも同じ。シェルは対象外（ADR-0026、検出）。
 - テストカバレッジは、中核（domain・application・adapters）とストアの窓のプログラムで90%以上（Rust は行・関数・領域、TypeScript は行・関数・分岐）。画面と窓の殻は E2E と実物確認で守る（ADR-0026、検出）。
 - JavaScript は書かない。TypeScript で書き、`any` と型の黙らせは使わない（検出）。
@@ -51,13 +56,13 @@
 - Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する（無料枠を守るため、Actions で全テストは回さない）。
 - Dependabot のプルリクエストを取り込む時は、ブランチを取ってきて `bash scripts/verify.sh` が「すべて緑」になってからマージする。赤なら直すか、理由を書いて閉じる。
 - ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない（検出）。
-- デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → Ki の確認を取って `scripts/deploy-updates.sh`。
+- デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → `scripts/deploy-updates.sh`。
 - 更新の署名の秘密鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけ。リポジトリ・共有フォルダ・会話に出さない（検出）。公開鍵は `crates/desktop/updater.pub`。
 
 ## 開発環境（ADR-0010）
 - 開発（ビルド・整形・lint・テスト・コミット前の検査）は、クラウドと同じ Ubuntu 24.04 の Docker の中で行う。Mac では `bash scripts/docker.sh <コマンド>`（例: `bash scripts/docker.sh cargo test -p hondana-domain`）。手順は `docs/docker.md`。
 - `scripts/verify.sh` とコミット前フックは、Mac で実行しても自動で Docker の中で動く。スクリプトは Linux（GNU）の書き方でよく、Mac 用の書き分けはしない。
-- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、公開（`deploy-updates.sh`）、git の push だけ。
+- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、実物確認（`live-check.sh`・`update-check.sh`・`published-update-check.sh`）、公開（`deploy-updates.sh`）、git の push だけ。
 - Docker に見せるのは hondana のフォルダだけ。`~/.tauri`（署名の秘密鍵）は渡さない。
 
 ## コマンド
@@ -65,10 +70,11 @@
 - 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, 桁・行数・複雑さ, TypeScript の型と lint, clippy, test, wasm, カバレッジ, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
 - 一部だけ確かめる: `scripts/limits.sh`（桁・行数・複雑さ）、`scripts/typescript.sh`（型・lint・組み立てのずれ）、`scripts/coverage.sh`（カバレッジ）。いずれも `bash scripts/docker.sh bash …`
 - テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
-- 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。ログインあり・なしの両方を確かめる。開発版は閉じてから、配布版は開いたままでよい。書名は出さない）
+- 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。ログインあり・なし・つながらない時の起動と、本物のメニューを確かめる。開発版は閉じてから、配布版は開いたままでよい。書名は出さない）
+- 更新を本物で確かめる: `bash scripts/update-check.sh`（Mac だけ。古い版のアプリが、作った版をダウンロードし、署名を確かめ、入れ替わって再起動するまで。改ざん・途中で止まるダウンロードも。`release-desktop.sh` の最後でも実行）。公開の後は `bash scripts/published-update-check.sh <一つ前の版>` で、配った版そのものが更新できるか確かめる
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
 - デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
-- 配布ページと更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で、Ki の確認を取ってから。ページは `site-draft/` を `scripts/build-site.sh` が版の情報で埋めて作る。ヘッダーは `updates-site/_headers`）
+- 配布ページと更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で。ページは `site-draft/` を `scripts/build-site.sh` が版の情報で埋めて作る。ヘッダーは `updates-site/_headers`）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
 ## 構成

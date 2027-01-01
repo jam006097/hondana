@@ -14,7 +14,7 @@ expect_typescript() { expect_from typescript.sh "$@"; }
 
 expect_from() {
   local script="$1" name="$2" expected="$3" plant="$4"
-  rm -rf "$work.case" && cp -r "$work" "$work.case"
+  rm -rf "$work.case" && cp -R "$work" "$work.case"
   (cd "$work.case" && eval "$plant" && git add -A >/dev/null)
   local out
   out=$(cd "$work.case" && bash "scripts/$script" 2>&1 || true)
@@ -50,7 +50,7 @@ expect "DBの依存" "公式アプリの手元データは読まない" "echo 'r
 
 expect "要件が指すテスト" "docs/domain の要件が指すテストが無い" "perl -pi -e 's/fn a_single_volume_stays_a_plain_book/fn renamed/' crates/domain/tests/grouping.rs"
 expect "配布版に実物確認" "実物確認のしくみは開発用ビルドだけ" "perl -ni -e 'print unless /^\\#\\[cfg\\(debug_assertions/' crates/desktop/src/main.rs"
-expect "配布版にログインなしの切り替え" "ログインなしで始める切り替えは開発用ビルドだけ" "perl -pi -e 's/cfg!\\(debug_assertions\\) && //' crates/desktop/src/main.rs"
+expect "配布版にログインなしの切り替え" "開発用ビルドだけに入れる" "perl -pi -e 's/cfg!\\(debug_assertions\\) && //' crates/desktop/src/main.rs"
 expect "実物確認なしの版作り" "実物確認が済むまで新しい版を作らない" "perl -ni -e 'print unless /live-check-status/' scripts/release-desktop.sh"
 expect "版作りのスクリプトの場所" "beforeBuildCommand は crates/ から見た場所" "perl -pi -e 's#bash ../scripts/#bash ../../scripts/#' crates/desktop/tauri.conf.json"
 expect "版作りの公開鍵" "版作りに公開鍵" "perl -ni -e 'print unless /HONDANA_BUNDLE_CONFIG=/' scripts/release-desktop.sh"
@@ -81,6 +81,40 @@ expect "ストアの窓の外部通信（バッククォート）" "外部のコ
 expect_typescript "ゆるい比べ方" "deepEqual で比べる" "echo 'import a from \"node:assert/strict\"; a.partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_typescript "ゆるい比べ方の取り込み" "deepEqual で比べる" "echo 'import { partialDeepStrictEqual } from \"node:assert/strict\"; partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_limit "80桁をゆるめる" "max_width は 80" "perl -pi -e 's/= 80/= 800/' rustfmt.toml"
+
+expect "警告を見逃す（Rust）" "警告はエラーとして扱う" "perl -ni -e 'print unless /^warnings = /' Cargo.toml"
+expect "警告を見逃す（clippy）" "警告はエラーとして扱う" "perl -pi -e 's/ -- -D warnings//' scripts/verify.sh"
+expect "警告を見逃す（TypeScript）" "警告はエラーとして扱う" "perl -pi -e 's/--max-warnings 0//' scripts/typescript.sh"
+expect "警告を見逃す（シェル）" "警告はエラーとして扱う" "perl -ni -e 'print unless /shell-lint/' scripts/verify.sh"
+expect_from shell-lint.sh "シェルの警告" "SC2034" "printf '#!/usr/bin/env bash\\nunused=1\\n' > scripts/x.sh"
+expect "更新の実物確認を外す" "版を作り終えない" "perl -ni -e 'print unless /update-check/' scripts/release-desktop.sh"
+expect "実物確認なしの公開" "済んだ版だけを公開する" "perl -ni -e 'print unless /proven/' scripts/deploy-updates.sh"
+expect "確かめていない版作り" "残る版を作らない" "perl -ni -e 'print unless /proof-check/' scripts/release-desktop.sh"
+expect "テストなしの機能" "セットにする確認を外さない" "perl -ni -e 'print unless /paired-tests/' scripts/pre-commit.sh"
+expect_from proof-check.sh "確かめていない所" "確かめていない所が残っています" "echo '- 本物では試していない' > docs/reviews/2099-01-01-x.md"
+expect_from proof-check.sh "試していませんと書いた版" "確かめていない所が残っています" "echo '- 更新して再起動は、私の方では試していません' > docs/reviews/2099-01-01-x.md"
+expect_from proof-check.sh "確かめられませんと書いた版" "確かめていない所が残っています" "echo '- 再起動は確かめられません' > docs/reviews/2099-01-01-x.md"
+expect "奥のフォルダの切り替え" "開発用ビルドだけに入れる" "mkdir crates/desktop/src/deep && echo 'fn f() { std::env::var(\"X\"); }' > crates/desktop/src/deep/x.rs"
+expect_from proof-check.sh "終わっていないテスト（1.0）" "テストが終わっていません" "printf '\\n## 新しい機能（1.0.0）\\n- [ ] まだ\\n' >> docs/test-list.md"
+expect "警告を見逃す（clang）" "警告はエラーとして扱う" "perl -pi -e 's/ -Werror//' scripts/live-check.sh"
+expect "lint を使わない部品" "どの部品も workspace の lint を使う" "perl -0pi -e 's/\\[lints\\]\\nworkspace = true/[lints]\\nworkspace = false/' crates/domain/Cargo.toml"
+expect "更新の確認でふだんのデータを使う" "ふだんの本棚のデータを使わない" "perl -pi -e 's/CFFIXED_USER_HOME=\\S+ //' scripts/update-check.sh"
+expect "更新の確認でふだんのデータを使う（公開済みの版）" "ふだんの本棚のデータを使わない" "perl -pi -e 's/CFFIXED_USER_HOME=\\S+ //' scripts/published-update-check.sh"
+expect_typescript "esbuild の警告" "esbuild の警告はエラーとして扱う" "echo 'console.log({ a: 1, a: 2 });' >> bookmarklet/entry/look.ts"
+expect_typescript "整形のずれ" "Code style issues" "echo 'export const n   =  1;' > e2e/x.ts"
+expect_from proof-check.sh "終わっていないテスト" "テストが終わっていません" "printf '\\n## 新しい機能（0.9.9）\\n- [ ] まだ\\n' >> docs/test-list.md"
+
+pairs() {
+  local name="$1" wanted="$2" files="$3" got=0
+  printf '%b' "$files" | bash scripts/paired-tests.sh >/dev/null || got=1
+  [ "$got" -eq "$wanted" ] && echo "ok   $name" || { echo "失敗 $name"; failed=1; }
+}
+pairs "製品コードだけの変更は止める" 1 "M\\tcrates/web/src/app.rs\\nM\\tREADME.md\\n"
+pairs "ストアの窓のプログラムだけの変更は止める" 1 "M\\tbookmarklet/kindle.ts\\n"
+pairs "窓の権限だけの変更は止める" 1 "M\\tcrates/desktop/capabilities/default.json\\n"
+pairs "テストを消しただけの変更は止める" 1 "M\\tcrates/web/src/app.rs\\nD\\te2e/login.test.ts\\n"
+pairs "テスト付きの変更は通す" 0 "M\\tcrates/web/src/app.rs\\nM\\te2e/login.test.ts\\n"
+pairs "文書だけの変更は通す" 0 "M\\tREADME.md\\n"
 
 [ "$failed" -eq 0 ] && echo "制約のチェックはすべて働いています"
 exit "$failed"

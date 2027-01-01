@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 record="docs/live-check.txt"
 stores="kindle kobo honto"
 
-shared="bookmarklet/built/look.js crates/adapters/src/desktop/program.rs
-  crates/desktop/src/main.rs crates/desktop/src/live_check.rs crates/desktop/src/menu.rs crates/desktop/src/login.rs crates/adapters/src/desktop/login.rs crates/adapters/src/desktop/update.rs crates/web/src/app/updates.rs crates/desktop/build.rs crates/desktop/capabilities/default.json
+shared="scripts/live-check.sh scripts/press-help-item.m bookmarklet/built/look.js crates/adapters/src/desktop/program.rs
+  crates/desktop/src/main.rs crates/desktop/src/live_check.rs crates/desktop/src/live_check/screen.rs crates/desktop/src/menu.rs crates/desktop/src/login.rs crates/adapters/src/desktop/login.rs crates/adapters/src/desktop/update.rs crates/web/src/app/updates.rs crates/web/src/app/import_panel.rs crates/web/src/app/banners.rs crates/web/src/app/toolbar.rs crates/web/src/app/shelf_panel.rs crates/adapters/src/presenter/notices.rs crates/adapters/src/presenter/logins.rs crates/desktop/build.rs crates/desktop/capabilities/default.json
   crates/adapters/src/desktop.rs crates/adapters/src/desktop/reader.rs crates/adapters/src/desktop/wait.rs
   crates/adapters/src/import.rs crates/adapters/src/reading_place.rs crates/domain/src/holding.rs
   crates/web/src/desktop_bridge.rs crates/web/src/app/state.rs crates/web/src/app/cards.rs"

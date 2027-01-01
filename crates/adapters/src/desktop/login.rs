@@ -23,6 +23,10 @@ impl LoginNews {
         Self::ListRead,
     ];
 
+    pub fn is_final(self) -> bool {
+        self != Self::LibraryShown
+    }
+
     fn code(self) -> &'static str {
         match self {
             Self::LibraryShown => "library",

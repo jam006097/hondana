@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+tilde="~"
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -17,7 +18,7 @@ make_release() {
 build() {
   rm -rf "$work/site"
   HONDANA_RELEASES="$releases" HONDANA_SITE_MACOS="15.2" HONDANA_SITE_ARCH="arm64" \
-    HONDANA_SITE_DATA_DIRS="~/Library/WebKit/dev.hondana.desktop" HONDANA_SITE_DATE="2027-01-02" \
+    HONDANA_SITE_DATA_DIRS="$tilde/Library/WebKit/dev.hondana.desktop" HONDANA_SITE_DATE="2027-01-02" \
     bash scripts/build-site.sh "$work/site" 2>&1 || true
 }
 
@@ -32,6 +33,7 @@ sha=$(cut -d' ' -f1 "$releases/9.8.7/SHA256SUMS")
 check "ダウンロードのリンク" 'href="desktop/9.8.7/%E6%9E%B6%E7%A9%BA%20%E6%9C%AC%E6%A3%9A_9.8.7.dmg"' "$work/site/index.html"
 check "SHA-256" "$sha" "$work/site/index.html"
 check "動作環境" "macOS 15.2（Apple シリコン）" "$work/site/index.html"
+check "スマホ版のアンケート" 'href="https://docs.google.com/forms/d/e/' "$work/site/index.html"
 check "公開日" "2027年1月2日" "$work/site/privacy.html"
 check "データの場所" "「~/Library/WebKit/dev.hondana.desktop」" "$work/site/privacy.html"
 if grep -q "【" "$work/site/"*.html; then echo "失敗 【】が残っている"; failed=1; else echo "ok   【】が残らない"; fi

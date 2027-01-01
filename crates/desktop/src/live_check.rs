@@ -1,24 +1,38 @@
+mod screen;
+
 use std::io::Write;
 use std::time::Duration;
 
 use hondana_adapters::desktop::{
-    READER_LOOK_SCRIPT, judge_reader_look, parse_store_code,
-    reader_window_label, store_code, store_window_label,
+    READER_LOOK_SCRIPT, UpdateError, judge_reader_look, library_page_url,
+    parse_store_code, reader_window_label, store_code, store_window_label,
 };
-use hondana_adapters::presenter::{LoginState, UpdateNotice};
-use hondana_adapters::{ImportResult, parse_from_store};
-use hondana_domain::{Holding, Store};
-use tauri::{AppHandle, Manager};
+use hondana_adapters::presenter::{
+    LoginState, Notice, StoreWindow, UpdateNotice,
+};
+use hondana_domain::Store;
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::{
-    CollectError, MAIN_WINDOW, POLL_INTERVAL, ask_page, menu, open_in_reader,
-    open_kindle_book, read_store, starts_signed_out,
+    UNREACHABLE_CHECK, UPDATE_CHECK, ask_page, checking, page_window,
+    starts_signed_out, store_window,
 };
+use screen::{main_window, press, settle, wait_for, wait_until_shown};
 
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
-const SCREEN_LOOKS: u32 = 40;
-const VERSION_TOLD_SCRIPT: &str =
-    "document.querySelector('.setting-row.version').innerText";
+const VERSION_ROW: &str = ".setting-row.version";
+const VERSION_BUTTON: &str = ".setting-row.version button";
+const BANNER_BUTTON: &str = ".banner.update .install-update";
+const UPDATE_WAITS_SCRIPT: &str =
+    "String(document.querySelector('.install-update').disabled)";
+const PASS_BY_LIBRARY_SCRIPT: &str =
+    "history.replaceState(null, '', '/kindle-library')";
+const SHOW_LOGIN_PAGE_SCRIPT: &str =
+    "history.replaceState(null, '', '/landing')";
+const LOGIN_PAGE: &str = "/landing";
+const LOGIN_PAGE_SETTLES_IN: Duration = Duration::from_secs(5);
+const PASSES_BY_IN: Duration = Duration::from_millis(1200);
+const AT_ONCE: Duration = Duration::from_millis(300);
 const START_AFTER: Duration = Duration::from_secs(5);
 const READER_SETTLES_IN: Duration = Duration::from_secs(12);
 
@@ -27,164 +41,249 @@ fn report(line: &str) {
 }
 
 pub fn start_if_asked(app: &AppHandle) {
+    if checking(UPDATE_CHECK) {
+        start_update_check(app.clone());
+    }
     let Ok(stores) = std::env::var(STORES_TO_CHECK) else {
         return;
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(START_AFTER).await;
-        let mut failures = 0;
-        match check_version_from_menu(&app).await {
-            Ok(()) => report("update ok"),
-            Err(reason) => {
-                failures = 1;
-                report(&format!("update FAILED {reason}"));
-            }
-        }
+        settle(START_AFTER).await;
+        let mut passed = passes("update", &check_version(&app).await);
         for name in stores.split_whitespace() {
-            if let Err(reason) = check_named(&app, name).await {
-                failures = 1;
-                report(&format!("{name} FAILED {reason}"));
-            } else {
-                report(&format!("{name} ok"));
-            }
+            passed &= passes(name, &check_named(&app, name).await);
         }
-        app.exit(failures);
+        app.exit(i32::from(!passed));
     });
 }
 
-async fn check_version_from_menu(app: &AppHandle) -> Result<(), String> {
-    menu::press_check_item(app).ok_or("the menu item is missing")?;
-    let answers = [UpdateNotice::LATEST, UpdateNotice::BUTTON];
-    let told = wait_for_text(app, VERSION_TOLD_SCRIPT, &answers).await?;
-    report(&format!("update says {told}"));
+fn start_update_check(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let refused = check_refused_update(&app).await;
+        app.exit(i32::from(!passes("update-refused", &refused)));
+    });
+}
+
+fn passes(name: &str, outcome: &Result<(), String>) -> bool {
+    match outcome {
+        Ok(()) => report(&format!("{name} ok")),
+        Err(reason) => report(&format!("{name} FAILED {reason}")),
+    }
+    outcome.is_ok()
+}
+
+async fn check_refused_update(app: &AppHandle) -> Result<(), String> {
+    refused_after(app, BANNER_BUTTON).await?;
+    refused_after(app, VERSION_BUTTON).await
+}
+
+async fn refused_after(app: &AppHandle, button: &str) -> Result<(), String> {
+    wait_for(app, BANNER_BUTTON, &[UpdateNotice::BUTTON]).await?;
+    screen::close_toast(app)?;
+    press(app, button)?;
+    let refused = UpdateError::InstallFailed.to_string();
+    screen::wait_for_toast(app, &[&refused]).await?;
+    wait_for(app, VERSION_ROW, &[&refused]).await?;
+    screen::wait_for_script(app, UPDATE_WAITS_SCRIPT, "false").await?;
     Ok(())
 }
 
-async fn wait_for_text(
-    app: &AppHandle,
-    script: &str,
-    answers: &[&str],
-) -> Result<String, String> {
-    let main = app
-        .get_webview_window(MAIN_WINDOW)
-        .ok_or("the main window is gone")?;
-    let mut told = String::new();
-    for _ in 0..SCREEN_LOOKS {
-        tokio::time::sleep(POLL_INTERVAL).await;
-        told = ask_page(&main, script)
-            .await
-            .map_err(|error| error.to_string())?;
-        if answers.iter().any(|answer| told.contains(answer)) {
-            return Ok(told);
-        }
+async fn check_version(app: &AppHandle) -> Result<(), String> {
+    let told = wait_for(app, VERSION_ROW, &[UpdateNotice::LATEST]).await?;
+    report(&format!("update says {told}"));
+    if main_window(app)?.is_minimized().unwrap_or(true) {
+        return Err(String::from("the window stayed in the Dock"));
     }
-    Err(format!("the screen says {told}"))
-}
-
-fn login_state_script(store: Store) -> String {
-    let tile = store_code(store);
-    format!(
-        "document.querySelector('[data-store={tile}] .login-state').innerText"
-    )
+    screen::press_and_note(app, VERSION_BUTTON, VERSION_ROW)?;
+    let checking = UpdateNotice::CHECKING;
+    screen::wait_for_script(app, screen::NOTED, checking).await?;
+    wait_for(app, VERSION_ROW, &[UpdateNotice::LATEST]).await?;
+    Ok(())
 }
 
 async fn check_login_state(
     app: &AppHandle,
     store: Store,
+    expected: LoginState,
 ) -> Result<(), String> {
-    let expected = if starts_signed_out() {
+    let code = store_code(store);
+    let mark = format!("[data-store='{code}'] .login-state");
+    wait_for(app, &mark, &[expected.label()]).await?;
+    report(&format!("{code} says {}", expected.label()));
+    Ok(())
+}
+
+fn state_at_start() -> LoginState {
+    if checking(UNREACHABLE_CHECK) {
+        LoginState::Unknown
+    } else if starts_signed_out() {
         LoginState::SignedOut
     } else {
         LoginState::SignedIn
-    };
-    wait_for_text(app, &login_state_script(store), &[expected.label()]).await?;
-    report(&format!("{} says {}", store_code(store), expected.label()));
-    Ok(())
+    }
 }
 
 async fn check_named(app: &AppHandle, name: &str) -> Result<(), String> {
     let store = parse_store_code(name).map_err(|error| error.to_string())?;
-    check_login_state(app, store).await?;
-    if starts_signed_out() {
-        return asks_to_log_in(app, store).await;
+    check_login_state(app, store, state_at_start()).await?;
+    if !starts_signed_out() {
+        return reads_and_opens(app, store).await;
     }
-    let found = read_shelf(app, store).await?;
-    report_shelf(store, &found);
-    let book = found
-        .holdings
-        .iter()
-        .find(|holding| !holding.is_sample())
-        .ok_or("no book to open")?;
-    open(app, book).await.map_err(|error| error.to_string())?;
-    tokio::time::sleep(READER_SETTLES_IN).await;
-    judge_reader(app, store).await
+    asks_to_log_in(app, store).await?;
+    match store {
+        Store::Kindle => stays_signed_out_when_closed(app, store).await,
+        Store::Kobo | Store::Honto => Ok(()),
+    }
+}
+
+fn press_store(
+    app: &AppHandle,
+    button: &str,
+    store: Store,
+) -> Result<(), String> {
+    let code = store_code(store);
+    press(app, &format!("{button}[data-store='{code}']"))
+}
+
+async fn reads_the_shelf(app: &AppHandle, store: Store) -> Result<(), String> {
+    press_store(app, ".store-collect", store)?;
+    let read = [Notice::info("").mark(), Notice::guide("").mark()];
+    let ends = [read[0], read[1], Notice::error("").mark()];
+    let told = screen::wait_for_toast(app, &ends).await?;
+    report(&format!("{} toast {told}", store_code(store)));
+    read.iter()
+        .any(|mark| told.contains(mark))
+        .then_some(())
+        .ok_or("the shelf was not read")?;
+    check_login_state(app, store, LoginState::SignedIn).await
+}
+
+async fn reads_and_opens(app: &AppHandle, store: Store) -> Result<(), String> {
+    reads_the_shelf(app, store).await?;
+    opens_a_book(app, store).await?;
+    if store == Store::Kindle && !checking(UNREACHABLE_CHECK) {
+        learns_from_a_closed_reader(app, store).await?;
+    }
+    Ok(())
+}
+
+async fn learns_from_a_closed_reader(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
+    let shelf = app
+        .get_webview_window(store_window_label(store))
+        .ok_or("the store window is gone")?;
+    screen::eval(&shelf, SHOW_LOGIN_PAGE_SCRIPT)?;
+    check_login_state(app, store, LoginState::SignedOut).await?;
+    let label = reader_window_label(store);
+    close(&wait_until_shown(app, label).await?)?;
+    settle(PASSES_BY_IN).await;
+    pass_through_a_reader(app, store, label).await?;
+    check_login_state(app, store, LoginState::SignedIn).await
+}
+
+async fn pass_through_a_reader(
+    app: &AppHandle,
+    store: Store,
+    label: &str,
+) -> Result<(), String> {
+    let page = library_page_url(store);
+    let reader = page_window(app, label, label, page)
+        .map_err(|error| error.to_string())?;
+    settle(PASSES_BY_IN).await;
+    close(&reader)?;
+    settle(AT_ONCE).await;
+    let shelf = store_window(app, store).map_err(|error| error.to_string())?;
+    settle(READER_SETTLES_IN).await;
+    let stayed = shelf.url().map_err(|error| error.to_string())?;
+    if stayed.path() == LOGIN_PAGE {
+        Ok(())
+    } else {
+        Err(String::from("looking again moved the store window"))
+    }
+}
+
+async fn opens_a_book(app: &AppHandle, store: Store) -> Result<(), String> {
+    screen::list_books_of(app, store)?;
+    let book = screen::first_book_of(store);
+    settle(AT_ONCE).await;
+    screen::scroll_to(app, &book)?;
+    wait_for(app, &book, &[store.label()]).await?;
+    press(app, &book)?;
+    let reader = wait_until_shown(app, reader_window_label(store)).await?;
+    settle(READER_SETTLES_IN).await;
+    judge_reader(&reader, store).await
 }
 
 async fn asks_to_log_in(app: &AppHandle, store: Store) -> Result<(), String> {
-    match read_store(app, store_code(store)).await {
-        Err(CollectError::LoginNeeded(asked)) if asked == store => {}
-        Err(other) => return Err(format!("said instead: {other}")),
-        Ok(_) => return Err(String::from("read a shelf without a login")),
-    }
-    app.get_webview_window(store_window_label(store))
-        .is_some_and(|window| window.is_visible().unwrap_or_default())
-        .then_some(())
-        .ok_or_else(|| String::from("the login window is hidden"))
+    press_store(app, ".store-collect", store)?;
+    let asked = StoreWindow::login_needed_notice(store);
+    screen::wait_for_toast(app, &[&asked]).await?;
+    let window = wait_until_shown(app, store_window_label(store)).await?;
+    window.hide().map_err(|error| error.to_string())?;
+    press_store(app, ".store-login", store)?;
+    wait_until_shown(app, store_window_label(store)).await?;
+    Ok(())
 }
 
-async fn read_shelf(
+async fn stays_signed_out_when_closed(
     app: &AppHandle,
     store: Store,
-) -> Result<ImportResult, String> {
-    let payload = read_store(app, store_code(store))
-        .await
-        .map_err(|error| error.to_string())?;
-    parse_from_store(store, &payload).map_err(|error| error.to_string())
+) -> Result<(), String> {
+    let window = pass_by_library(app, store).await?;
+    close(&window)?;
+    settle(READER_SETTLES_IN).await;
+    check_login_state(app, store, LoginState::SignedOut).await?;
+    let again = store_window(app, store).map_err(|error| error.to_string())?;
+    old_window_ends_at_once(app, store, &again).await
 }
 
-fn report_shelf(store: Store, found: &ImportResult) {
-    let count = |wanted: fn(&Holding) -> bool| {
-        found.holdings.iter().filter(|h| wanted(h)).count()
-    };
-    report(&format!(
-        "{} books={} samples={} marked={} skipped={} ordered={}",
-        store_code(store),
-        found.holdings.len(),
-        found.samples(),
-        count(Holding::marked_by_store),
-        found.skipped,
-        count(|holding| holding.recent_rank().is_some()),
-    ));
-}
-
-async fn open(app: &AppHandle, book: &Holding) -> Result<(), CollectError> {
-    let app = app.clone();
-    let store = book.store();
-    match store {
-        Store::Kindle => {
-            open_kindle_book(app, book.open_url().as_str().to_owned()).await
-        }
-        Store::Kobo | Store::Honto => {
-            let id = book.item_id().as_str().to_owned();
-            open_in_reader(app, store_code(store).to_owned(), id).await
-        }
-    }
-}
-
-async fn judge_reader(app: &AppHandle, store: Store) -> Result<(), String> {
+async fn pass_by_library(
+    app: &AppHandle,
+    store: Store,
+) -> Result<WebviewWindow, String> {
     let window = app
-        .get_webview_window(reader_window_label(store))
-        .ok_or("reader window is gone")?;
-    let look = ask_page(&window, READER_LOOK_SCRIPT)
+        .get_webview_window(store_window_label(store))
+        .ok_or("the login window is gone")?;
+    settle(LOGIN_PAGE_SETTLES_IN).await;
+    screen::eval(&window, PASS_BY_LIBRARY_SCRIPT)?;
+    settle(PASSES_BY_IN).await;
+    let passed = window.url().map_err(|error| error.to_string())?;
+    if passed.as_str() == library_page_url(store) {
+        Ok(window)
+    } else {
+        Err(String::from("could not pass by the library"))
+    }
+}
+
+fn close(window: &WebviewWindow) -> Result<(), String> {
+    window.destroy().map_err(|error| error.to_string())
+}
+
+async fn old_window_ends_at_once(
+    app: &AppHandle,
+    store: Store,
+    window: &WebviewWindow,
+) -> Result<(), String> {
+    close(window)?;
+    settle(AT_ONCE).await;
+    store_window(app, store).map_err(|error| error.to_string())?;
+    if window.is_visible().is_ok() {
+        return Err(String::from("the closed window still answers"));
+    }
+    report("reopened at once, the old window is gone");
+    Ok(())
+}
+
+async fn judge_reader(
+    window: &WebviewWindow,
+    store: Store,
+) -> Result<(), String> {
+    let look = ask_page(window, READER_LOOK_SCRIPT)
         .await
         .map_err(|error| error.to_string())?;
-    let visible = window.is_visible().unwrap_or_default();
-    let code = store_code(store);
-    report(&format!("{code} reader visible={visible} {look}"));
-    if visible {
-        judge_reader_look(store, &look).map_err(str::to_owned)
-    } else {
-        Err(String::from("reader window is hidden"))
-    }
+    report(&format!("{} reader {look}", store_code(store)));
+    judge_reader_look(store, &look).map_err(str::to_owned)
 }

@@ -8,6 +8,8 @@ site="${HONDANA_UPDATES_SITE:-$HOME/.hondana-updates-site}"
 command -v npx >/dev/null 2>&1 || { echo "npx がありません: Node.js を入れてください"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "コミットしていない変更があります"; exit 1; }
 
+HONDANA_RELEASES="$releases" bash scripts/proven.sh
+
 rm -rf "$site"
 mkdir -p "$site"
 HONDANA_RELEASES="$releases" bash scripts/build-site.sh "$site"

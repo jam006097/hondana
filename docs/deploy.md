@@ -9,7 +9,7 @@ Web版は 2026-12-31 にやめた（[ADR-0018](adr/0018-desktop-only.md)）。Cl
 - `updates-site/_headers`: 案内ページを検索に出さない設定と、何も読み込ませない CSP。
 - `~/.hondana-releases/desktop/`: `scripts/release-desktop.sh` が作った更新ファイルと `latest.json`。まだ無ければ案内だけを置く。
 
-## 毎回（Ki の確認を取ってから）
+## 毎回
 ```sh
 cd ~/work/hondana && git pull && bash scripts/deploy-updates.sh
 ```

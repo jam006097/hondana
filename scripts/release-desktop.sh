@@ -25,10 +25,12 @@ else
   echo "Apple の署名なしで作ります（ほかの人の Mac では、初回に右クリック→開く が要ります）"
 fi
 
+bash scripts/proof-check.sh || stop "確かめていない機能は出しません"
 bash scripts/live-check-status.sh || { echo "実物確認が終わるまで新しい版は作りません"; exit 1; }
 bash scripts/verify.sh
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
-export HONDANA_BUNDLE_CONFIG="{\"plugins\":{\"updater\":{\"pubkey\":\"$(tr -d '\n' < crates/desktop/updater.pub)\"}}}"
+pubkey=$(tr -d '\n' < crates/desktop/updater.pub)
+export HONDANA_BUNDLE_CONFIG="{\"plugins\":{\"updater\":{\"pubkey\":\"$pubkey\"}}}"
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
   bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg --config "$HONDANA_BUNDLE_CONFIG"'
 
@@ -50,5 +52,8 @@ mkdir -p "$out"
 cp "$archive" "$out/$file_name"
 cp "$dmg" "$out/"
 (cd "$out" && shasum -a 256 -- * > SHA256SUMS)
+before="$opened/latest.json"
+[ ! -f "$releases/latest.json" ] || cp "$releases/latest.json" "$before"
 sed -n 2p <<<"$manifest" > "$releases/latest.json"
-echo "版 $version を $out に用意しました（更新ファイル・dmg・SHA256SUMS）。公開は Ki の確認を取ってから scripts/deploy-updates.sh。"
+bash scripts/update-check.sh || { [ ! -f "$before" ] || cp "$before" "$releases/latest.json"; rm -rf "$out"; stop "更新を確かめられなかったので、この版は公開できません"; }
+echo "版 $version を $out に用意しました（更新ファイル・dmg・SHA256SUMS）。公開は scripts/deploy-updates.sh。"

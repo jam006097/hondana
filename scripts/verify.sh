@@ -6,6 +6,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 echo "== fmt"; cargo fmt --all --check
 echo "== constraints"; bash scripts/check-constraints.sh
 echo "== limits"; bash scripts/limits.sh
+echo "== shell"; bash scripts/shell-lint.sh
 echo "== typescript"; bash scripts/typescript.sh
 echo "== constraints selftest"; bash scripts/check-constraints-selftest.sh | { grep -v "^ok" || true; }
 echo "== release selftest"; bash scripts/release-desktop-selftest.sh | { grep -v "^ok" || true; }
