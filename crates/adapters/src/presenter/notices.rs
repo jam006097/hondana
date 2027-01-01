@@ -163,6 +163,7 @@ const NOT_REFRESHED: &str = "一覧を更新できませんでした";
 pub struct RefreshPlan {
     pub read: Vec<Store>,
     pub unsure: Vec<Store>,
+    pub left_out: Vec<Store>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -184,15 +185,16 @@ impl Refresh {
     ) -> RefreshPlan {
         let mut plan = RefreshPlan::default();
         for store in Store::ALL {
-            match (on_shelf.contains(&store), login(store)) {
-                (true, _) | (false, LoginState::SignedIn) => {
-                    plan.read.push(store);
-                }
+            let planned = match (on_shelf.contains(&store), login(store)) {
+                (true, _) | (false, LoginState::SignedIn) => &mut plan.read,
                 (false, LoginState::Checking | LoginState::Unknown) => {
-                    plan.unsure.push(store);
+                    &mut plan.unsure
                 }
-                (false, LoginState::SignedOut | LoginState::Refused) => {}
-            }
+                (false, LoginState::SignedOut | LoginState::Refused) => {
+                    &mut plan.left_out
+                }
+            };
+            planned.push(store);
         }
         plan
     }

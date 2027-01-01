@@ -128,3 +128,20 @@ test('emptying the shelf forgets the hand changes', async () => {
   assert.equal(app.all('.shelf-panel .bundle').length, 1);
   assert.ok(!app.titles().includes('架空の旅（3）'));
 });
+
+test('pressing with nothing picked asks to pick first', async () => {
+  const app = await editing();
+  await app.click('.series .take-out');
+  assert.equal(app.text('.notice'), '先に本を選んでください');
+  assert.equal(app.all('.series .book').length, 3);
+  assert.equal(app.saved(HAND_KEY), null);
+});
+
+test('turning saving off leaves only the switch on this computer', async () => {
+  const app = await editing();
+  await pick(app, '架空の旅（3）');
+  await app.click('.series .take-out');
+  await app.choose('select.grouping', 'author');
+  await app.check('input.persist', false);
+  assert.deepEqual(Object.keys(app.device()), ['hondana.persist']);
+});

@@ -101,7 +101,51 @@ fn a_store_with_no_books_whose_login_is_unsure_is_named_not_read() {
 fn a_signed_out_store_with_no_books_is_left_out() {
     for state in [LoginState::SignedOut, LoginState::Refused] {
         let plan = Refresh::plan(&[], |_| state);
-        assert_eq!(plan, hondana_adapters::presenter::RefreshPlan::default());
+        assert_eq!(plan.read, []);
+        assert_eq!(plan.unsure, []);
+        assert_eq!(plan.left_out, Store::ALL);
+    }
+}
+
+fn logins() -> Vec<[LoginState; 3]> {
+    let mut found = Vec::new();
+    for a in LoginState::ALL {
+        for b in LoginState::ALL {
+            for c in LoginState::ALL {
+                found.push([a, b, c]);
+            }
+        }
+    }
+    found
+}
+
+fn shelves() -> Vec<Vec<Store>> {
+    (0_u8..8)
+        .map(|mask| {
+            Store::ALL
+                .into_iter()
+                .zip([1_u8, 2, 4])
+                .filter(|(_, bit)| mask & bit != 0)
+                .map(|(store, _)| store)
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn every_store_is_planned_exactly_once_whatever_the_state() {
+    for shelf in shelves() {
+        for states in logins() {
+            let login = |store: Store| {
+                let at = Store::ALL.iter().position(|s| *s == store);
+                states[at.unwrap_or_default()]
+            };
+            let plan = Refresh::plan(&shelf, login);
+            let mut planned: Vec<Store> =
+                [plan.read, plan.unsure, plan.left_out].concat();
+            planned.sort_unstable();
+            assert_eq!(planned, Store::ALL, "{shelf:?} {states:?}");
+        }
     }
 }
 
