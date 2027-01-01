@@ -26,7 +26,7 @@ test('a volume opens from its series, which stays open', async () => {
   await app.collect('honto', listOf('honto', volumes));
   await app.click('.bundle-open');
   app.all('.series .book a.open-cover')[1]?.click();
-  await app.pause();
+  await app.settle();
   assert.deepEqual(app.fake.calls, [
     { command: 'open_in_reader', args: { store: 'honto', id: '2' } },
   ]);
@@ -166,7 +166,7 @@ for (const readable of [true, false]) {
     } else {
       answer.reject('Kindleの返事を読めませんでした');
     }
-    await app.pause(2);
+    await app.settle();
     assert.equal(app.callsOf('collect_from_store').length, 1);
     assert.deepEqual(app.titles(), []);
     assert.doesNotMatch(app.text('.notice'), /そのままにしました/);

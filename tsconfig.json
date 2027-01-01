@@ -20,7 +20,7 @@
     "skipLibCheck": true
   },
   "include": [
-    "bookmarklet/**/*.ts",
+    "store-scripts/**/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",
     "eslint.config.ts"

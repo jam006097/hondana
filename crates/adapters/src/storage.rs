@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::import::{authors_from_store, edition};
 use crate::reading_place::instead_of_sales_page;
+use crate::store_code::{store_code, store_from_code};
 
 const STORAGE_VERSION: u32 = 1;
 
@@ -64,21 +65,6 @@ impl From<DomainError> for StorageError {
     }
 }
 
-fn store_code(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "kindle",
-        Store::Kobo => "kobo",
-        Store::Honto => "honto",
-    }
-}
-
-fn store_from_code(code: &str) -> Result<Store, StorageError> {
-    Store::ALL
-        .into_iter()
-        .find(|s| store_code(*s) == code)
-        .ok_or(StorageError::UnknownStore)
-}
-
 fn to_stored(holding: &Holding) -> StoredHolding {
     StoredHolding {
         store: store_code(holding.store()).to_owned(),
@@ -100,7 +86,8 @@ fn to_stored(holding: &Holding) -> StoredHolding {
 }
 
 fn from_stored(stored: StoredHolding) -> Result<Holding, StorageError> {
-    let store = store_from_code(&stored.store)?;
+    let store =
+        store_from_code(&stored.store).ok_or(StorageError::UnknownStore)?;
     let open_url =
         instead_of_sales_page(store, &stored.item_id, stored.open_url);
     Holding::new(HoldingDraft {

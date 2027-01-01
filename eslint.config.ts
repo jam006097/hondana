@@ -13,7 +13,7 @@ const LOOSE_IMPORTS = ['node:assert', 'node:assert/strict'].map((name) => ({
 }));
 
 export default defineConfig(
-  { ignores: ['bookmarklet/built/**', 'crates/**', 'dist/**'] },
+  { ignores: ['store-scripts/built/**', 'crates/**', 'dist/**'] },
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
   {

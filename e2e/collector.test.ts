@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fieldOf } from '../bookmarklet/testing.ts';
+import { fieldOf } from '../store-scripts/shared/testing.ts';
 import type { StorePageSetup } from './store-page.ts';
 import { FakeStorePage, SENT_TO_SIGN_IN } from './store-page.ts';
 
@@ -31,6 +31,13 @@ async function collected(setup: StorePageSetup, program: string) {
 
 test('before collecting starts, the probe finds nothing', () => {
   assert.equal(new FakeStorePage(KINDLE_PAGE).probe(), null);
+});
+
+test('a page tells its own origin and whether it has loaded', () => {
+  const page = new FakeStorePage(KINDLE_PAGE);
+  const ready = page.window.document.readyState;
+  const origin = 'https://read.amazon.co.jp';
+  assert.deepEqual(page.state(), { origin, ready });
 });
 
 test('the injected kindle collector reads the library', async () => {

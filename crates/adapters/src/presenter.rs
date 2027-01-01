@@ -6,9 +6,9 @@ mod shelf;
 mod updates;
 mod wording;
 
+pub use crate::store_code::store_from_code as store_from_value;
 pub use choices::{
     GROUPING_CHOICES, SORT_CHOICES, grouping_from_value, sort_from_value,
-    store_from_value,
 };
 pub use help::{HelpText, HelpTopic};
 pub use logins::{LoginBoard, LoginState};

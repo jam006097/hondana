@@ -6,8 +6,8 @@ tools=node_modules/.bin
 fresh=$(mktemp -d)
 trap 'rm -rf "$fresh"' EXIT
 bash scripts/build-store-scripts.sh "$fresh"
-diff -r "$fresh" bookmarklet/built > /dev/null || {
-  echo "bookmarklet/built が元の TypeScript と違います。bash scripts/docker.sh bash scripts/build-store-scripts.sh で作り直してください"
+diff -r "$fresh" store-scripts/built > /dev/null || {
+  echo "store-scripts/built が元の TypeScript と違います。bash scripts/docker.sh bash scripts/build-store-scripts.sh で作り直してください"
   exit 1
 }
 "$tools/tsc" --project .

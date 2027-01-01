@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{Author, ShelfEntry, Store, normalize_text};
+use crate::holding::Store;
+use crate::shelf::ShelfEntry;
+use crate::text::normalize_text;
+use crate::values::Author;
 
 const SMALLEST_GAP_CHECKED: u32 = 4;
 const LARGEST_GAP_CHECKED: usize = 50;
@@ -37,7 +40,7 @@ impl Bundle {
                 entry
                     .series()
                     .volume()
-                    .and_then(crate::Volume::whole_number)
+                    .and_then(crate::volume::Volume::whole_number)
             })
             .collect();
         let (Some(first), Some(last)) =

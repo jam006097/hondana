@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::reading_place::reading_place;
+use crate::store_code::store_from_code;
 
 const RECENT_ORDER: &str = "recent";
 const FORMAT: &str = "hondana-import";
@@ -152,15 +153,6 @@ pub fn parse_from_store(
     }
 }
 
-fn store_named(name: &str) -> Result<Store, ImportError> {
-    match name {
-        "kindle" => Ok(Store::Kindle),
-        "kobo" => Ok(Store::Kobo),
-        "honto" => Ok(Store::Honto),
-        _ => Err(ImportError::UnknownStore),
-    }
-}
-
 impl Envelope {
     fn open(json: &str) -> Result<Self, ImportError> {
         let envelope: Self =
@@ -188,7 +180,8 @@ fn holding_from(
 
 pub fn parse_import(json: &str) -> Result<ImportResult, ImportError> {
     let envelope = Envelope::open(json)?;
-    let store = store_named(&envelope.store)?;
+    let store =
+        store_from_code(&envelope.store).ok_or(ImportError::UnknownStore)?;
     let total = envelope.items.len();
     let recent_order = envelope.order.as_deref() == Some(RECENT_ORDER);
     let holdings: Vec<Holding> = envelope

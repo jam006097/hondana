@@ -12,3 +12,4 @@ if [ "$size" -gt "$wasm_budget_bytes" ]; then
   exit 1
 fi
 echo "ok 画面のプログラム（WASM、最適化前・圧縮後）: ${size}バイト（上限 ${wasm_budget_bytes}）"
+HONDANA_BUNDLE="$HOME/.hondana-e2e/bundle" node --test --test-reporter=spec e2e/speed.test.ts

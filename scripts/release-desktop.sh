@@ -26,7 +26,7 @@ else
 fi
 
 bash scripts/proof-check.sh || stop "確かめていない機能は出しません"
-bash scripts/live-check-status.sh || { echo "実物確認が終わるまで新しい版は作りません"; exit 1; }
+bash scripts/live-check-status.sh --release || { echo "実物確認が終わるまで新しい版は作りません"; exit 1; }
 bash scripts/verify.sh
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
 pubkey=$(tr -d '\n' < crates/desktop/updater.pub)

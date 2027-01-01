@@ -7,7 +7,7 @@ use hondana_adapters::desktop::{
 use hondana_domain::Store;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use crate::{MAIN_WINDOW, page_window};
+use crate::windows::{MAIN_WINDOW, is_open, page_window};
 
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 const LOOKS_AT_MOST: u32 = 20;
@@ -42,10 +42,14 @@ fn address(window: &WebviewWindow) -> String {
     window.url().map_or_default(String::from)
 }
 
+pub fn looking_window_label(store: Store) -> String {
+    format!("looking-{}", store_code(store))
+}
+
 async fn look_again(app: &AppHandle, store: Store) {
-    let label = format!("looking-{}", store_code(store));
+    let label = looking_window_label(store);
     let library = library_page_url(store);
-    let Ok(window) = page_window(app, &label, &label, library) else {
+    let Ok(window) = page_window(app, &label, &label, library, |_| {}) else {
         return;
     };
     let mut watch = PageWatch::new(store);
@@ -64,7 +68,7 @@ async fn look_again(app: &AppHandle, store: Store) {
 async fn watch_pages(window: WebviewWindow, store: Store) {
     let app = window.app_handle().clone();
     let mut watch = PageWatch::new(store);
-    while window.is_visible().is_ok() {
+    while is_open(&window) {
         if let Some(report) = watch.observe(&address(&window)) {
             tell(&app, report);
         }

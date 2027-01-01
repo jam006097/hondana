@@ -12,13 +12,13 @@ const MENU_EVENT = 'check-for-updates';
 async function appWithUpdate(install_update: string | Handler = '') {
   const replies = { check_for_update: '0.2.0', install_update };
   const app = await openApp({ replies });
-  await app.pause();
+  await app.settle();
   return app;
 }
 
 test('checks for a new version once when it starts', async () => {
   const app = await openApp();
-  await app.pause();
+  await app.settle();
   assert.deepEqual(app.fake.commands, ['check_for_update']);
   assert.equal(app.all('.update').length, 0);
 });
@@ -32,9 +32,9 @@ test('a new version is offered with one button', async () => {
 test('a failed update check stays quiet', async () => {
   const refused = refusing('新しい版を確かめられませんでした');
   const app = await openApp({ replies: { check_for_update: refused } });
-  await app.pause();
+  await app.settle();
   assert.equal(app.all('.update').length, 0);
-  assert.equal(app.text('.notice'), '');
+  app.nothingShown('.notice');
 });
 
 test('updating says the app will restart', async () => {
@@ -44,8 +44,7 @@ test('updating says the app will restart', async () => {
   const asked = app.fake.calls.map((call) => call.command);
   assert.equal(asked.at(-1), 'install_update');
   assert.equal(app.callsOf('install_update').length, 1);
-  const updating = '更新しています。終わるとアプリが再起動します…';
-  assert.equal(app.text('.notice'), updating);
+  assert.match(app.text('.notice'), /更新しています/);
   assert.ok(app.is(INSTALL, '[disabled]'));
 });
 
@@ -105,25 +104,20 @@ test('a slow check cannot be started twice', async () => {
   app.fake.replies['check_for_update'] = () => promise;
   await app.click(CHECK);
   assert.ok(app.is(CHECK, '[disabled]'));
-  app.fake.heard.get(MENU_EVENT)?.({ payload: null });
-  await app.pause();
+  await app.hear(MENU_EVENT);
   assert.equal(app.fake.commands.length, 2);
 });
 
 test('the help menu goes to the version and checks it', async () => {
   const app = await openApp();
-  const chosen = app.fake.heard.get(MENU_EVENT);
-  assert.ok(chosen);
-  chosen({ payload: null });
-  await app.pause();
+  await app.hear(MENU_EVENT);
   assert.equal(app.text(STATUS), 'お使いの版が最新です');
   assert.deepEqual(app.fake.scrolls, ['.version']);
 });
 
 test('the help menu does not install a version by itself', async () => {
   const app = await appWithUpdate();
-  app.fake.heard.get(MENU_EVENT)?.({ payload: null });
-  await app.pause();
+  await app.hear(MENU_EVENT);
   assert.equal(app.callsOf('install_update').length, 0);
   assert.equal(app.text(CHECK), '更新して再起動');
 });

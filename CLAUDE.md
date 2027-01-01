@@ -12,6 +12,7 @@
 - サーバーを持たない。更新ファイルは Cloudflare Pages の無料枠に置く（ADR-0002・0018）。
 - 本の一覧はこのパソコンの外へ送らない。
 - クリーンアーキテクチャ。依存は web → adapters → application → domain の一方向（ADR-0001）。
+- フォルダが層。参照してよい向きは `scripts/layer-rules.ts` の表だけ（クレート・モジュール・TypeScript のフォルダ）。新しいフォルダやモジュールは先に表へ足す。逆向きを許す前に、共通の部分を下の層へ移す（ADR-0029、検出）。
 - UIとロジックを分離する。web クレートは画面の結線だけ。文言・判定・並べ替えは adapters::presenter か domain（ADR-0001）。
 - デスクトップ版はストアごとの窓で Ki が公式ページに直接ログインし、読み込みボタンを押した時だけ、本棚のオリジンで固定の JS を動かして一覧を読む。ストアの窓にはアプリのコマンドの権限も常駐のスクリプトも与えない（ADR-0007。手元データを読む ADR-0006 は置き換え済み）。
 - デスクトップ版はログイン状態を WebView 自身の保存に任せてこのパソコンに残し、本棚の一覧の保存は初期値オン。アプリのコードはログインの情報（Cookie・入力内容）に触れない（ADR-0008）。
@@ -31,7 +32,7 @@
 5. 設計判断をしたら `docs/adr/` に ADR を足す（`.claude/skills/adr`）。
 6. 失敗やレビュー指摘は、二度と起きないよう型・lint・テスト・`scripts/check-constraints.sh` のどれかで機械的に防ぐ（`.claude/skills/failure-to-guard`）。文章のルールを足すのは最後の手段。
 7. `bash scripts/verify.sh` が「すべて緑」になるまで完了と言わない。
-8. 読み方・開き方・窓を変えたら、Mac で `bash scripts/live-check.sh` を通し、別のサブエージェントの確認とレビューを受けてから完了と言う（ADR-0020、quality-gate の7・8）。
+8. 窓の殻は `verify.sh` の中の「にせのストア」（仮想画面・ログイン不要）で毎回確かめる。ストアの読み方・開き方を変えた時だけ Mac で `bash scripts/live-check.sh`（本物のストア、Ki のログインを使う。読み込みと本を開く窓の処理を変えた時は、版を出す前に1回）、版を出す前は `bash scripts/shell-check.sh`（Mac の窓・メニュー・Dock、ログイン不要）を通す。その後、別のサブエージェントの確認とレビューを受けてから完了と言う（ADR-0030）。
 
 ## 制約（Lauren Tan流: 文章より仕組みで守る）
 - **機能とテストはセット。テストで証明できない機能は出さない。** 画面・メニュー・更新・再起動のような OS との境目も、本物のアプリで自動で確かめてから出す。「試していません」と書いて出すことはしない。確かめる手段が作れない機能は、作る前に Ki に言って、外すか決める（ADR-0028）。
@@ -49,7 +50,7 @@
 - 画面の文言はすべて `adapters::presenter`（`Words` ほか）に置く。web と desktop のコードに日本語を書かない（検出）。
 - 通信・解析のクレートと `fetch` などをアプリに入れない（検出）。ストアの窓で動かす JS は同じオリジンへの取得だけ。例外はデスクトップ版の更新確認1か所だけ（ADR-0009、Tauri の updater 経由）。
 - 外から来たURLは https とホストの許可リストで検証してから画面に出す。許可リストは domain の `Store` にあり、`Holding` は公式ページ以外へのリンクでは作れない。
-- ストアの窓で動かす JS（`bookmarklet/`）は外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（検出）。
+- ストアの窓で動かす JS（`store-scripts/`）は外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（検出）。
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名・著者名は架空のもの（実在の本の名前も使わない）。
 
 ## セキュリティの更新（ADR-0009）
@@ -62,18 +63,21 @@
 ## 開発環境（ADR-0010）
 - 開発（ビルド・整形・lint・テスト・コミット前の検査）は、クラウドと同じ Ubuntu 24.04 の Docker の中で行う。Mac では `bash scripts/docker.sh <コマンド>`（例: `bash scripts/docker.sh cargo test -p hondana-domain`）。手順は `docs/docker.md`。
 - `scripts/verify.sh` とコミット前フックは、Mac で実行しても自動で Docker の中で動く。スクリプトは Linux（GNU）の書き方でよく、Mac 用の書き分けはしない。
-- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、実物確認（`live-check.sh`・`update-check.sh`・`published-update-check.sh`）、公開（`deploy-updates.sh`）、git の push だけ。
+- Mac で直接動かすのは、デスクトップ版の起動（`cargo tauri dev`）、署名と版作り（`updater-keygen.sh`・`release-desktop.sh`）、実物確認（`live-check.sh`・`shell-check.sh`・`update-check.sh`・`published-update-check.sh`）、公開（`deploy-updates.sh`）、git の push だけ。
 - Docker に見せるのは hondana のフォルダだけ。`~/.tauri`（署名の秘密鍵）は渡さない。
 
 ## コマンド
 - 作業を始める前に一度: `bash scripts/install-hooks.sh`（fmt・制約・clippy・テストが通らないとコミットできなくなる）
-- 全部まとめて検証: `bash scripts/verify.sh`（fmt, 制約とその自己テスト, 桁・行数・複雑さ, TypeScript の型と lint, clippy, test, wasm, カバレッジ, 画面テスト, 速さ, 起動確認, ライセンス一覧, cargo-audit）
+- ふだんのテスト: `bash scripts/quick.sh`（Rust・ストアの窓のプログラム・画面テストだけ。数秒）
+- 全部まとめて検証: `bash scripts/verify.sh`（規則と型と lint、検査の自己テスト、Rust のテストとカバレッジ、画面テスト、にせのストアでの本物のアプリ、ライセンスと脆弱性を同時に動かし、最後に速さを単独で測る。出てこない道具があれば落ちる）
 - 一部だけ確かめる: `scripts/limits.sh`（桁・行数・複雑さ）、`scripts/typescript.sh`（型・lint・組み立てのずれ）、`scripts/coverage.sh`（カバレッジ）。いずれも `bash scripts/docker.sh bash …`
-- テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）
-- 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。ログインあり・なし・つながらない時の起動と、本物のメニューを確かめる。開発版は閉じてから、配布版は開いたままでよい。書名は出さない）
+- テストの強さを確かめる: `bash scripts/mutants.sh`（cargo-mutants。等価ミュータントは `docs/equivalent-mutants.txt`）。ストアの窓のプログラムは `bash scripts/docker.sh node scripts/mutants-ts.ts`（等価は `docs/equivalent-mutants-ts.txt`）
+- 本物のアプリを画面を出さずに確かめる: `bash scripts/fake-store-check.sh`（Docker の仮想画面と、`e2e/store-replies.ts` のにせのストア。決めていない通信があれば落ちる）
+- 本物のストアで本が開くか確かめる: `bash scripts/live-check.sh`（Mac だけ。Ki のログインを使うので、`store-scripts` や読み取りを変えた時だけ。書名は出さない）
+- Mac の窓・メニュー・Dock・つながらない時の起動を確かめる: `bash scripts/shell-check.sh`（Mac だけ。ログイン不要で、ふだんの本棚のデータも使わない。版を出す前に必須）
 - 更新を本物で確かめる: `bash scripts/update-check.sh`（Mac だけ。古い版のアプリが、作った版をダウンロードし、署名を確かめ、入れ替わって再起動するまで。改ざん・途中で止まるダウンロードも。`release-desktop.sh` の最後でも実行）。公開の後は `bash scripts/published-update-check.sh <一つ前の版>` で、配った版そのものが更新できるか確かめる
 - 依存の脆弱性: `cargo audit`（verify.sh の最後でも実行。脆弱性が出たら依存を上げる。保守終了の警告は経過観察）
-- デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`、起動確認: `bash scripts/desktop-smoke.sh`（Linux では仮想ディスプレイで15秒起動）
+- デスクトップ版の画面用ビルド: `bash scripts/build-desktop-frontend.sh`
 - 配布ページと更新ファイルを置く: `bash scripts/deploy-updates.sh`（Ki の Mac で。ページは `site-draft/` を `scripts/build-site.sh` が版の情報で埋めて作る。ヘッダーは `updates-site/_headers`）
 - 共有フォルダ上ではビルド成果物を実行できないので、`CARGO_TARGET_DIR` は `$HOME/.hondana-target`（スクリプトが設定する）。
 
@@ -84,7 +88,7 @@
 - `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
 - `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル。`presenter/` に本棚・選択肢・知らせ・「？」・文言を分ける）。
 - `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・道具の列・選択肢・シリーズ・カード）に分ける。端末内保存は `device_storage.rs` だけが localStorage に触れる。`desktop_bridge.rs` が Tauri を呼ぶ。
-- `crates/desktop`: Tauri の殻。コマンドは `build.rs` の AppManifest で宣言したものだけで、 `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。
+- `crates/desktop`: Tauri の殻。コマンドは `build.rs` の AppManifest で宣言したものだけで、 `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。 `windows.rs`（窓の土台）→ `login.rs` → `store_pages.rs` → `shelf_reading.rs`（一覧を読む）・`book_opening.rs`（本を開く）の順に積む。`updates.rs` は更新、`checking.rs` は開発版だけの切り替え。
 - `crates/adapters/src/desktop.rs`: 結果の読み取り（`read_probe`）。ストアの窓で動かす JS の組み立ては `desktop/program.rs`。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.ts` が jsdom で実行して確かめる。
-- `bookmarklet/`: デスクトップ版のストアの窓で動く小さな TypeScript（Node のテスト付き。名前は Web版の名残）。`kindle.ts` / `kobo.ts` / `honto.ts`（ページの読み取りは `honto-shelf.ts`）が一覧の読み方、`*-reader.ts` と `open-book.ts` が本の開き方、`desktop.ts` が結果を置く部分、`page.ts` がブラウザとの境目、`entry/` が入口。`built/` は `bash scripts/docker.sh bash scripts/build-store-scripts.sh` で作る JS で、手で直さずコミットする（ずれると検査が落ちる）。
-- `e2e/`: ビルドした画面を jsdom で動かす画面テスト（TypeScript）。操作は `harness.ts`、まねた窓は `fake-window.ts`、まねたストアのページは `store-page.ts`。
+- `store-scripts/`: デスクトップ版のストアの窓で動く小さな TypeScript（Node のテスト付き）。`shared/` が共通（`desktop.ts` が結果を置く部分、`page.ts` がブラウザとの境目、`open-book.ts` が本の開き方）、`stores/<ストア>/` がストアごとの読み方（`shelf.ts`）と開き方（`reader.ts`）、`entry/` が入口と全ストアをまとめたテスト。ストアどうしは参照しない。`built/` は `bash scripts/docker.sh bash scripts/build-store-scripts.sh` で作る JS で、手で直さずコミットする（ずれると検査が落ちる）。
+- `e2e/`: ビルドした画面を jsdom で動かす画面テスト（TypeScript）。実時間を待たず、`fake-clock.ts` の時計を進める。操作は `harness.ts`、まねた窓は `fake-window.ts`、まねたストアのページは `store-page.ts`、ストアの答えは `store-replies.ts` の1か所（`fake-stores.ts` が本物のアプリにも同じ答えを返す）。

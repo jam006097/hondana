@@ -1,6 +1,8 @@
 use crate::decoration::{full_version_title, strip_labels};
 use crate::series::closing_volume;
-use crate::{Title, Volume, normalize_text};
+use crate::text::normalize_text;
+use crate::values::Title;
+use crate::volume::Volume;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct BookName {

@@ -1,4 +1,4 @@
-use crate::DomainError;
+use crate::error::DomainError;
 
 fn non_blank(raw: &str, error: DomainError) -> Result<String, DomainError> {
     let trimmed = raw.trim();

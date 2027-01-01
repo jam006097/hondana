@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
-use crate::{
-    Author, Holding, HttpsUrl, SeriesTitle, Store, Title, Volume,
-    normalize_text,
-};
+use crate::holding::{Holding, Store};
+use crate::series::SeriesTitle;
+use crate::text::normalize_text;
+use crate::values::{Author, HttpsUrl, Title};
+use crate::volume::Volume;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {

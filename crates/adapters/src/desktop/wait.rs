@@ -1,13 +1,16 @@
+use std::time::Duration;
+
 use hondana_domain::Store;
 
 use super::{PageState, Probe};
-use crate::presenter::{StoreWindow, store_from_value};
-use crate::store_for_origin;
+use crate::import::store_for_origin;
+use crate::presenter::StoreWindow;
+use crate::store_code::store_from_code;
 
+pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 pub const MAX_PAGE_CHECKS: u32 = 40;
 pub const MAX_READER_CHECKS: u32 = 100;
-pub const READER_POLL: std::time::Duration =
-    std::time::Duration::from_millis(200);
+pub const READER_POLL: Duration = Duration::from_millis(200);
 pub const MAX_PROBES: u32 = 600;
 const CHECKS_BEFORE_ASKING_TO_LOG_IN: u32 = 10;
 
@@ -104,7 +107,7 @@ pub enum Step<T> {
 }
 
 pub fn parse_store_code(code: &str) -> Result<Store, CollectError> {
-    store_from_value(code).ok_or(CollectError::UNKNOWN_STORE)
+    store_from_code(code).ok_or(CollectError::UNKNOWN_STORE)
 }
 
 pub fn page_reply(
@@ -118,8 +121,16 @@ pub fn page_reply(
     }
 }
 
-pub fn store_origin_matches(store: Store, origin: &str) -> bool {
-    store_for_origin(origin) == Some(store)
+pub fn store_page_shown(
+    store: Store,
+    origin: Option<&str>,
+    window_is_open: bool,
+) -> Result<(), CollectError> {
+    match origin {
+        Some(origin) if store_for_origin(origin) == Some(store) => Ok(()),
+        None if !window_is_open => Err(CollectError::WINDOW_GONE),
+        _ => Err(CollectError::NOT_ON_STORE),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

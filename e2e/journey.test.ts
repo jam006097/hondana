@@ -5,60 +5,33 @@ import type { Args, Replies } from './fake-window.ts';
 import { openApp } from './harness.ts';
 import type { StorePageSetup } from './store-page.ts';
 import { FakeStorePage } from './store-page.ts';
-
-interface Journey extends StorePageSetup {
-  reader: RegExp;
-}
+import { READERS, storeReply, TITLES } from './store-replies.ts';
 
 const BOOK_ID = '12345678';
-const KINDLE_READER = 'https://read.amazon.co.jp/?asin=B000000001';
-const KOBO_READER = 'https://readnow.kobo.com/book';
-const HONTO_READER = 'https://bs.web-viewer.honto.jp/viewer/';
-const TITLE = '架空の本';
-
-const HONTO_SHELF = `<script>Honto.Common.Ajax.blockData["a1"] =
-  {"blockId":11111111,"className":"MemDisplayMyBookShelfListPc"};</script>
-  <p>1 件中 1 件～ 1 件を表示</p>
-  <a id="dy_030_prdNm[0]"
-    href="https://honto.jp/ebook/pd_${BOOK_ID}.html">${TITLE}</a>`;
-
-const KINDLE_LIST = {
-  itemsList: [
-    { asin: 'B000000001', title: TITLE, webReaderUrl: KINDLE_READER },
-  ],
+const LIBRARIES: Record<StoreCode, string> = {
+  kindle: 'https://read.amazon.co.jp/kindle-library',
+  kobo: 'https://books.rakuten.co.jp/e-book/kobo/library/',
+  honto: 'https://honto.jp/my/shelf.html',
 };
-const KOBO_LIST = {
-  items: [{ productId: BOOK_ID, title: TITLE }],
-  meta: { endNum: 1, sumCount: 1 },
-};
-const KOBO_LINK = { resultCode: '00', url: KOBO_READER };
 
-const JOURNEYS: Record<StoreCode, Journey> = {
-  kindle: {
-    url: 'https://read.amazon.co.jp/kindle-library',
-    reader: /^https:\/\/read\.amazon\.co\.jp\/.*B000000001$/,
-    answer: () => KINDLE_LIST,
-  },
-  kobo: {
-    url: 'https://books.rakuten.co.jp/e-book/kobo/library/',
-    reader: /^https:\/\/readnow\.kobo\.com\//,
-    answer: (request) => ({
-      result: request.endsWith('webreaderAuthLink') ? KOBO_LINK : KOBO_LIST,
-    }),
-  },
-  honto: {
-    url: 'https://honto.jp/my/shelf.html',
-    html: HONTO_SHELF,
-    reader: /^https:\/\/bs\.web-viewer\.honto\.jp\//,
-    answer: (request) =>
-      request === '/view_interface.php'
-        ? JSON.stringify({ url: HONTO_READER })
-        : HONTO_SHELF,
-  },
-};
+function answerAt(place: string, request: string, init?: RequestInit): unknown {
+  const body = typeof init?.body === 'string' ? init.body : '';
+  const ask = { method: init?.method ?? 'GET', url: new URL(request, place) };
+  const reply = storeReply('in', { ...ask, body });
+  assert.ok(reply, `ストアが答えない頼み方: ${ask.method} ${request}`);
+  assert.ok(!('to' in reply));
+  return 'json' in reply ? reply.json : reply.html;
+}
+
+function storePage(store: StoreCode): StorePageSetup {
+  const url = LIBRARIES[store];
+  const answer = (request: string, init?: RequestInit) =>
+    answerAt(url, request, init);
+  return { url, html: String(answer(url)), answer };
+}
 
 async function onStorePage(store: string, program: string) {
-  const page = new FakeStorePage(JOURNEYS[store as StoreCode]);
+  const page = new FakeStorePage(storePage(store as StoreCode));
   page.run(program);
   return { probe: await page.settled(), link: page.arrived[0] };
 }
@@ -86,20 +59,18 @@ function appOnStorePages(arrived: string[]): Replies {
 test('every store has a journey from its shelf to its reader', async () => {
   const app = await openApp();
   const offered = app.attributes('button.store-collect', 'data-store');
-  assert.deepEqual(offered.sort(), Object.keys(JOURNEYS).sort());
+  assert.deepEqual(offered.sort(), Object.keys(LIBRARIES).sort());
 });
 
-for (const store of Object.keys(JOURNEYS) as StoreCode[]) {
+for (const store of Object.keys(LIBRARIES) as StoreCode[]) {
   test(`${store}: pressing a book arrives at the store reader`, async () => {
     const arrived: string[] = [];
     const app = await openApp({ replies: appOnStorePages(arrived) });
     await app.read(store);
-    await app.pause(10);
-    assert.deepEqual(app.titles(), [TITLE]);
+    await app.until(() => app.titles().length > 0);
+    assert.deepEqual(app.titles(), TITLES);
     await app.click('.shelf .book a.open-cover');
-    await app.pause(10);
-    assert.equal(arrived.length, 1, app.text('.opening .notice'));
-    assert.match(arrived[0] ?? '', JOURNEYS[store].reader);
-    assert.equal(app.all('.opening').length, 0);
+    await app.until(() => app.all('.opening').length === 0);
+    assert.deepEqual(arrived, [READERS[store]]);
   });
 }

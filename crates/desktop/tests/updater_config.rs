@@ -43,9 +43,9 @@ const PUBLIC_KEY_HEADER: &str =
     "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBr";
 
 #[test]
-fn the_committed_key_file_is_empty_or_a_public_key() {
+fn the_committed_key_file_is_a_public_key() {
     let key = include_str!("../updater.pub").trim();
-    assert!(key.is_empty() || key.starts_with(PUBLIC_KEY_HEADER));
+    assert!(key.starts_with(PUBLIC_KEY_HEADER));
 }
 
 #[test]

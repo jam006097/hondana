@@ -6,6 +6,8 @@ import { fakeWindow, startApp } from './fake-window.ts';
 export const LIBRARY_KEY = 'hondana.library.v1';
 export const PERSIST_KEY = 'hondana.persist';
 const PREPARE_AFTER_MS = 3000;
+const TURNS_TO_SETTLE = 8;
+const MOST_TURNS = 500;
 const COVERS = '.shelf .book a.open-cover';
 
 type Field = HTMLInputElement | HTMLSelectElement;
@@ -19,8 +21,8 @@ export function refusing(message: string) {
   return () => Promise.reject(message);
 }
 
-function shownText(element: Element | null): string {
-  return element?.textContent.trim() ?? '';
+function shownText(element: Element): string {
+  return element.textContent.trim();
 }
 
 export class App {
@@ -45,7 +47,7 @@ export class App {
   }
 
   text(selector: string): string {
-    return shownText(this.document.querySelector(selector));
+    return shownText(this.one(selector));
   }
 
   texts(selector: string): string[] {
@@ -79,21 +81,44 @@ export class App {
   }
 
   async settle(): Promise<void> {
-    for (let turn = 0; turn < 5; turn += 1) {
-      await this.wait(0);
+    for (let turn = 0; turn < TURNS_TO_SETTLE; turn += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+      this.fake.clock.advance(0);
     }
   }
 
-  async pause(times = 1): Promise<void> {
-    for (let turn = 0; turn < times; turn += 1) {
-      await this.wait(20);
+  async until(done: () => boolean): Promise<void> {
+    for (let turn = 0; turn < MOST_TURNS && !done(); turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
       await this.settle();
     }
+    assert.ok(done(), '待っても画面が変わらない');
+  }
+
+  nothingShown(selector: string): void {
+    assert.equal(this.all(selector).length, 0, `画面にある: ${selector}`);
+  }
+
+  everyIs(selector: string, state: string): boolean {
+    this.one(selector);
+    return this.all(selector).every((element) => element.matches(state));
+  }
+
+  async hear(event: string, payload: string | null = null): Promise<void> {
+    const listener = this.fake.heard.get(event);
+    assert.ok(listener, `聞いていない知らせ: ${event}`);
+    listener({ payload });
+    await this.settle();
+  }
+
+  async pass(ms: number): Promise<void> {
+    this.fake.clock.advance(ms);
+    await this.settle();
   }
 
   async click(selector: string): Promise<void> {
     this.one(selector).click();
-    await this.pause();
+    await this.settle();
   }
 
   async input(selector: string, value: string): Promise<void> {
@@ -122,34 +147,20 @@ export class App {
     const cover = this.all(COVERS)[this.titles().indexOf(title)];
     assert.ok(cover, `本が無い: ${title}`);
     cover.click();
-    await this.pause();
+    await this.settle();
   }
 
   async refreshList(): Promise<void> {
     await this.click('button.refresh-list');
-    await this.pause(5);
+    await this.settle();
   }
 
   prepareReaders(): Promise<void> {
-    return this.runTimers(PREPARE_AFTER_MS);
-  }
-
-  async runTimers(ms: number): Promise<void> {
-    this.fake.timers
-      .filter((timer) => !timer.repeats && timer.ms === ms)
-      .forEach((timer) => {
-        timer.run();
-      });
-    await this.pause();
+    return this.pass(PREPARE_AFTER_MS);
   }
 
   callsOf(command: string) {
     return this.fake.calls.filter((call) => call.command === command);
-  }
-
-  private async wait(ms: number): Promise<void> {
-    const { window } = this.fake;
-    await new Promise((resolve) => window.setTimeout(resolve, ms));
   }
 
   private async enter(

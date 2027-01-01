@@ -1,6 +1,6 @@
 use hondana_domain::Store;
 
-use crate::desktop::{LoginNews, LoginReport};
+use crate::login_news::{LoginNews, LoginReport};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LoginState {

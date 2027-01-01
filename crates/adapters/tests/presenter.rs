@@ -12,7 +12,7 @@ fn book(store: Store, percent: Option<u8>) -> Holding {
             .cover("https://thumbnail.image.rakuten.co.jp/c.jpg"),
         Store::Honto => hondana_testkit::honto("1", "テストの架空読本"),
     };
-    let builder = builder.authors(&["Kai Bell", "和田 卓人"]);
+    let builder = builder.authors(&["Kasora Name", "山田 太郎"]);
     percent
         .map_or(builder.clone(), |p| builder.percent(p))
         .build()
@@ -27,7 +27,7 @@ fn card_model_lists_one_link_per_store() {
     let entry = library.view(&ViewQuery::default()).remove(0);
     let card = card_model(&entry);
     assert_eq!(card.title, "テストの架空読本");
-    assert_eq!(card.authors, "Kai Bell、和田 卓人");
+    assert_eq!(card.authors, "Kasora Name、山田 太郎");
     assert_eq!(
         card.cover_src.as_deref(),
         Some("https://m.media-amazon.com/c.jpg")

@@ -13,12 +13,13 @@ description: まとめ本棚で機能を1つ足したら必ず通す品質確認
 - テスト名は「何がどうなるか」を言っているか。1つのテストは1つの振る舞いか。
 - 公開APIだけで確かめているか（実装の中身に依存していないか）。
 - 境界値（空・0・上限・上限+1・不正な形式）と異常系があるか。
-- `bash scripts/mutants.sh` を流し、生き残ったミュータントがないこと。等価ミュータントだけは理由を書いて `docs/equivalent-mutants.txt` へ。
+- `bash scripts/mutants.sh` を流し、生き残ったミュータントがないこと。等価ミュータントだけは理由を書いて `docs/equivalent-mutants.txt` へ。ストアの窓のプログラムを変えたら `node scripts/mutants-ts.ts` も流す。
+- 何も無い時にも通る確認になっていないか（空の一覧への `every`、`?.()`、無い部品の空文字）。壊す前に通り、壊すと落ちることを両方見る。
 
 ## 2. テストのリファクタリング
 - 準備の重複は `crates/testkit` のビルダー（`kindle(..)`, `kobo(..)`）へ寄せる。
 - 読み手が「準備・実行・確認」をひと目で追えるか。マジックナンバーに名前を付ける。
-- 画面に関わる確認は `e2e/`、ブックマークレットは `bookmarklet/*.test.ts` に置く。
+- 画面に関わる確認は `e2e/`、ストアの窓のプログラムは `store-scripts/**/*.test.ts` に置く。
 
 ## 3. コードのリファクタリング
 - 名前、重複、長い関数、型で表せる条件（newtype・enum・空にならない型）。
@@ -36,14 +37,16 @@ description: まとめ本棚で機能を1つ足したら必ず通す品質確認
 ## 6. セキュリティレビュー
 - 外から来る値（受け渡しJSON、送り元オリジン、保存データ）はすべて検証してから使うか。
 - 画面に出すURLは domain の `Store::is_official_link` / `is_official_cover` を通っているか。
-- ブックマークレットはストアのログイン状態で動く。外部コードの読み込み・外部への送信・Cookie や保存領域への接触がないか（check-constraints が検出）。`postMessage` の送り先はアプリのオリジン指定か。
+- ストアの窓のプログラムはストアのログイン状態で動く。外部コードの読み込み・外部への送信・Cookie や保存領域への接触がないか（check-constraints が検出）。`postMessage` の送り先はアプリのオリジン指定か。
 - CSP（デスクトップ版は `crates/desktop/tauri.conf.json`、更新ファイル置き場は `updates-site/_headers`）を緩めていないか。
 - `cargo audit` で依存の脆弱性を確認する。
 - 個人データ（Kiの本棚など）をテストやリポジトリに入れていないか。テストの書名は架空のものにする。
 
-## 7. 実物確認（読み方・開き方・窓を変えた時は必ず）
+## 7. 実物確認
 - `e2e/journey.test.ts` に、使う人の操作の通し（押す→結果が見える）があるか。部品のテストだけで済ませない。
-- Mac で `bash scripts/live-check.sh <ストア>`。本物のストアで本を開き、リーダーに着くこと。`docs/live-check.txt` をコミットする。
+- 窓の殻は `bash scripts/fake-store-check.sh`（verify に入っている。画面もログインも要らない）。新しい動きは `live_check.rs` と `e2e/store-replies.ts` に足す。
+- ストアの読み方・開き方を変えた時だけ、Mac で `bash scripts/live-check.sh <ストア>`。本物のストアで本を開き、リーダーに着くこと。返事の形が変わっていたら `e2e/store-replies.ts` も直す。
+- 版を出す前は、Mac で `bash scripts/shell-check.sh`（ログイン不要）。`docs/live-check.txt` をコミットする。
 - 実物確認ができない機能は出さない。確かめる手段を作るか、機能を外す（ADR-0028）。OS との境目（メニュー・更新・再起動・窓・通信切れ）も対象。
 
 ## 8. 新しい目での確認（完了報告の前に必ず）

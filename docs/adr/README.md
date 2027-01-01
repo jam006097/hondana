@@ -30,5 +30,7 @@
 | [0026](0026-typescript-and-limits.md) | JavaScript をやめて TypeScript にし、桁・行数・複雑さ・カバレッジの上限を検査する |
 | [0027](0027-login-state-and-notices.md) | ストアごとのログイン状態を出し、知らせを画面の下に浮かべる |
 | [0028](0028-prove-before-release.md) | 機能とテストをセットにし、本物で確かめた版だけを出す |
+| [0029](0029-folders-as-layers.md) | フォルダを層にし、参照の向きを表で決めて機械で守る |
+| [0030](0030-tests-without-screen-or-login.md) | 本物のアプリを、画面もログインも使わずに毎回確かめる |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

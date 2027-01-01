@@ -8,12 +8,12 @@ report=$(mktemp)
 trap 'rm -f "$report"' EXIT
 node --test --experimental-test-coverage \
   --test-coverage-lines="$least" --test-coverage-branches="$least" --test-coverage-functions="$least" \
-  --test-coverage-include='bookmarklet/*.ts' --test-coverage-exclude='bookmarklet/*.test.ts' --test-coverage-exclude='bookmarklet/testing.ts' \
-  bookmarklet/*.test.ts > "$report" 2>&1 || { cat "$report"; exit 1; }
-for source in bookmarklet/*.ts; do
-  case "$source" in *.test.ts | bookmarklet/testing.ts) continue ;; esac
-  grep -qE "[ /]$(basename "$source") +\|" "$report" || { echo "テストが1つも読み込んでいません: $source"; exit 1; }
-done
+  --test-coverage-include='store-scripts/shared/**/*.ts' --test-coverage-include='store-scripts/stores/**/*.ts' \
+  --test-coverage-exclude='store-scripts/**/*.test.ts' --test-coverage-exclude='store-scripts/shared/testing.ts' \
+  'store-scripts/**/*.test.ts' > "$report" 2>&1 || { cat "$report"; exit 1; }
+wanted=$(find store-scripts/shared store-scripts/stores -name '*.ts' ! -name '*.test.ts' ! -name testing.ts | wc -l)
+measured=$(grep -cE '\.ts +\|' "$report" || true)
+[ "$measured" -eq "$wanted" ] || { cat "$report"; echo "テストが1つも読み込んでいないプログラムがあります（$wanted 個のうち $measured 個だけ測れました）"; exit 1; }
 grep -E 'all files' "$report"
 cargo llvm-cov --quiet -p hondana-domain -p hondana-application -p hondana-adapters \
   --fail-under-lines "$least" --fail-under-functions "$least" --fail-under-regions "$least" \

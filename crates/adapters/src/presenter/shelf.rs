@@ -2,7 +2,7 @@ use hondana_domain::{
     Author, Bundle, Holding, Library, Percent, ShelfEntry, ShelfGroup, Store,
 };
 
-use super::choices::store_value;
+use crate::store_code::store_code;
 
 const SAMPLE_MARK: &str = "サンプル";
 const STACKED_COVERS: usize = 3;
@@ -263,7 +263,7 @@ pub fn store_filters(library: &Library) -> Vec<StoreFilterModel> {
         .into_iter()
         .filter(|store| library.count(*store) > 0)
         .map(|store| StoreFilterModel {
-            value: store_value(store),
+            value: store_code(store),
             label: format!("{} {}", store.label(), library.count(store)),
             store: Some(store),
         });

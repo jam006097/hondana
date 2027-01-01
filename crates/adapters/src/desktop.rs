@@ -1,7 +1,7 @@
 use hondana_domain::{HttpsUrl, Store, official_store_link};
 use serde::Deserialize;
 
-use crate::store_for_origin;
+use crate::import::store_for_origin;
 
 mod login;
 mod program;
@@ -9,10 +9,9 @@ mod reader;
 mod update;
 mod wait;
 
-pub use login::{
-    LOGIN_EVENT, LoginNews, LoginReport, PageWatch, never_opened,
-    store_of_window,
-};
+pub use crate::login_news::{LOGIN_EVENT, LoginNews, LoginReport};
+pub use crate::store_code::store_code;
+pub use login::{PageWatch, never_opened, store_of_window};
 
 pub use program::{
     PAGE_STATE_SCRIPT, PROBE_SCRIPT, READER_LOOK_SCRIPT, reader_program,
@@ -30,8 +29,9 @@ pub use reader::{
 
 pub use wait::{
     CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES,
-    MAX_READER_CHECKS, READER_POLL, ReaderWait, Step, UNREADABLE_REPLY,
-    is_unreadable_reply, page_reply, parse_store_code, store_origin_matches,
+    MAX_READER_CHECKS, POLL_INTERVAL, READER_POLL, ReaderWait, Step,
+    UNREADABLE_REPLY, is_unreadable_reply, page_reply, parse_store_code,
+    store_page_shown,
 };
 
 pub fn reader_window_label(store: Store) -> &'static str {
@@ -103,14 +103,6 @@ struct ProbeDto {
     state: String,
     payload: Option<String>,
     message: Option<String>,
-}
-
-pub fn store_code(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "kindle",
-        Store::Kobo => "kobo",
-        Store::Honto => "honto",
-    }
 }
 
 pub fn store_window_label(store: Store) -> &'static str {

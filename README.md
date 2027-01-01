@@ -67,7 +67,7 @@ Rust のワークスペースで、内側の層ほどほかに頼りません。
 | `crates/adapters` | 保存の形式、ストアから届く一覧の読み取り、画面の文言 |
 | `crates/web` | 画面（Leptos、WebAssembly） |
 | `crates/desktop` | Mac アプリ（Tauri 2）。ストアの窓とコマンド |
-| `bookmarklet/` | ストアの窓の中で本棚の一覧を読む JavaScript |
+| `store-scripts/` | ストアの窓の中で本棚の一覧を読み、本を開く TypeScript |
 
 設計の判断は [docs/adr](docs/adr/README.md)、開発のルールは [CLAUDE.md](CLAUDE.md) にあります。先に落ちるテストを書いてから作る TDD で進めています。
 

@@ -1,5 +1,5 @@
-use crate::normalize_text;
 use crate::numeral::{arabic, kanji_side_by_side, number};
+use crate::text::normalize_text;
 
 const PREFIXES: [&str; 12] = [
     "第", "volume", "vol.", "vol", "#", "巻の", "巻ノ", "巻之", "巻", "其の",

@@ -1,4 +1,4 @@
-use hondana_domain::{Grouping, SortKey, Store};
+use hondana_domain::{Grouping, SortKey};
 
 pub const SORT_CHOICES: [(&str, &str); 3] = [
     ("recent", "最近開いた順"),
@@ -25,19 +25,5 @@ pub fn grouping_from_value(value: &str) -> Grouping {
         "author" => Grouping::Author,
         "none" => Grouping::Separate,
         _ => Grouping::Series,
-    }
-}
-
-pub fn store_from_value(value: &str) -> Option<Store> {
-    Store::ALL
-        .into_iter()
-        .find(|store| store_value(*store) == value)
-}
-
-pub(super) fn store_value(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "kindle",
-        Store::Kobo => "kobo",
-        Store::Honto => "honto",
     }
 }

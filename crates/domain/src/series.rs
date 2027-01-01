@@ -3,8 +3,10 @@ use crate::decoration::{
     without_trial_marks,
 };
 use crate::numeral::{arabic, is_numeral, sign};
+use crate::text::normalize_text;
 use crate::text::to_halfwidth;
-use crate::{Title, Volume, normalize_text};
+use crate::values::Title;
+use crate::volume::Volume;
 
 const ORDINAL: char = '第';
 const NAME_TAILS: [&str; 5] = ["第", "vol.", "Vol.", "VOL.", "#"];

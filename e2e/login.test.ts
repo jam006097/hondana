@@ -11,10 +11,7 @@ const WAITED_ENOUGH_MS = 20_000;
 const stateOf = (app: App, store: StoreCode) =>
   app.text(`.store-tile[data-store="${store}"] .login-state`);
 
-async function told(app: App, payload: string) {
-  app.fake.heard.get(LOGIN_EVENT)?.({ payload });
-  await app.pause();
-}
+const told = (app: App, payload: string) => app.hear(LOGIN_EVENT, payload);
 
 test('every store says that its login is being checked', async () => {
   const app = await openApp();
@@ -41,7 +38,9 @@ test('an unknown report changes nothing', async () => {
 test('a store that does not answer says it cannot be checked', async () => {
   const app = await openApp();
   await told(app, 'kindle library');
-  await app.runTimers(WAITED_ENOUGH_MS);
+  await app.pass(WAITED_ENOUGH_MS - 1);
+  assert.equal(stateOf(app, 'honto'), '確認中…');
+  await app.pass(1);
   assert.equal(stateOf(app, 'kindle'), 'ログイン済み');
   assert.equal(stateOf(app, 'honto'), '確認できません');
 });

@@ -8,14 +8,15 @@ const GOOD_NEWS_STAYS_MS = 8000;
 const LOGIN = 'button.store-login[data-store="kindle"]';
 
 async function later(app: App) {
-  await app.runTimers(GOOD_NEWS_STAYS_MS);
+  await app.pass(GOOD_NEWS_STAYS_MS);
 }
 
 test('good news floats over the page and goes away by itself', async () => {
   const app = await openApp();
   await app.collect('kindle', ONE_KINDLE_BOOK);
+  await app.pass(GOOD_NEWS_STAYS_MS - 1);
   assert.match(app.text('.toasts .notice'), /取り込みました/);
-  await later(app);
+  await app.pass(1);
   assert.equal(app.all('.toast').length, 0);
 });
 
@@ -48,11 +49,10 @@ test('reading shows that it is still going on', async () => {
 test('an older timer does not hide newer news', async () => {
   const app = await openApp();
   await app.collect('kindle', ONE_KINDLE_BOOK);
-  const [first] = app.fake.timers.filter(
-    (timer) => timer.ms === GOOD_NEWS_STAYS_MS,
-  );
+  await app.pass(GOOD_NEWS_STAYS_MS - 1);
   await app.check('input.persist', false);
-  first?.run();
-  await app.pause();
-  assert.equal(app.all('.toast').length, 1);
+  await app.pass(1);
+  assert.match(app.text('.toast .notice'), /消しました/);
+  await app.pass(GOOD_NEWS_STAYS_MS - 1);
+  assert.equal(app.all('.toast').length, 0);
 });

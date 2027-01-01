@@ -60,8 +60,8 @@ impl BrowserRepository {
 
     pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
         if on {
-            write(PERSIST_KEY, PERSIST_ON)?;
             write(LIBRARY_KEY, &library_to_json(&self.memory.load()?))?;
+            write(PERSIST_KEY, PERSIST_ON)?;
         } else {
             forget(LIBRARY_KEY)?;
             write(PERSIST_KEY, PERSIST_OFF)?;

@@ -42,7 +42,7 @@ test('an answer closes with the Escape key', async () => {
   const { window } = app.fake;
   const escape = new window.KeyboardEvent('keydown', { key: 'Escape' });
   window.dispatchEvent(escape);
-  await app.pause();
+  await app.settle();
   assert.equal(app.all('.help-bubble').length, 0);
 });
 

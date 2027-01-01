@@ -3,6 +3,7 @@ use hondana_adapters::presenter::{
 };
 use hondana_application::{RepositoryError, clear_library};
 use leptos::prelude::*;
+use web_sys::HtmlInputElement;
 
 use super::help::Help;
 use super::state::AppState;
@@ -19,6 +20,15 @@ fn outcome(
         Some(Err(error)) => Notice::error(error.to_string()),
         None => Notice::error(failed),
     }
+}
+
+fn switch_saving(
+    shelf: AppState,
+    persist: RwSignal<bool>,
+    switch: &HtmlInputElement,
+) {
+    keep_saving(shelf, persist, switch.checked());
+    switch.set_checked(persist.get_untracked());
 }
 
 fn keep_saving(shelf: AppState, persist: RwSignal<bool>, on: bool) {
@@ -84,7 +94,7 @@ fn SavingSwitch(shelf: AppState) -> impl IntoView {
                 role="switch"
                 prop:checked=move || persist.get()
                 on:change=move |event| {
-                    keep_saving(shelf, persist, event_target_checked(&event));
+                    switch_saving(shelf, persist, &event_target(&event));
                 }
             />
             <span>{PERSIST_LABEL}</span>

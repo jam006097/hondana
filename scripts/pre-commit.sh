@@ -12,4 +12,4 @@ bash scripts/limits.sh
 bash scripts/shell-lint.sh
 bash scripts/typescript.sh
 cargo clippy --workspace --all-targets --quiet -- -D warnings
-cargo test --workspace --quiet > /dev/null
+bash scripts/quick.sh

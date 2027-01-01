@@ -1,13 +1,14 @@
 use std::time::Duration;
 
-use hondana_adapters::desktop::store_code;
+use hondana_adapters::desktop::{POLL_INTERVAL, store_code};
 use hondana_domain::Store;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::{MAIN_WINDOW, POLL_INTERVAL, ask_page};
+use crate::windows::{MAIN_WINDOW, ask_page};
 
 const SCREEN_LOOKS: u32 = 40;
 const LONG_LOOKS: u32 = 400;
+const OPENS_AND_CLOSES_IN: Duration = Duration::from_millis(100);
 pub const NOTED: &str = "window.noted";
 const TOAST: &str = ".toast:not(.opening)";
 
@@ -82,6 +83,45 @@ pub async fn wait_until_shown(
         tokio::time::sleep(POLL_INTERVAL).await;
     }
     Err(format!("{label} never came up"))
+}
+
+pub async fn wait_until_hidden(window: &WebviewWindow) -> Result<(), String> {
+    for _ in 0..SCREEN_LOOKS {
+        match window.is_visible() {
+            Ok(false) => return Ok(()),
+            Ok(true) => tokio::time::sleep(OPENS_AND_CLOSES_IN).await,
+            Err(_) => return Err(String::from("closing ended the reader")),
+        }
+    }
+    Err(String::from("the reader did not hide"))
+}
+
+async fn wait_until_window(
+    app: &AppHandle,
+    label: &str,
+    open: bool,
+) -> Result<(), String> {
+    for _ in 0..LONG_LOOKS {
+        if app.get_webview_window(label).is_some() == open {
+            return Ok(());
+        }
+        tokio::time::sleep(OPENS_AND_CLOSES_IN).await;
+    }
+    Err(format!("{label} open: {open} never came"))
+}
+
+pub async fn wait_until_open(
+    app: &AppHandle,
+    label: &str,
+) -> Result<(), String> {
+    wait_until_window(app, label, true).await
+}
+
+pub async fn wait_until_gone(
+    app: &AppHandle,
+    label: &str,
+) -> Result<(), String> {
+    wait_until_window(app, label, false).await
 }
 
 pub fn list_books_of(app: &AppHandle, store: Store) -> Result<(), String> {

@@ -1,0 +1,107 @@
+export type Layers = Record<string, readonly string[]>;
+
+export const CRATES: Layers = {
+  domain: [],
+  testkit: ['domain'],
+  application: ['domain'],
+  adapters: ['domain', 'application'],
+  web: ['domain', 'application', 'adapters'],
+  desktop: ['domain', 'adapters'],
+};
+
+const SHARED = 'store-scripts/shared';
+const KINDLE = 'store-scripts/stores/kindle';
+const KOBO = 'store-scripts/stores/kobo';
+const HONTO = 'store-scripts/stores/honto';
+
+export const FOLDERS: Layers = {
+  '.': [],
+  scripts: [],
+  [SHARED]: [],
+  [KINDLE]: [SHARED],
+  [KOBO]: [SHARED],
+  [HONTO]: [SHARED],
+  'store-scripts/entry': [SHARED, KINDLE, KOBO, HONTO],
+  e2e: [SHARED],
+};
+
+const DOMAIN: Layers = {
+  error: [],
+  text: [],
+  values: ['error'],
+  decoration: ['text'],
+  numeral: ['text'],
+  volume: ['text', 'numeral'],
+  series: ['text', 'decoration', 'numeral', 'values', 'volume'],
+  holding: ['error', 'values', 'decoration'],
+  shelf: ['text', 'values', 'volume', 'series', 'holding'],
+  book_name: ['text', 'values', 'decoration', 'volume', 'series'],
+  grouping: ['text', 'values', 'volume', 'holding', 'shelf'],
+  library: ['values', 'holding', 'shelf', 'book_name'],
+};
+
+const ADAPTERS: Layers = {
+  store_code: [],
+  reading_place: [],
+  login_news: ['store_code'],
+  import: ['store_code', 'reading_place'],
+  storage: ['store_code', 'reading_place', 'import'],
+  presenter: ['store_code', 'login_news'],
+  desktop: ['store_code', 'login_news', 'import', 'presenter'],
+};
+
+const WINDOWS = ['windows', 'login'];
+const DESKTOP: Layers = {
+  checking: [],
+  windows: ['checking'],
+  updates: ['checking'],
+  menu: ['windows'],
+  login: ['windows'],
+  store_pages: WINDOWS,
+  shelf_reading: [...WINDOWS, 'store_pages'],
+  book_opening: [...WINDOWS, 'store_pages'],
+  live_check: [...WINDOWS, 'checking', 'store_pages'],
+};
+
+const STATE = 'app/state';
+const HELP = 'app/help';
+const WEB: Layers = {
+  desktop_bridge: [],
+  device_storage: [],
+  [STATE]: ['desktop_bridge', 'device_storage'],
+  [HELP]: [STATE],
+  'app/banners': [STATE],
+  'app/cards': [STATE],
+  'app/choices': [STATE],
+  'app/import_panel': [STATE, HELP],
+  'app/series': [STATE, 'app/cards'],
+  'app/toolbar': [STATE, HELP, 'app/choices'],
+  'app/updates': [STATE, HELP, 'desktop_bridge'],
+  'app/settings': [STATE, HELP, 'app/updates', 'device_storage'],
+  'app/shelf_panel': [
+    STATE,
+    HELP,
+    'app/cards',
+    'app/choices',
+    'app/series',
+    'app/toolbar',
+  ],
+  app: [
+    STATE,
+    HELP,
+    'app/banners',
+    'app/import_panel',
+    'app/settings',
+    'app/shelf_panel',
+    'app/updates',
+  ],
+};
+
+export const MODULES: Record<string, Layers> = {
+  domain: DOMAIN,
+  application: {},
+  testkit: {},
+  adapters: ADAPTERS,
+  desktop: DESKTOP,
+  web: WEB,
+};

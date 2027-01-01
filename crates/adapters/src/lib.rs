@@ -1,8 +1,10 @@
 pub mod desktop;
 mod import;
+mod login_news;
 pub mod presenter;
 mod reading_place;
 mod storage;
+mod store_code;
 
 pub use import::{
     ImportError, ImportResult, parse_from_store, parse_import, store_for_origin,

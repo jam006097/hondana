@@ -58,7 +58,7 @@ fn same_book_in_both_stores_is_one_entry_with_two_holdings() {
             Store::Kindle,
             "B1",
             "テストの架空読本",
-            &["Kai Bell"],
+            &["Kasora Name"],
         )],
     );
     library.replace_store(
@@ -67,7 +67,7 @@ fn same_book_in_both_stores_is_one_entry_with_two_holdings() {
             Store::Kobo,
             "k1",
             "テストの架空読本",
-            &["Ｋａｉ Ｂｅｌｌ"],
+            &["Ｋａｓｏｒａ Ｎａｍｅ"],
         )],
     );
     let shelf = library.view(&ViewQuery::default());
@@ -170,8 +170,8 @@ fn searches_title_or_author_after_normalizing() {
     library.replace_store(
         Store::Kindle,
         vec![
-            holding(Store::Kindle, "B1", "ＴＤＤ入門", &["和田"]),
-            holding(Store::Kindle, "B2", "料理の本", &["和田"]),
+            holding(Store::Kindle, "B1", "ＴＤＤ入門", &["架空"]),
+            holding(Store::Kindle, "B2", "料理の本", &["架空"]),
             holding(Store::Kindle, "B3", "別の本", &["山田"]),
         ],
     );
@@ -181,7 +181,7 @@ fn searches_title_or_author_after_normalizing() {
     };
     assert_eq!(library.view(&by_title).len(), 1);
     let by_author = ViewQuery {
-        search: "和 田".to_owned(),
+        search: "架 空".to_owned(),
         ..ViewQuery::default()
     };
     assert_eq!(library.view(&by_author).len(), 2);

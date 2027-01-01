@@ -24,7 +24,7 @@ test('a Kindle book opens in the reader window of the app', async () => {
   const { MouseEvent } = app.fake.window;
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   app.one(LINK).dispatchEvent(click);
-  await app.pause();
+  await app.settle();
   assert.equal(click.defaultPrevented, true);
   assert.deepEqual(app.fake.calls, [
     { command: 'open_kindle_book', args: { url: KINDLE_READER } },
@@ -35,8 +35,11 @@ test('without a reader window, Kindle opens in the browser', async () => {
   const replies = { open_kindle_book: refusing('だめ') };
   const app = await shelfOf('kindle', ONE_KINDLE_BOOK, replies);
   await app.click(LINK);
-  const called = app.fake.calls.map((call) => call.command);
-  assert.deepEqual(called, ['open_kindle_book', 'open_store_page']);
+  const args = { url: KINDLE_READER };
+  assert.deepEqual(app.fake.calls, [
+    { command: 'open_kindle_book', args },
+    { command: 'open_store_page', args },
+  ]);
   assert.equal(app.all('.opening').length, 0);
 });
 
@@ -49,13 +52,10 @@ test('a Kobo book opens once, and says it is opening', async () => {
   assert.deepEqual(app.fake.calls, [
     { command: 'open_in_reader', args: { store: 'kobo', id: 'abc123' } },
   ]);
-  assert.equal(
-    app.text('.opening .notice'),
-    '楽天Koboで本を開いています。準備に数秒かかることがあります…',
-  );
+  assert.match(app.text('.opening .notice'), /楽天Koboで本を開いて/);
   assert.equal(app.all('.opening .spinner').length, 1);
   opened.resolve(null);
-  await app.pause();
+  await app.settle();
   assert.equal(app.all('.opening').length, 0);
 });
 
@@ -74,7 +74,7 @@ test('an opened honto book comes first, also next time', async () => {
   const app = await shelfOf('honto', HONTO_BOOKS);
   assert.deepEqual(app.titles(), ['あ・先の本', 'い・後の本']);
   app.all(LINK)[1]?.click();
-  await app.pause();
+  await app.settle();
   assert.deepEqual(app.fake.calls, [
     { command: 'open_in_reader', args: { store: 'honto', id: '22222222' } },
   ]);

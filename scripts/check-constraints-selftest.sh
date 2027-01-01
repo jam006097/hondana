@@ -3,28 +3,42 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$work"
-ln -s "$PWD/node_modules" "$work/node_modules"
-(cd "$work" && git init -q && git add -A >/dev/null)
-failed=0
+mkdir "$work/clean" "$work/before" "$work/said"
+git ls-files -co --exclude-standard -z | { xargs -0 ls -d 2>/dev/null || true; } | tar -T - -cf - | tar -xf - -C "$work/clean"
+ln -s "$PWD/node_modules" "$work/clean/node_modules"
+(cd "$work/clean" && git init -q && git add -A >/dev/null)
+at_once=$(($(nproc) / 2 + 1))
+count=0
+
+for script in check-constraints limits typescript shell-lint proof-check; do
+  (cd "$work/clean" && bash "scripts/$script.sh" > "$work/before/$script.sh" 2>&1 || true) &
+done
+wait
 
 expect() { expect_from check-constraints.sh "$@"; }
 expect_limit() { expect_from limits.sh "$@"; }
 expect_typescript() { expect_from typescript.sh "$@"; }
 
-expect_from() {
-  local script="$1" name="$2" expected="$3" plant="$4"
-  rm -rf "$work.case" && cp -R "$work" "$work.case"
-  (cd "$work.case" && eval "$plant" && git add -A >/dev/null)
-  local out
-  out=$(cd "$work.case" && bash "scripts/$script" 2>&1 || true)
+told_by() {
+  local script="$1" name="$2" expected="$3" plant="$4" place="$5" out
+  if grep -qF "$expected" "$work/before/$script"; then
+    echo "失敗 $name: 何も変えなくても「$expected」が出る"
+    return
+  fi
+  cp -R "$work/clean" "$place"
+  out=$(cd "$place" && { eval "$plant" && git add -A >/dev/null; } 2>&1 && { bash "scripts/$script" 2>&1 || true; })
+  rm -rf "$place"
   if grep -qF "$expected" <<<"$out"; then
     echo "ok   $name"
   else
     echo "失敗 $name: 「$expected」が出なかった"
-    failed=1
   fi
-  rm -rf "$work.case"
+}
+
+expect_from() {
+  count=$((count + 1))
+  while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do wait -n || true; done
+  told_by "$@" "$work/case-$count" > "$work/said/$(printf %03d "$count")" &
 }
 
 expect "コメント" "コメントは禁止" "echo '// note' >> crates/domain/src/text.rs"
@@ -36,12 +50,13 @@ expect "web の下の階層で文言組み立て" "web はUIの結線だけ" "ec
 expect "web に日本語の文言" "画面の文言は adapters::presenter に置く" "echo 'const T: &str = \"本棚\";' >> crates/web/src/app.rs"
 expect "深い階層の通信" "アプリから通信しない" "mkdir -p crates/adapters/src/desktop/deep && echo 'fn f() { fetch(); }' > crates/adapters/src/desktop/deep/x.rs"
 expect "シェルのプラグイン" "Tauri プラグインを入れない" "echo 'tauri-plugin-shell = \"2\"' >> crates/desktop/Cargo.toml"
-expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/main.rs"
+expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/store_pages.rs"
 expect "外部ページの権限" "ストアのページ（外部のサイト）から" "perl -pi -e 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
 expect "ストアの窓に権限" "ストアのログイン窓に権限を与えない" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"store-kindle\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
 expect "main 以外の窓に権限" "main の窓だけ" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"reader\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
 expect "AppManifest なし" "AppManifest で宣言し" "perl -pi -e 's/AppManifest/Manifest/g' crates/desktop/build.rs"
 expect "常駐スクリプト" "常駐のスクリプトを入れない" "echo 'fn f() { initialization_script(); }' >> crates/desktop/src/main.rs"
+expect "奥のフォルダの常駐スクリプト" "常駐のスクリプトを入れない" "echo 'fn f() { initialization_script(); }' >> crates/desktop/src/live_check/screen.rs"
 expect "ワークフローの時間上限" "timeout-minutes を付ける" "perl -ni -e 'print unless /timeout-minutes/' .github/workflows/security-audit.yml"
 expect "ワークフローの秘密情報" "秘密情報を使わない" "echo '      - run: echo \${{ secrets.X }}' >> .github/workflows/security-audit.yml"
 expect "秘密鍵" "秘密鍵をリポジトリに置かない" "echo 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5' > crates/desktop/updater.pub"
@@ -50,16 +65,16 @@ expect "DBの依存" "公式アプリの手元データは読まない" "echo 'r
 
 expect "要件が指すテスト" "docs/domain の要件が指すテストが無い" "perl -pi -e 's/fn a_single_volume_stays_a_plain_book/fn renamed/' crates/domain/tests/grouping.rs"
 expect "配布版に実物確認" "実物確認のしくみは開発用ビルドだけ" "perl -ni -e 'print unless /^\\#\\[cfg\\(debug_assertions/' crates/desktop/src/main.rs"
-expect "配布版にログインなしの切り替え" "開発用ビルドだけに入れる" "perl -pi -e 's/cfg!\\(debug_assertions\\) && //' crates/desktop/src/main.rs"
+expect "配布版にログインなしの切り替え" "開発用ビルドだけに入れる" "perl -pi -e 's/cfg!\\(debug_assertions\\) && //' crates/desktop/src/checking.rs"
 expect "実物確認なしの版作り" "実物確認が済むまで新しい版を作らない" "perl -ni -e 'print unless /live-check-status/' scripts/release-desktop.sh"
 expect "版作りのスクリプトの場所" "beforeBuildCommand は crates/ から見た場所" "perl -pi -e 's#bash ../scripts/#bash ../../scripts/#' crates/desktop/tauri.conf.json"
 expect "版作りの公開鍵" "版作りに公開鍵" "perl -ni -e 'print unless /HONDANA_BUNDLE_CONFIG=/' scripts/release-desktop.sh"
 expect "Linux専用の書き方" "Mac でも動く書き方にする" "echo 'cp --parents a b' >> scripts/e2e.sh"
 
 expect "手書きのJavaScript" "JavaScript は書かない" "echo 'x()' > e2e/x.cjs"
-expect "TypeScriptのコメント" "コメントは禁止" "echo '// note' >> bookmarklet/entry/run.ts"
-expect "ストアの窓のCookie" "パスワードや認証情報" "echo 'cookie' >> bookmarklet/honto-shelf.ts"
-expect "ストアの窓の外部通信" "外部のコードを読み込まず" "echo 'fetch(\"https://x.example\")' >> bookmarklet/entry/run.ts"
+expect "TypeScriptのコメント" "コメントは禁止" "echo '// note' >> store-scripts/entry/run.ts"
+expect "ストアの窓のCookie" "パスワードや認証情報" "echo 'cookie' >> store-scripts/stores/honto/shelf-page.ts"
+expect "ストアの窓の外部通信" "外部のコードを読み込まず" "echo 'fetch(\"https://x.example\")' >> store-scripts/entry/run.ts"
 expect_limit "長い行" "1行は80桁まで" "echo 'const WIDE_LINE_WIDE_LINE_WIDE_LINE: [&str; 3] = [\"aaaaaaaaaa\", \"bbbbbbbbbbbb\", \"c\"];' >> crates/domain/src/text.rs"
 expect_limit "複雑な関数" "複雑さ（循環的複雑度）は7まで" "echo 'fn f(n: u8) -> u8 { match n { 1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, _ => 0 } }' >> crates/domain/src/text.rs"
 expect_limit "24行をゆるめる" "24行まで" "perl -pi -e 's/= 24/= 240/' clippy.toml"
@@ -68,7 +83,7 @@ branchy='export const pick = (n: number) => n === 1 ? 1 : n === 2 ? 2 : n === 3 
 expect_typescript "長い関数" "max-lines-per-function" "printf '$long_function' > e2e/x.ts"
 expect_typescript "TypeScriptの複雑な関数" "complexity" "echo '$branchy' > e2e/x.ts"
 expect_typescript "型の間違い" "error TS" "echo 'export const n: number = \"x\";' > e2e/x.ts"
-expect_typescript "作り直していないJS" "元の TypeScript と違います" "echo 'x()' >> bookmarklet/built/look.js"
+expect_typescript "作り直していないJS" "元の TypeScript と違います" "echo 'x()' >> store-scripts/built/look.js"
 expect_limit "TypeScriptの上限をゆるめる" "複雑さは7まで" "perl -pi -e 's/MOST_BRANCHES = 7/MOST_BRANCHES = 9/' eslint.config.ts"
 expect_limit "複雑さをゆるめる" "複雑さは7まで" "perl -pi -e 's/^most_branches=7/most_branches=70/' scripts/limits.sh"
 expect_limit "測る道具が落ちる" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(false/' scripts/limits.sh"
@@ -77,7 +92,7 @@ expect_limit "lint をまとめて外す" "行数の上限を外さない" "echo
 expect_limit "カバレッジをゆるめる" "カバレッジは90%以上" "perl -pi -e 's/least=90/least=50/' scripts/coverage.sh"
 expect_limit "テストで行数の上限を外す" "行数の上限を外さない" "echo '#![allow(clippy::too_many_lines)]' >> crates/domain/tests/grouping.rs"
 expect_limit "測る道具が無い" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(no-such-lizard/' scripts/limits.sh"
-expect "ストアの窓の外部通信（バッククォート）" "外部のコードを読み込まず" "echo 'fetch(\`https://x.example\`)' >> bookmarklet/entry/run.ts"
+expect "ストアの窓の外部通信（バッククォート）" "外部のコードを読み込まず" "echo 'fetch(\`https://x.example\`)' >> store-scripts/entry/run.ts"
 expect_typescript "ゆるい比べ方" "deepEqual で比べる" "echo 'import a from \"node:assert/strict\"; a.partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_typescript "ゆるい比べ方の取り込み" "deepEqual で比べる" "echo 'import { partialDeepStrictEqual } from \"node:assert/strict\"; partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_limit "80桁をゆるめる" "max_width は 80" "perl -pi -e 's/= 80/= 800/' rustfmt.toml"
@@ -96,25 +111,89 @@ expect_from proof-check.sh "試していませんと書いた版" "確かめて�
 expect_from proof-check.sh "確かめられませんと書いた版" "確かめていない所が残っています" "echo '- 再起動は確かめられません' > docs/reviews/2099-01-01-x.md"
 expect "奥のフォルダの切り替え" "開発用ビルドだけに入れる" "mkdir crates/desktop/src/deep && echo 'fn f() { std::env::var(\"X\"); }' > crates/desktop/src/deep/x.rs"
 expect_from proof-check.sh "終わっていないテスト（1.0）" "テストが終わっていません" "printf '\\n## 新しい機能（1.0.0）\\n- [ ] まだ\\n' >> docs/test-list.md"
-expect "警告を見逃す（clang）" "警告はエラーとして扱う" "perl -pi -e 's/ -Werror//' scripts/live-check.sh"
+expect "警告を見逃す（clang）" "警告はエラーとして扱う" "perl -pi -e 's/ -Werror//' scripts/shell-check.sh"
 expect "lint を使わない部品" "どの部品も workspace の lint を使う" "perl -0pi -e 's/\\[lints\\]\\nworkspace = true/[lints]\\nworkspace = false/' crates/domain/Cargo.toml"
 expect "更新の確認でふだんのデータを使う" "ふだんの本棚のデータを使わない" "perl -pi -e 's/CFFIXED_USER_HOME=\\S+ //' scripts/update-check.sh"
 expect "更新の確認でふだんのデータを使う（公開済みの版）" "ふだんの本棚のデータを使わない" "perl -pi -e 's/CFFIXED_USER_HOME=\\S+ //' scripts/published-update-check.sh"
-expect_typescript "esbuild の警告" "esbuild の警告はエラーとして扱う" "echo 'console.log({ a: 1, a: 2 });' >> bookmarklet/entry/look.ts"
+expect_typescript "esbuild の警告" "esbuild の警告はエラーとして扱う" "echo 'console.log({ a: 1, a: 2 });' >> store-scripts/entry/look.ts"
 expect_typescript "整形のずれ" "Code style issues" "echo 'export const n   =  1;' > e2e/x.ts"
 expect_from proof-check.sh "終わっていないテスト" "テストが終わっていません" "printf '\\n## 新しい機能（0.9.9）\\n- [ ] まだ\\n' >> docs/test-list.md"
+
+expect "内側から外側のクレートへの依存" "domain から adapters へは参照できません" "printf '\\n[dependencies.out]\\npath = \"../adapters\"\\n' >> crates/domain/Cargo.toml"
+expect "application から画面への依存" "application から web へは参照できません" "perl -pi -e 's/^(\\[dependencies\\])/\$1\\nview = { path = \"..\\/web\" }/' crates/application/Cargo.toml"
+expect "決めていないクレート" "置き場所が決まっていません（extra）" "mkdir crates/extra && echo '[package]' > crates/extra/Cargo.toml"
+expect "決めていないモジュール" "置き場所が決まっていません（helpers）" "echo 'pub const N: u8 = 1;' > crates/desktop/src/helpers.rs"
+expect "窓の判断から画面の文言への逆戻り" "presenter から desktop へは参照できません" "echo 'use crate::desktop::Probe;' >> crates/adapters/src/presenter/help.rs"
+expect "土台からログインへの逆戻り" "windows から login へは参照できません" "echo 'use crate::login;' >> crates/desktop/src/windows.rs"
+expect "domain の中の逆戻り" "text から library へは参照できません" "echo 'use crate::library::Library;' >> crates/domain/src/text.rs"
+expect "名前のまとめ書き" "text から holding へは参照できません" "printf 'use crate::{\\n    holding::{Store, Holding},\\n};\\n' >> crates/domain/src/text.rs"
+expect "ストアどうしの参照" "stores/kindle から store-scripts/stores/kobo へは参照できません" "echo 'import { koboSpec } from \"../kobo/shelf.ts\";' | tr '\"' \"'\" >> store-scripts/stores/kindle/shelf.ts"
+expect "置き場所のないプログラム" "置き場所が決まっていません（store-scripts）" "echo 'export const n = 1;' > store-scripts/misc.ts"
+expect "輪になった表" "輪になっています" "perl -pi -e 's/^  text: \\[\\],/  text: [\\x27library\\x27],/' scripts/layer-rules.ts"
+expect "橋を通らない呼び出し" "desktop_bridge.rs だけにする" "echo 'const X: &str = \"plugin:app|version\";' >> crates/web/src/app/help.rs"
+
+expect "配列の後ろに書いた依存" "desktop から application へは参照できません" "printf 'x = { version = \"1\", features = [\"a\"] }\\nhondana-application = { path = \"../application\" }\\n' >> crates/desktop/Cargo.toml"
+expect "workspace で書いた依存" "desktop から application へは参照できません" "printf '[dependencies]\\nhondana-application = { workspace = true }\\n' >> crates/desktop/Cargo.toml"
+expect "self から上へ戻る参照" "text から library へは参照できません" "echo 'use self::super::library::Library;' >> crates/domain/src/text.rs"
+expect "別名で隠した参照" "見えない書き方です" "echo 'use crate as root;' >> crates/domain/src/text.rs"
+expect "表のないクレートの新しいモジュール" "置き場所が決まっていません（extra）" "echo 'pub const N: u8 = 1;' > crates/application/src/extra.rs"
+expect "別の拡張子の TypeScript" ".ts だけにする" "echo 'export const n = 1;' > store-scripts/shared/a.mts"
+expect "奥のフォルダの窓の権限" "ストアのログイン窓に権限を与えない" "mkdir -p crates/desktop/capabilities/extra && echo '{\"windows\":[\"store-kindle\"]}' > crates/desktop/capabilities/extra/a.json"
+expect "別の書き方で開くリンク" "official_store_link で公式ページか確かめる" "echo 'use tauri_plugin_opener::OpenerExt;' >> crates/desktop/src/menu.rs"
+
+expect "にせのストアの確認を外す" "verify.sh から検査を外さない" "perl -pi -e 's/fake-store-check/true/' scripts/verify.sh"
+expect "Mac の確認なしの版作り" "実物確認が済むまで新しい版を作らない" "perl -pi -e 's/ --release//' scripts/release-desktop.sh"
+expect "Mac の確認でふだんのデータを使う" "ふだんの本棚のデータを使わない" "perl -pi -e 's/CFFIXED_USER_HOME=\\S+ //' scripts/shell-check.sh"
+
+expect "toml の窓の権限" "default.json の1つだけ" "echo 'windows = [\"store-kindle\"]' > crates/desktop/capabilities/a.toml"
+expect "webviews での権限" "webviews を使わない" "perl -pi -e 's/\"identifier\"/\"webviews\": [\"store-kindle\"], \"identifier\"/' crates/desktop/capabilities/default.json"
+expect "設定に直接書いた権限" "tauri.conf.json に書かない" "perl -pi -e 's/\"version\"/\"capabilities\": [], \"version\"/' crates/desktop/tauri.conf.json"
+expect "別名のクレート" "別名を付けない" "echo 'use_cases = { path = \"crates/application\", package = \"hondana-application\" }' >> Cargo.toml"
+expect "組を動かさない" "動かしていない組" "perl -pi -e 's/^at_once stores/at_once/' scripts/verify.sh"
 
 pairs() {
   local name="$1" wanted="$2" files="$3" got=0
   printf '%b' "$files" | bash scripts/paired-tests.sh >/dev/null || got=1
-  [ "$got" -eq "$wanted" ] && echo "ok   $name" || { echo "失敗 $name"; failed=1; }
+  count=$((count + 1))
+  { [ "$got" -eq "$wanted" ] && echo "ok   $name" || echo "失敗 $name"; } > "$work/said/$(printf %03d "$count")"
 }
 pairs "製品コードだけの変更は止める" 1 "M\\tcrates/web/src/app.rs\\nM\\tREADME.md\\n"
-pairs "ストアの窓のプログラムだけの変更は止める" 1 "M\\tbookmarklet/kindle.ts\\n"
+pairs "ストアの窓のプログラムだけの変更は止める" 1 "M\\tstore-scripts/stores/kindle/shelf.ts\\n"
 pairs "窓の権限だけの変更は止める" 1 "M\\tcrates/desktop/capabilities/default.json\\n"
 pairs "テストを消しただけの変更は止める" 1 "M\\tcrates/web/src/app.rs\\nD\\te2e/login.test.ts\\n"
 pairs "テスト付きの変更は通す" 0 "M\\tcrates/web/src/app.rs\\nM\\te2e/login.test.ts\\n"
 pairs "文書だけの変更は通す" 0 "M\\tREADME.md\\n"
 
-[ "$failed" -eq 0 ] && echo "制約のチェックはすべて働いています"
-exit "$failed"
+fingerprint() {
+  local name="$1" wanted="$2" mode="$3" change="$4" place got=0
+  count=$((count + 1))
+  place="$work/case-$count"
+  cp -R "$work/clean" "$place"
+  (
+    cd "$place"
+    for made in kindle kobo honto mac-shell; do bash scripts/live-check-status.sh --record "$made"; done
+    bash scripts/live-check-status.sh --release >/dev/null || exit 9
+    eval "$change"
+    bash scripts/live-check-status.sh $mode >/dev/null
+  ) || got=$?
+  rm -rf "$place"
+  { [ "$got" -eq "$wanted" ] && echo "ok   $name" || echo "失敗 $name（$got）"; } > "$work/said/$(printf %03d "$count")"
+}
+fingerprint "読み方を変えたら本物のストアで確かめる" 1 "" "echo x >> store-scripts/built/collect-kindle.js"
+fingerprint "指紋のファイルが無い時は済みにしない" 1 "" "rm crates/adapters/src/reading_place.rs; for made in kindle kobo honto; do bash scripts/live-check-status.sh --record \$made 2>/dev/null; done"
+fingerprint "本を開く窓を変えたら版を出す前に本物で確かめる" 1 "--release" "echo x >> crates/desktop/src/book_opening.rs; bash scripts/live-check-status.sh --record mac-shell"
+fingerprint "窓の設定を変えたら版を出す前に Mac で確かめる" 1 "--release" "perl -pi -e 's/withGlobalTauri/other/' crates/desktop/tauri.conf.json"
+fingerprint "窓を変えても本物のストアは要らない" 0 "" "echo x >> crates/desktop/src/windows.rs"
+fingerprint "窓を変えたら版を出す前に Mac で確かめる" 1 "--release" "echo x >> crates/desktop/src/windows.rs"
+fingerprint "道具の版が変わったら版を出す前に Mac で確かめる" 1 "--release" "echo >> Cargo.lock"
+
+echo "いつも出ている文" > "$work/before/always.sh"
+expect_from always.sh "いつも出ている文は証拠にならない" "いつも出ている文" "true"
+wait
+last=$(printf %03d "$count")
+grep -q "^失敗.*何も変えなくても" "$work/said/$last" || { echo "失敗 自己テストが、初めから出ている文を見分けていません"; exit 1; }
+rm "$work/said/$last"
+[ "$(cat "$work"/said/* | wc -l)" -eq "$((count - 1))" ] || { echo "失敗 終わらなかった自己テストがあります"; exit 1; }
+cat "$work"/said/*
+! grep -q "^失敗" "$work"/said/* || exit 1
+echo "制約のチェックはすべて働いています（$((count - 1)) 件）"

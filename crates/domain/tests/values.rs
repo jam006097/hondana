@@ -17,7 +17,7 @@ fn title_rejects_blank() {
 
 #[test]
 fn author_keeps_trimmed_text() {
-    assert_eq!(Author::parse(" 夏目漱石 ").unwrap().as_str(), "夏目漱石");
+    assert_eq!(Author::parse(" 架空太郎 ").unwrap().as_str(), "架空太郎");
 }
 
 #[test]

@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::book_name::BookName;
 use crate::holding::Standing;
-use crate::{Holding, ShelfEntry, Store, StoreItemId, ViewQuery};
+use crate::holding::{Holding, Store};
+use crate::shelf::{ShelfEntry, ViewQuery};
+use crate::values::StoreItemId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct StoreChange {

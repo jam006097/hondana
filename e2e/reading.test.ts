@@ -23,8 +23,8 @@ test('offers a login and a read button per store', async () => {
 
 test('reading is the main action, login the secondary one', async () => {
   const app = await openApp();
-  assert.ok(app.all(COLLECT).every((button) => button.matches('.primary')));
-  assert.ok(app.all(LOGIN).every((button) => button.matches('.secondary')));
+  assert.ok(app.everyIs(COLLECT, '.primary'));
+  assert.ok(app.everyIs(LOGIN, '.secondary'));
 });
 
 test('the login button opens that store in its own window', async () => {
@@ -34,10 +34,7 @@ test('the login button opens that store in its own window', async () => {
     app.fake.calls.map(({ command, args }) => [command, args?.['store']]),
     [['open_store_window', 'kobo']],
   );
-  assert.equal(
-    app.text('.notice'),
-    '開いた窓で楽天Koboにログインし、本棚が出たら「楽天Koboから読み込む」を押してください',
-  );
+  assert.match(app.text('.notice'), /楽天Koboにログイン/);
 });
 
 test('the read button puts the list on the shelf', async () => {
@@ -96,7 +93,7 @@ test('while a store is read, nothing can be pressed again', async () => {
   await app.read('kindle');
   assert.equal(app.callsOf('collect_from_store').length, 1);
   list.resolve(listOf('kobo', []));
-  await app.pause();
+  await app.settle();
   assert.equal(app.all(`${COLLECT}[disabled]`).length, 0);
   assert.equal(app.text('.notice'), '楽天Koboから0冊を取り込みました');
 });

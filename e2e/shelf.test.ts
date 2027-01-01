@@ -11,6 +11,7 @@ import { openApp } from './harness.ts';
 
 const LINKS = '.book .links a';
 const SEARCH = 'input[type=search]';
+const EVIL_READER = 'https://evil.example/?asin=B000000002';
 const KOBO_SHELF = 'https://books.rakuten.co.jp/e-book/kobo/library/';
 
 async function threeBooksFromTwoStores() {
@@ -66,8 +67,8 @@ test('a cover, a blank cover and the progress are shown', async () => {
 test('merges the same book from both stores into one card', async () => {
   const app = await openApp();
   const title = 'テストの架空読本';
-  const kindle = kindleBook(2, title, { authors: 'Kai Bell' });
-  const kobo = book('k1', title, { authors: ['Ｋａｉ Ｂｅｌｌ'] });
+  const kindle = kindleBook(2, title, { authors: 'Kasora Name' });
+  const kobo = book('k1', title, { authors: ['Ｋａｓｏｒａ Ｎａｍｅ'] });
   await app.collect('kindle', listOf('kindle', [kindle]));
   await app.collect('kobo', listOf('kobo', [kobo]));
   assert.equal(app.all('.book').length, 1);
@@ -80,13 +81,19 @@ test('merges the same book from both stores into one card', async () => {
 
 test('never renders links that are not https store pages', async () => {
   const app = await openApp();
-  const bad = book('a', '危ない本', { url: 'javascript:alert(1)' });
+  const readerUrl = 'javascript:alert(1)';
+  const bad = { ...kindleBook(1, '危ない本'), readerUrl };
+  const away = { ...kindleBook(2, 'よその本'), readerUrl: EVIL_READER };
   const coverUrl = 'https://evil.example/x.jpg';
   const plain = book('b', '普通の本', { coverUrl });
-  await app.collect('kobo', listOf('kobo', [bad, plain]));
-  assert.deepEqual(app.titles(), ['危ない本', '普通の本']);
-  const hrefs = app.attributes(LINKS, 'href');
-  assert.deepEqual(hrefs, [KOBO_SHELF, KOBO_SHELF]);
+  await app.collect('kindle', listOf('kindle', [bad, away]));
+  await app.collect('kobo', listOf('kobo', [plain]));
+  const hosts = app
+    .attributes(LINKS, 'href')
+    .map((href) => new URL(href ?? '').origin);
+  const official = ['https://read.amazon.co.jp', new URL(KOBO_SHELF).origin];
+  assert.ok(hosts.length > 0);
+  assert.ok(hosts.every((host) => official.includes(host)));
   assert.equal(app.all('img.cover').length, 0);
   assert.equal(app.all('a[href^="javascript:"]').length, 0);
 });
@@ -157,7 +164,7 @@ test('recently opened books have a row that search hides', async () => {
 
 test('honto books are shelved with the other stores', async () => {
   const app = await openApp();
-  const honto = book(12345678, 'テストの架空読本', { authors: 'Kai Bell' });
+  const honto = book(12345678, 'テストの架空読本', { authors: 'Kasora Name' });
   await app.collect('honto', listOf('honto', [honto]));
   await app.collect('kindle', TWO_KINDLE_BOOKS);
   assert.equal(app.text('.counts'), 'Kindle 2冊・honto 1冊・表示 2冊');

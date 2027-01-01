@@ -11,7 +11,7 @@ function read(file: string): string {
 
 function namesIn(file: string, list: RegExp): string[] {
   const body = list.exec(read(file))?.[1] ?? '';
-  return [...new Set(body.match(/\w+/g))].sort();
+  return [...new Set(body.match(/\w+(?![\w:])/g))].sort();
 }
 
 function allowedNames(): string[] {

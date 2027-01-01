@@ -1,0 +1,5 @@
+store-scripts/shared/reader-look.ts: path: `/${place.pathname.split('/')[1] ?[? ' → ? 'x]'}`,
+store-scripts/stores/honto/reader.ts: return blockId [&& → ||] className ? { blockId, className } : null;
+store-scripts/stores/honto/shelf-page.ts: href: title.getAttribute('href') ?[? ' → ? 'x]',
+store-scripts/stores/honto/shelf-page.ts: id: COVER_ID.exec(cover ?[? ' → ? 'x]')?.[1] ?? null,
+store-scripts/stores/honto/shelf-page.ts: return Number((text ?[? ' → ? 'x]').replaceAll(',', ''));

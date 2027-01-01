@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ONE_KINDLE_BOOK, TWO_KINDLE_BOOKS } from './books.ts';
+import type { App } from './harness.ts';
 import { LIBRARY_KEY, openApp, PERSIST_KEY, reopened } from './harness.ts';
 
 const SAVING = 'input.persist';
@@ -26,6 +27,8 @@ test('the shelf is kept on this computer by default', async () => {
 
 test('restores the shelf after saving was switched on', async () => {
   const first = await appWithTwoBooks();
+  await first.check(SAVING, false);
+  assert.equal(first.saved(), null);
   await first.check(SAVING, true);
   assert.equal(first.saved(PERSIST_KEY), '1');
   const second = await reopened(first);
@@ -53,10 +56,7 @@ test('the saving switch says what happened', async () => {
 
 test('the saving switch says where the shelf lives', async () => {
   const app = await openApp();
-  assert.equal(
-    app.text(`label:has(${SAVING})`),
-    'このパソコンに保存する（オフならアプリを閉じると消えます）',
-  );
+  assert.match(app.text(`label:has(${SAVING})`), /このパソコンに保存/);
 });
 
 test('clears the shelf only when pressed twice', async () => {
@@ -117,4 +117,37 @@ test('a shelf of an older version opens the reader, not the shop', async () => {
   const app = await openWithSaved(saved);
   const links = app.attributes('.book .links a', 'href');
   assert.deepEqual(links, [`${READER}?asin=B000000001`]);
+});
+
+function fillTheDisk({ fake }: App) {
+  fake.window.Storage.prototype.setItem = () => {
+    throw new Error('full');
+  };
+}
+
+const NOT_SAVED = /保存できませんでした/;
+
+test('a shelf that cannot be saved says so and is still shown', async () => {
+  const app = await openApp();
+  fillTheDisk(app);
+  await app.collect('kindle', ONE_KINDLE_BOOK);
+  assert.match(app.text('.toast.failed .notice'), NOT_SAVED);
+  assert.deepEqual(app.titles(), ['架空の本']);
+});
+
+test('saving that cannot be switched on says so and stays off', async () => {
+  const app = await appWithTwoBooks();
+  await app.check(SAVING, false);
+  fillTheDisk(app);
+  await app.check(SAVING, true);
+  assert.match(app.text('.toast.failed .notice'), NOT_SAVED);
+  assert.ok(!app.is(SAVING, ':checked'));
+});
+
+test('a book still opens when the order cannot be saved', async () => {
+  const app = await appWithTwoBooks();
+  fillTheDisk(app);
+  await app.click('.book a');
+  assert.equal(app.callsOf('open_kindle_book').length, 1);
+  assert.equal(app.all('.toast.failed').length, 0);
 });

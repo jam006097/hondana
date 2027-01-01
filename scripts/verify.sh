@@ -3,37 +3,54 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ "$(uname -s)" != "Darwin" ] || exec bash scripts/docker.sh bash scripts/verify.sh
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
-echo "== fmt"; cargo fmt --all --check
-echo "== constraints"; bash scripts/check-constraints.sh
-echo "== limits"; bash scripts/limits.sh
-echo "== shell"; bash scripts/shell-lint.sh
-echo "== typescript"; bash scripts/typescript.sh
-echo "== constraints selftest"; bash scripts/check-constraints-selftest.sh | { grep -v "^ok" || true; }
-echo "== release selftest"; bash scripts/release-desktop-selftest.sh | { grep -v "^ok" || true; }
-echo "== site selftest"; bash scripts/build-site-selftest.sh | { grep -v "^ok" || true; }
-[ -d crates/desktop/frontend-dist ] || bash scripts/build-desktop-frontend.sh
-echo "== clippy"; cargo clippy --workspace --all-targets -- -D warnings
-echo "== test"; cargo test --workspace --quiet
-if [ -d crates/web ] && grep -q crates/web Cargo.toml; then
-  echo "== wasm"; cargo clippy -p hondana-web --target wasm32-unknown-unknown -- -D warnings
-fi
-echo "== coverage"; bash scripts/coverage.sh
-echo "== e2e"; bash scripts/e2e.sh
-echo "== speed"; bash scripts/speed.sh
-echo "== desktop"; bash scripts/desktop-smoke.sh
-if command -v cargo-about >/dev/null 2>&1; then
-  echo "== licenses"; bash scripts/licenses.sh --check
-else
-  echo "== licenses: cargo-about がないので飛ばします（cargo install --locked cargo-about@0.8.4）"
-fi
-if command -v cargo-audit >/dev/null 2>&1; then
-  echo "== audit"; cargo-audit audit --quiet
-else
-  echo "== audit: cargo-audit がないので飛ばします（cargo install --locked cargo-audit）"
-fi
-echo "== live check"; 
-if bash scripts/live-check-status.sh; then
-  echo "すべて緑"
-else
-  echo "コードの検証は緑。実物確認が済むまで「すべて緑」ではありません"
-fi
+exec 9> "$HOME/.hondana-tests.lock"
+flock 9
+for tool in cargo-about cargo-audit cargo-llvm-cov; do
+  command -v "$tool" >/dev/null || { echo "$tool がありません。docs/docker.md の環境で動かしてください"; exit 1; }
+done
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+began=$SECONDS
+
+group() {
+  local name="$1" from=$SECONDS step
+  shift
+  for step in "$@"; do
+    echo "== $name: $step"
+    bash -euo pipefail -c "$step" 2>&1 || { echo "失敗 $name: $step"; return 1; }
+  done
+  echo "ok   $name（$((SECONDS - from))秒）"
+}
+
+at_once() {
+  local name status=0
+  for name in "$@"; do "$name" > "$work/$name" 2>&1 & pids[$name]=$!; done
+  for name in "$@"; do
+    if wait "${pids[$name]}"; then tail -1 "$work/$name"; else cat "$work/$name"; status=1; fi
+  done
+  return "$status"
+}
+declare -A pids
+
+rules() {
+  group rules "cargo fmt --all --check" "bash scripts/check-constraints.sh" "bash scripts/limits.sh" \
+    "bash scripts/shell-lint.sh" "bash scripts/typescript.sh" "bash scripts/release-desktop-selftest.sh" "bash scripts/build-site-selftest.sh"
+}
+selftest() { group selftest "bash scripts/check-constraints-selftest.sh"; }
+rust() {
+  group rust "cargo clippy --workspace --all-targets -- -D warnings" \
+    "cargo clippy -p hondana-web --target wasm32-unknown-unknown -- -D warnings" \
+    "cargo test --workspace --quiet" "bash scripts/coverage.sh"
+}
+supplies() { group supplies "bash scripts/licenses.sh --check" "cargo-audit audit --quiet"; }
+screens() { group screens "bash scripts/e2e.sh"; }
+stores() { group stores "bash scripts/fake-store-check.sh --built"; }
+
+bash scripts/node-tools.sh
+bash scripts/build-desktop-frontend.sh > "$work/frontend" 2>&1 || { cat "$work/frontend"; exit 1; }
+cargo build -q -p hondana-desktop
+at_once stores screens rules selftest rust supplies
+group speed "bash scripts/speed.sh"
+echo "全部で $((SECONDS - began)) 秒"
+bash scripts/live-check-status.sh || { echo "コードの検証は緑。実物確認が済むまで「すべて緑」ではありません"; exit 1; }
+echo "すべて緑"

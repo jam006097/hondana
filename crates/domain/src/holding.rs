@@ -1,5 +1,6 @@
 use crate::decoration::full_version_title;
-use crate::{Author, DomainError, HttpsUrl, Percent, StoreItemId, Title};
+use crate::error::DomainError;
+use crate::values::{Author, HttpsUrl, Percent, StoreItemId, Title};
 
 const KINDLE_READER_HOST: &str = "read.amazon.co.jp";
 const KINDLE_COVER_HOSTS: [&str; 3] = [

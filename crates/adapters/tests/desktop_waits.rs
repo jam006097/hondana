@@ -2,11 +2,10 @@
 
 use hondana_adapters::desktop::{
     CollectError, CollectWait, LibraryWait, MAX_PAGE_CHECKS, MAX_PROBES,
-    PageState, Probe, Step, parse_store_code, store_origin_matches,
+    POLL_INTERVAL, PageState, Probe, Step, parse_store_code, store_code,
+    store_page_shown,
 };
 use hondana_domain::Store;
-
-const CHECKS_BEFORE_ASKING_TO_LOG_IN: u32 = 10;
 
 fn run_library(states: impl IntoIterator<Item = PageState>) -> Vec<Step<()>> {
     let mut wait = LibraryWait::new(Store::Kindle);
@@ -37,7 +36,6 @@ fn a_sign_in_page_that_stays_up_asks_to_log_in() {
         steps[9],
         Step::Stop(CollectError::LoginNeeded(Store::Kindle))
     );
-    assert_eq!(CHECKS_BEFORE_ASKING_TO_LOG_IN, 10);
 }
 
 #[test]
@@ -47,6 +45,12 @@ fn a_redirect_through_another_page_does_not_count_as_needing_login() {
     states.push(PageState::Loading);
     states.extend(std::iter::repeat_n(PageState::Elsewhere, 9));
     assert!(run_library(states).iter().all(|s| *s == Step::KeepWaiting));
+}
+
+#[test]
+fn a_page_gets_twenty_seconds_and_a_shelf_five_minutes() {
+    assert_eq!((POLL_INTERVAL * MAX_PAGE_CHECKS).as_secs(), 20);
+    assert_eq!((POLL_INTERVAL * MAX_PROBES).as_secs(), 300);
 }
 
 #[test]
@@ -101,32 +105,32 @@ fn a_collection_that_never_finishes_gives_up() {
 }
 
 #[test]
-fn the_waits_fit_in_the_times_promised_to_the_user() {
-    assert_eq!(MAX_PAGE_CHECKS, 40);
-    assert_eq!(MAX_PROBES, 600);
-}
-
-#[test]
-fn only_the_two_store_codes_are_accepted() {
-    assert_eq!(parse_store_code("kindle"), Ok(Store::Kindle));
-    assert_eq!(parse_store_code("kobo"), Ok(Store::Kobo));
+fn only_the_store_codes_are_accepted() {
+    for store in Store::ALL {
+        assert_eq!(parse_store_code(store_code(store)), Ok(store));
+    }
     assert_eq!(parse_store_code("other"), Err(CollectError::UNKNOWN_STORE));
 }
 
 #[test]
 fn the_window_must_show_that_store() {
-    assert!(store_origin_matches(
-        Store::Kindle,
-        "https://read.amazon.co.jp"
-    ));
-    assert!(!store_origin_matches(
-        Store::Kindle,
-        "https://www.amazon.co.jp"
-    ));
-    assert!(!store_origin_matches(
-        Store::Kobo,
-        "https://read.amazon.co.jp"
-    ));
+    let shown = |store, origin| store_page_shown(store, Some(origin), true);
+    assert_eq!(shown(Store::Kindle, "https://read.amazon.co.jp"), Ok(()));
+    assert_eq!(shown(Store::Honto, "https://honto.jp"), Ok(()));
+    for (store, origin) in [
+        (Store::Kindle, "https://www.amazon.co.jp"),
+        (Store::Kobo, "https://read.amazon.co.jp"),
+    ] {
+        let elsewhere = Err(CollectError::NOT_ON_STORE);
+        assert_eq!(shown(store, origin), elsewhere, "{origin}");
+    }
+}
+
+#[test]
+fn a_window_whose_page_failed_to_load_is_not_a_closed_one() {
+    let shown = |open| store_page_shown(Store::Kobo, None, open);
+    assert_eq!(shown(true), Err(CollectError::NOT_ON_STORE));
+    assert_eq!(shown(false), Err(CollectError::WINDOW_GONE));
 }
 
 fn told(errors: &[CollectError]) -> Vec<String> {

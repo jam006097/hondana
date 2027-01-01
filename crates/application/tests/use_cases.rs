@@ -11,10 +11,14 @@ use hondana_testkit::{kindle, kobo};
 struct FakeRepository {
     saved: Option<Library>,
     fail_on_save: bool,
+    fail_on_load: bool,
 }
 
 impl LibraryRepository for FakeRepository {
     fn load(&self) -> Result<Library, RepositoryError> {
+        if self.fail_on_load {
+            return Err(RepositoryError::new("読めません"));
+        }
         Ok(self.saved.clone().unwrap_or_default())
     }
 
@@ -255,4 +259,42 @@ fn accepting_new_books_keeps_what_was_opened_while_asking() {
             .as_str(),
         "B"
     );
+}
+
+fn one_book() -> (FakeRepository, Holding) {
+    let mut repo = FakeRepository::default();
+    let book = holding(Store::Kindle, "B1", "本");
+    import_holdings(&mut repo, Store::Kindle, vec![book.clone()]).unwrap();
+    (repo, book)
+}
+
+#[test]
+fn a_shelf_that_cannot_be_read_is_never_replaced() {
+    use hondana_application::{record_opening, refresh_known_books};
+    let (mut repo, book) = one_book();
+    repo.fail_on_load = true;
+    let (store, id) = (Store::Kindle, book.item_id().clone());
+    let before = repo.saved.clone();
+    let failed = Err(RepositoryError::new("読めません"));
+    let books = vec![book.clone()];
+    assert_eq!(import_holdings(&mut repo, store, books), failed.clone());
+    let refreshed = refresh_known_books(&mut repo, store, &[book]);
+    assert_eq!(refreshed.map(usize::from), failed.clone());
+    let opened = record_opening(&mut repo, store, &id);
+    assert_eq!(opened.map(usize::from), failed);
+    assert_eq!(repo.saved, before);
+}
+
+#[test]
+fn a_change_that_cannot_be_saved_is_reported() {
+    use hondana_application::{record_opening, refresh_known_books};
+    let (mut repo, book) = one_book();
+    repo.fail_on_save = true;
+    let (store, id) = (Store::Kindle, book.item_id().clone());
+    let failed = RepositoryError::new("書き込めません");
+    assert_eq!(clear_library(&mut repo), Err(failed.clone()));
+    assert_eq!(record_opening(&mut repo, store, &id), Err(failed.clone()));
+    let moved = [kindle("B1", "本").recent(3).build().unwrap()];
+    let refreshed = refresh_known_books(&mut repo, store, &moved);
+    assert_eq!(refreshed, Err(failed));
 }

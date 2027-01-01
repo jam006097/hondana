@@ -5,7 +5,7 @@ Web版は 2026-12-31 にやめた（[ADR-0018](adr/0018-desktop-only.md)）。Cl
 決定: 2026-12-30 Ki が「Mac のセッションで置く」を選択。APIトークンはリポジトリにもクラウドのセッションにも置かない。
 
 ## 置くもの
-- `updates-site/index.html`: 「デスクトップ版だけになりました」という短い案内。
+- 配布ページ: `site-draft/` を `scripts/build-site.sh` が版の情報で埋めて作る。
 - `updates-site/_headers`: 案内ページを検索に出さない設定と、何も読み込ませない CSP。
 - `~/.hondana-releases/desktop/`: `scripts/release-desktop.sh` が作った更新ファイルと `latest.json`。まだ無ければ案内だけを置く。
 
@@ -16,9 +16,8 @@ cd ~/work/hondana && git pull && bash scripts/deploy-updates.sh
 
 `scripts/deploy-updates.sh` は、未コミットの変更がないことを確かめ、上のものを1つのフォルダにまとめて `wrangler pages deploy` で置く。置くたびにサイトの中身はまるごと入れ替わるので、Web版の画面はここで消える。
 
-## 置いたあとに確かめること
-- https://hondana-efk.pages.dev を開くと案内の文だけが出る（本棚の画面が出ない）。
-- 更新ファイルを置いた回は、https://hondana-efk.pages.dev/desktop/latest.json が新しい版を返す。まだ無い回は、Cloudflare が無いアドレスにも案内ページを返すため、アプリは更新の確認に失敗して「更新なし」と同じ扱いになる（2026-12-31 に Mac で確認。アプリでの動きはコードを読んだ限り）。
+## 置いたあとの確認（自動）
+- `deploy-updates.sh` が、配布ページと `latest.json` に新しい版が出るまで待ち、一つ前の版のアプリが本当に更新できるか（`published-update-check.sh`）まで確かめる。落ちたら失敗として終わる。
 - Cloudflare Pages は置いた回ごとの専用アドレス（`https://<英数字>.hondana-efk.pages.dev`）を残す。古いWeb版を完全に消すには、その回を Cloudflare で削除する（Ki の判断）。
 
 ## 初回だけ（済み）

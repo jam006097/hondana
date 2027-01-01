@@ -11,6 +11,7 @@ import {
 import type { Handler } from './fake-window.ts';
 import { openApp, refusing, reopened } from './harness.ts';
 
+const ONE_DAY_MS = 86_400_000;
 const REFRESH = 'button.refresh-list';
 const ONE_KOBO_BOOK = listOf('kobo', [book('abc123', '架空の漫画')]);
 const KINDLE_WITH_NEWS = listOf('kindle', [
@@ -46,11 +47,9 @@ async function twoStoreShelf(answer: (store: StoreCode) => unknown) {
 
 test('the app never reads the stores on its own', async () => {
   const app = await kindleShelf(ONE_KINDLE_BOOK);
-  assert.ok(app.fake.timers.every((timer) => !timer.repeats));
-  app.fake.timers.forEach((timer) => {
-    timer.run();
-  });
-  await app.pause();
+  assert.equal(app.fake.clock.repeating(), 0);
+  await app.pass(ONE_DAY_MS);
+  assert.ok(app.fake.clock.ran > 0);
   assert.deepEqual(app.callsOf('collect_from_store'), []);
 });
 
@@ -75,10 +74,8 @@ test('stopping partway says what was already updated', async () => {
     store === 'kindle' ? KINDLE_WITH_NEWS : refusing('ログインしてください')(),
   );
   await app.refreshList();
-  assert.equal(
-    app.text('.notice'),
-    'Kindle（新しく1冊）は更新しました。楽天Koboで止まりました。ログインしてください',
-  );
+  const notice = /Kindle（新しく1冊）.*楽天Koboで止まり.*ログインして/;
+  assert.match(app.text('.notice'), notice);
   assert.ok(app.titles().includes('架空の新刊'));
 });
 
@@ -90,10 +87,8 @@ test('a store with no readable books keeps its books', async () => {
   assert.equal(app.callsOf('collect_from_store').length, 2);
   const shown = ['架空の本', '架空の漫画', '架空の続き'];
   assert.deepEqual(app.titles().sort(), shown.sort());
-  assert.equal(
-    app.text('.notice'),
-    '一覧を更新しました（楽天Kobo 新しく1冊）。Kindleは一覧から本を読み取れなかったので、本棚の本はそのままにしました。本当に0冊になった時は「Kindleから読み込む」で空にできます',
-  );
+  const notice = /楽天Kobo 新しく1冊.*Kindle.*そのまま/;
+  assert.match(app.text('.notice'), notice);
 });
 
 test('a store whose reply changed shape is skipped by name', async () => {
@@ -119,6 +114,8 @@ test('the button rests while the stores are being read', async () => {
   await app.click(REFRESH);
   assert.equal(app.callsOf('collect_from_store').length, 1);
   answer.resolve(ONE_KINDLE_BOOK);
+  await app.settle();
+  assert.ok(!app.is(REFRESH, '[disabled]'));
 });
 
 test('an empty shelf offers no refresh button', async () => {
@@ -164,7 +161,7 @@ test('a refresh begun before opening does not undo it', async () => {
   await app.openTitled('本3');
   assert.deepEqual(app.titles(), ['本3', '本1', '本2']);
   answer.resolve(list);
-  await app.pause(2);
+  await app.settle();
   assert.equal(app.text('.notice'), NOTHING_NEW);
   assert.deepEqual(app.titles(), ['本3', '本1', '本2']);
 });

@@ -30,7 +30,7 @@ fn links(result: &ImportResult) -> Vec<&str> {
 const FULL_KINDLE_ITEM: &str = r#"{
     "asin": "B07ABCDEF1",
     "title": "テストの架空読本",
-    "authors": "Kai Bell:和田 卓人",
+    "authors": "Kasora Name:山田 太郎",
     "productUrl": "https://m.media-amazon.com/images/I/x.jpg",
     "percentageRead": 42.4,
     "readerUrl":
@@ -45,7 +45,7 @@ fn kindle_item_becomes_holding() {
     let h = &result.holdings[0];
     assert_eq!(h.item_id().as_str(), "B07ABCDEF1");
     assert_eq!(h.title().as_str(), "テストの架空読本");
-    assert_eq!(authors(h), ["Kai Bell", "和田 卓人"]);
+    assert_eq!(authors(h), ["Kasora Name", "山田 太郎"]);
     assert_eq!(
         h.open_url().as_str(),
         "https://read.amazon.co.jp/kindle-library/manga-wr/B07ABCDEF1"
@@ -371,4 +371,28 @@ fn the_number_of_samples_in_a_reply_is_counted() {
     };
     assert_eq!(samples(&[false, false]), 0);
     assert_eq!(samples(&[true, false, true]), 2);
+}
+
+#[test]
+fn items_of_an_unexpected_shape_are_skipped_in_every_store() {
+    let id = |store| match store {
+        Store::Kindle => ("asin", "B07ABCDEF1"),
+        Store::Kobo => ("id", "a1b2c3"),
+        Store::Honto => ("id", "12345678"),
+    };
+    for store in Store::ALL {
+        let (key, value) = id(store);
+        let code = hondana_adapters::desktop::store_code(store);
+        let items = format!(
+            r#"null, 7, {{"title":"本"}}, {{"{key}":"{value}"}},
+            {{"{key}":null,"title":"本"}}, {{"{key}":"{value}","title":7}},
+            {{"{key}":"{value}","title":"残る本"}}"#
+        );
+        let json = format!(
+            r#"{{"format":"hondana-import","version":1,
+            "store":"{code}","items":[{items}]}}"#
+        );
+        let result = parse_import(&json).unwrap();
+        assert_eq!((result.skipped, result.holdings.len()), (6, 1), "{code}");
+    }
 }

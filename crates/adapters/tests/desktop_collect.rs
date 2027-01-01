@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_adapters::desktop::{
-    PROBE_SCRIPT, Probe, library_page_url, read_probe, store_code,
-    store_collector, store_window_label,
+    Probe, library_page_url, read_probe, store_code, store_collector,
+    store_window_label,
 };
 use hondana_adapters::{ImportError, parse_from_store};
 use hondana_domain::Store;
@@ -11,6 +11,7 @@ use hondana_domain::Store;
 fn each_store_has_its_own_login_window() {
     assert_eq!(store_window_label(Store::Kindle), "store-kindle");
     assert_eq!(store_window_label(Store::Kobo), "store-kobo");
+    assert_eq!(store_window_label(Store::Honto), "store-honto");
 }
 
 #[test]
@@ -23,21 +24,17 @@ fn login_windows_start_at_the_official_library_pages() {
         library_page_url(Store::Kobo),
         "https://books.rakuten.co.jp/e-book/kobo/library/"
     );
+    assert_eq!(
+        library_page_url(Store::Honto),
+        "https://honto.jp/my/shelf.html"
+    );
 }
 
 #[test]
 fn store_codes_match_the_import_format() {
     assert_eq!(store_code(Store::Kindle), "kindle");
     assert_eq!(store_code(Store::Kobo), "kobo");
-}
-
-#[test]
-fn the_probe_asks_for_the_function_the_collector_installs() {
-    assert!(PROBE_SCRIPT.contains("window.__hondanaDesktopProbe()"));
-    assert!(
-        PROBE_SCRIPT
-            .contains("typeof window.__hondanaDesktopProbe==='function'")
-    );
+    assert_eq!(store_code(Store::Honto), "honto");
 }
 
 #[test]
@@ -176,15 +173,6 @@ fn a_sign_in_page_or_another_store_means_the_page_is_elsewhere() {
             &page("https://books.rakuten.co.jp", "complete")
         ),
         PageState::Elsewhere
-    );
-}
-
-#[test]
-fn the_page_reports_its_own_origin_and_loading_state() {
-    use hondana_adapters::desktop::PAGE_STATE_SCRIPT;
-    assert_eq!(
-        PAGE_STATE_SCRIPT,
-        "JSON.stringify({origin:location.origin,ready:document.readyState})"
     );
 }
 

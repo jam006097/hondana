@@ -20,4 +20,5 @@ fi
 [ -n "$bindgen" ] || { echo "wasm-bindgen $version を用意できませんでした"; exit 1; }
 "$bindgen" --target no-modules --no-typescript --out-dir "$work/bundle" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/hondana-web.wasm"
 cargo run -q -p hondana-adapters --example write_collectors -- "$work/collectors"
-HONDANA_COLLECTORS="$work/collectors" HONDANA_BUNDLE="$work/bundle" node --test e2e/*.test.ts
+shopt -s extglob
+HONDANA_COLLECTORS="$work/collectors" HONDANA_BUNDLE="$work/bundle" node --test e2e/!(speed).test.ts

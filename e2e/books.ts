@@ -25,5 +25,5 @@ export const TWO_KINDLE_BOOKS = listOf('kindle', [
     percentageRead: 30,
     productUrl: 'https://m.media-amazon.com/a.jpg',
   }),
-  kindleBook(2, 'テストの架空読本', { authors: 'Kai Bell' }),
+  kindleBook(2, 'テストの架空読本', { authors: 'Kasora Name' }),
 ]);

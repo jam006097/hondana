@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use hondana_adapters::desktop::{
-    PROBE_SCRIPT, READER_LOOK_SCRIPT, WAITING_READERS, reader_program,
-    store_code, store_collector,
+    PAGE_STATE_SCRIPT, PROBE_SCRIPT, READER_LOOK_SCRIPT, WAITING_READERS,
+    reader_program, store_code, store_collector,
 };
 use hondana_domain::Store;
 
@@ -31,5 +31,6 @@ fn main() -> std::io::Result<()> {
     }
     write_readers(&out)?;
     write(&out, &["look.js"], READER_LOOK_SCRIPT)?;
+    write(&out, &["state.js"], PAGE_STATE_SCRIPT)?;
     write(&out, &["probe.js"], PROBE_SCRIPT)
 }

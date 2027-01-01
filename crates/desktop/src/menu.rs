@@ -3,7 +3,7 @@ use hondana_adapters::presenter::UpdateNotice;
 use tauri::menu::{HELP_SUBMENU_ID, Menu, MenuEvent, MenuItem};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{MAIN_WINDOW, bring_forward};
+use crate::windows::{MAIN_WINDOW, bring_forward};
 
 fn add_check_item(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::default(app)?;

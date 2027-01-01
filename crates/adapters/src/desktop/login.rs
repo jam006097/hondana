@@ -1,47 +1,7 @@
 use hondana_domain::Store;
 
-use super::{
-    library_page_url, reader_window_label, store_code, store_window_label,
-};
-use crate::presenter::store_from_value;
-
-pub const LOGIN_EVENT: &str = "store-login";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoginNews {
-    LibraryShown,
-    LoginPageShown,
-    Refused,
-    ListRead,
-}
-
-impl LoginNews {
-    pub const ALL: [Self; 4] = [
-        Self::LibraryShown,
-        Self::LoginPageShown,
-        Self::Refused,
-        Self::ListRead,
-    ];
-
-    pub fn is_final(self) -> bool {
-        self != Self::LibraryShown
-    }
-
-    fn code(self) -> &'static str {
-        match self {
-            Self::LibraryShown => "library",
-            Self::LoginPageShown => "login-page",
-            Self::Refused => "refused",
-            Self::ListRead => "list-read",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LoginReport {
-    pub store: Store,
-    pub news: LoginNews,
-}
+use super::{library_page_url, reader_window_label, store_window_label};
+use crate::login_news::{LoginNews, LoginReport};
 
 impl LoginReport {
     pub fn from_page(store: Store, url: &str) -> Option<Self> {
@@ -62,19 +22,6 @@ impl LoginReport {
             LoginNews::LoginPageShown
         };
         Self { store, news }
-    }
-
-    pub fn to_payload(self) -> String {
-        format!("{} {}", store_code(self.store), self.news.code())
-    }
-
-    pub fn parse(payload: &str) -> Option<Self> {
-        let (store, told) = payload.split_once(' ')?;
-        let store = store_from_value(store)?;
-        let news = LoginNews::ALL
-            .into_iter()
-            .find(|news| news.code() == told)?;
-        Some(Self { store, news })
     }
 }
 

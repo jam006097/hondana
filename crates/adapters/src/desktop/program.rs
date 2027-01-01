@@ -11,20 +11,20 @@ pub const PAGE_STATE_SCRIPT: &str = "JSON.stringify(\
 
 pub const READER_LOOK_SCRIPT: &str = concat!(
     "(()=>{",
-    include_str!("../../../../bookmarklet/built/look.js"),
+    include_str!("../../../../store-scripts/built/look.js"),
     "return hondanaLook.readerLook(document,location);})()"
 );
 
 pub fn store_collector(store: Store) -> &'static str {
     match store {
         Store::Kindle => {
-            include_str!("../../../../bookmarklet/built/collect-kindle.js")
+            include_str!("../../../../store-scripts/built/collect-kindle.js")
         }
         Store::Kobo => {
-            include_str!("../../../../bookmarklet/built/collect-kobo.js")
+            include_str!("../../../../store-scripts/built/collect-kobo.js")
         }
         Store::Honto => {
-            include_str!("../../../../bookmarklet/built/collect-honto.js")
+            include_str!("../../../../store-scripts/built/collect-honto.js")
         }
     }
 }
@@ -33,11 +33,11 @@ fn reader_source(store: Store) -> Option<&'static str> {
     match store {
         Store::Kindle => None,
         Store::Kobo => {
-            Some(include_str!("../../../../bookmarklet/built/read-kobo.js"))
+            Some(include_str!("../../../../store-scripts/built/read-kobo.js"))
         }
-        Store::Honto => {
-            Some(include_str!("../../../../bookmarklet/built/read-honto.js"))
-        }
+        Store::Honto => Some(include_str!(
+            "../../../../store-scripts/built/read-honto.js"
+        )),
     }
 }
 

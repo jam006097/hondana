@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DOMWindow } from 'jsdom';
 import { JSDOM } from 'jsdom';
-import type { ProbeResult } from '../bookmarklet/desktop.ts';
+import type { ProbeResult } from '../store-scripts/shared/desktop.ts';
 import { neededFolder } from './fake-window.ts';
 
-type Answer = (request: string) => unknown;
+type Answer = (request: string, init?: RequestInit) => unknown;
 
 export interface StorePageSetup {
   url: string;
@@ -29,9 +29,9 @@ export class FakeStorePage {
   constructor({ url, html = '', answer }: StorePageSetup) {
     const page = `<!DOCTYPE html>${html}`;
     this.window = new JSDOM(page, { url, runScripts: 'outside-only' }).window;
-    const fetch = (request: string) => {
+    const fetch = (request: string, init?: RequestInit) => {
       this.fetched.push(request);
-      const body = answer(request);
+      const body = answer(request, init);
       if (body === SENT_TO_SIGN_IN) {
         return Promise.resolve({ ok: false, status: 0, type: body });
       }
@@ -54,6 +54,10 @@ export class FakeStorePage {
 
   look(): string {
     return this.window.eval(injected('look')) as string;
+  }
+
+  state(): unknown {
+    return JSON.parse(this.window.eval(injected('state')) as string);
   }
 
   probe(): ProbeResult | null {
