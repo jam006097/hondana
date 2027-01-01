@@ -35,5 +35,6 @@
 | [0031](0031-tests-without-screen-or-login.md) | 本物のアプリを、画面もログインも使わずに毎回確かめる |
 | [0032](0032-keyboard-and-spoken-names.md) | キーボードで本を選び、読み上げで本を区別できるようにする |
 | [0033](0033-remember-view-choices.md) | 選んだまとめ方・並べ方を、保存がオンの時だけ覚える |
+| [0034](0034-refresh-reads-signed-in-stores.md) | 「一覧を更新」は、ログイン済みのストアを本棚に本が無くても読み、1つで止まらない |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

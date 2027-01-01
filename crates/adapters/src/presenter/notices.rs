@@ -1,5 +1,6 @@
 use hondana_domain::{Store, StoreChange};
 
+use super::logins::LoginState;
 use super::wording::StoreWindow;
 
 pub fn import_message(
@@ -156,11 +157,78 @@ impl UpdateNotice {
 pub struct Refresh;
 
 const NO_CHANGE: &str = "増減なし";
+const NOT_REFRESHED: &str = "一覧を更新できませんでした";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RefreshPlan {
+    pub read: Vec<Store>,
+    pub unsure: Vec<Store>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RefreshReport {
+    pub changes: Vec<(Store, StoreChange)>,
+    pub kept: Vec<Store>,
+    pub unsure: Vec<Store>,
+    pub failed: Vec<(Store, String)>,
+}
 
 impl Refresh {
     pub const BUTTON: &'static str = "一覧を更新";
     pub const DONE: &'static str = "一覧を更新しました";
     pub const STOPPED: &'static str = "で止まりました";
+
+    pub fn plan(
+        on_shelf: &[Store],
+        login: impl Fn(Store) -> LoginState,
+    ) -> RefreshPlan {
+        let mut plan = RefreshPlan::default();
+        for store in Store::ALL {
+            match (on_shelf.contains(&store), login(store)) {
+                (true, _) | (false, LoginState::SignedIn) => {
+                    plan.read.push(store);
+                }
+                (false, LoginState::Checking | LoginState::Unknown) => {
+                    plan.unsure.push(store);
+                }
+                (false, LoginState::SignedOut | LoginState::Refused) => {}
+            }
+        }
+        plan
+    }
+
+    pub fn change_words(store: Store, change: StoreChange) -> String {
+        let told = change_text(change);
+        format!("{} {}", store.label(), told.as_deref().unwrap_or(NO_CHANGE))
+    }
+
+    pub fn report(report: &RefreshReport) -> Notice {
+        let text = Self::report_text(report);
+        if !report.failed.is_empty() {
+            Notice::error(text)
+        } else if report.kept.is_empty() && report.unsure.is_empty() {
+            Notice::info(text)
+        } else {
+            Notice::guide(text)
+        }
+    }
+
+    pub fn report_text(report: &RefreshReport) -> String {
+        let failed: Vec<String> = report
+            .failed
+            .iter()
+            .map(|(store, why)| {
+                format!("。{}は読めませんでした（{why}）", store.label())
+            })
+            .collect();
+        let nothing_read = report.changes.is_empty() && report.kept.is_empty();
+        let done = if nothing_read && !report.failed.is_empty() {
+            String::from(NOT_REFRESHED)
+        } else {
+            Self::summary(&report.changes, &report.kept)
+        };
+        [done, unsure_text(&report.unsure), failed.concat()].concat()
+    }
 
     pub fn notice(changes: &[(Store, StoreChange)], kept: &[Store]) -> Notice {
         let text = Self::summary(changes, kept);
@@ -174,11 +242,7 @@ impl Refresh {
     pub fn summary(changes: &[(Store, StoreChange)], kept: &[Store]) -> String {
         let named: Vec<String> = changes
             .iter()
-            .map(|(store, change)| {
-                let text = change_text(*change);
-                let told = text.as_deref().unwrap_or(NO_CHANGE);
-                format!("{} {told}", store.label())
-            })
+            .map(|(store, change)| Self::change_words(*store, *change))
             .collect();
         let done = if named.is_empty() {
             format!("{}（本の増減はありません）", Self::DONE)
@@ -187,25 +251,17 @@ impl Refresh {
         };
         [done, kept_text(kept)].concat()
     }
-
-    pub fn stopped(
-        store: Store,
-        reason: &str,
-        done: &[(Store, StoreChange)],
-    ) -> String {
-        let stopped = format!("{}{}。{reason}", store.label(), Self::STOPPED);
-        if done.is_empty() {
-            return stopped;
-        }
-        let updated: Vec<String> = done.iter().map(updated_text).collect();
-        format!("{}は更新しました。{stopped}", updated.join("・"))
-    }
 }
 
-fn updated_text((store, change): &(Store, StoreChange)) -> String {
-    let label = store.label();
-    change_text(*change)
-        .map_or_else(|| label.to_owned(), |text| format!("{label}（{text}）"))
+fn unsure_text(unsure: &[Store]) -> String {
+    if unsure.is_empty() {
+        return String::new();
+    }
+    let labels: Vec<&str> = unsure.iter().map(|store| store.label()).collect();
+    format!(
+        "。{}はログインを確かめられていないので、読みませんでした。ログイン済みと出てから、もう一度押してください",
+        labels.join("・")
+    )
 }
 
 fn kept_text(kept: &[Store]) -> String {

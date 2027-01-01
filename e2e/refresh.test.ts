@@ -9,6 +9,7 @@ import {
   recentListOf,
 } from './books.ts';
 import type { Handler } from './fake-window.ts';
+import type { App } from './harness.ts';
 import { openApp, refusing, reopened } from './harness.ts';
 
 const ONE_DAY_MS = 86_400_000;
@@ -30,19 +31,28 @@ const numbered = (...order: number[]) =>
     order.map((n) => kindleBook(n, `本${String(n)}`)),
   );
 
+async function signedOut(app: App, ...stores: StoreCode[]) {
+  for (const store of stores) {
+    await app.hear('store-login', `${store} login-page`);
+  }
+  return app;
+}
+
 async function kindleShelf(collect_from_store: string | Handler) {
   const first = await openApp();
   await first.collect('kindle', ONE_KINDLE_BOOK);
-  return reopened(first, { collect_from_store });
+  const app = await reopened(first, { collect_from_store });
+  return signedOut(app, 'kobo', 'honto');
 }
 
 async function twoStoreShelf(answer: (store: StoreCode) => unknown) {
   const first = await openApp();
   await first.collect('kindle', ONE_KINDLE_BOOK);
   await first.collect('kobo', ONE_KOBO_BOOK);
-  return reopened(first, {
+  const app = await reopened(first, {
     collect_from_store: ({ store }) => answer(store as StoreCode),
   });
+  return signedOut(app, 'honto');
 }
 
 test('the app never reads the stores on its own', async () => {
@@ -67,16 +77,6 @@ test('refreshing reads every store and says what changed', async () => {
   assert.deepEqual(app.titles().sort(), shown.sort());
   const news = '一覧を更新しました（Kindle 新しく1冊、楽天Kobo 増減なし）';
   assert.equal(app.text('.notice'), news);
-});
-
-test('stopping partway says what was already updated', async () => {
-  const app = await twoStoreShelf((store) =>
-    store === 'kindle' ? KINDLE_WITH_NEWS : refusing('ログインしてください')(),
-  );
-  await app.refreshList();
-  const notice = /Kindle（新しく1冊）.*楽天Koboで止まり.*ログインして/;
-  assert.match(app.text('.notice'), notice);
-  assert.ok(app.titles().includes('架空の新刊'));
 });
 
 test('a store with no readable books keeps its books', async () => {
@@ -122,11 +122,12 @@ test('an empty shelf offers no refresh button', async () => {
   assert.equal((await openApp()).all(REFRESH).length, 0);
 });
 
-test('a store that cannot be read stops and says why', async () => {
+test('a store that cannot be read says why', async () => {
   const reason = '開いた窓でKindleにログインしてください';
   const app = await kindleShelf(refusing(reason));
   await app.refreshList();
-  assert.equal(app.text('.notice'), `Kindleで止まりました。${reason}`);
+  const told = `一覧を更新できませんでした。Kindleは読めませんでした（${reason}）`;
+  assert.equal(app.text('.notice'), told);
   assert.ok(app.is('.notice', '.notice-error'));
   assert.ok(!app.is(REFRESH, '[disabled]'));
   assert.deepEqual(app.titles(), ['架空の本']);
@@ -144,7 +145,8 @@ test('after logging in, pressing again refreshes the shelf', async () => {
 test('refreshing brings books read elsewhere to the front', async () => {
   const first = await openApp();
   await first.collect('kindle', numbered(1, 2));
-  const app = await reopened(first, { collect_from_store: numbered(2, 1) });
+  const again = await reopened(first, { collect_from_store: numbered(2, 1) });
+  const app = await signedOut(again, 'kobo', 'honto');
   assert.deepEqual(app.titles(), ['本1', '本2']);
   await app.refreshList();
   assert.deepEqual(app.titles(), ['本2', '本1']);
@@ -154,7 +156,7 @@ test('refreshing brings books read elsewhere to the front', async () => {
 test('a refresh begun before opening does not undo it', async () => {
   const answer = Promise.withResolvers<string>();
   const list = numbered(1, 2, 3);
-  const app = await openApp();
+  const app = await signedOut(await openApp(), 'kobo', 'honto');
   await app.collect('kindle', list);
   app.fake.replies['collect_from_store'] = () => answer.promise;
   await app.click(REFRESH);
@@ -208,4 +210,59 @@ test('a series opened before Kindle answers fills in', async () => {
   await app.settle();
   const inside = app.texts('.series .book .title').sort();
   assert.deepEqual(inside, ['架空の旅（1）', '架空の旅（2）', '架空の旅（3）']);
+});
+
+const LOGIN_EVENT = 'store-login';
+
+async function koboOnlyShelf(answer: (store: StoreCode) => unknown) {
+  const first = await openApp();
+  await first.collect('kobo', TRIP_KOBO);
+  return reopened(first, {
+    collect_from_store: ({ store }) => answer(store as StoreCode),
+  });
+}
+
+const KINDLE_TRIP = recentListOf('kindle', [tripVolume(1), tripVolume(2)]);
+
+test('a signed-in store with no books on the shelf is read too', async () => {
+  const app = await koboOnlyShelf((store) =>
+    store === 'kindle' ? KINDLE_TRIP : TRIP_KOBO,
+  );
+  await app.hear(LOGIN_EVENT, 'kindle library');
+  await app.refreshList();
+  const asked = app.callsOf('collect_from_store').map((c) => c.args?.['store']);
+  assert.deepEqual(asked, ['kindle', 'kobo']);
+  assert.match(app.text('.notice'), /Kindle 新しく2冊、楽天Kobo 増減なし/);
+  await app.click('.bundle-open');
+  const inside = app.texts('.series .book .title').sort();
+  const expected = ['架空の旅（1）', '架空の旅（2）', '架空の旅（３）'];
+  assert.deepEqual(inside, expected.sort());
+});
+
+test('a store still being checked is skipped and named', async () => {
+  const app = await koboOnlyShelf(() => TRIP_KOBO);
+  await app.refreshList();
+  const asked = app.callsOf('collect_from_store').map((c) => c.args?.['store']);
+  assert.deepEqual(asked, ['kobo']);
+  assert.match(app.text('.notice'), /Kindle・hontoはログインを確かめ/);
+});
+
+test('a signed-out store with no books is left out quietly', async () => {
+  const app = await koboOnlyShelf(() => TRIP_KOBO);
+  await app.hear(LOGIN_EVENT, 'kindle login-page');
+  await app.hear(LOGIN_EVENT, 'honto login-page');
+  await app.refreshList();
+  assert.equal(app.text('.notice'), '一覧を更新しました（楽天Kobo 増減なし）');
+});
+
+test('a store that fails does not stop the others', async () => {
+  const app = await twoStoreShelf((store) =>
+    store === 'kindle' ? refusing('ログインしてください')() : ONE_KOBO_BOOK,
+  );
+  await app.refreshList();
+  const asked = app.callsOf('collect_from_store').map((c) => c.args?.['store']);
+  assert.deepEqual(asked, ['kindle', 'kobo']);
+  const told =
+    /楽天Kobo 増減なし.*Kindleは読めませんでした（ログインしてください）/;
+  assert.match(app.text('.notice'), told);
 });

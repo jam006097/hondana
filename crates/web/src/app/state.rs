@@ -4,8 +4,8 @@ use hondana_adapters::desktop::{
     WAITING_READERS, is_unreadable_reply, store_code,
 };
 use hondana_adapters::presenter::{
-    HelpTopic, LoginBoard, LoginState, Notice, Refresh, StoreWindow,
-    UpdateState, Words, import_notice,
+    HelpTopic, LoginBoard, LoginState, Notice, Refresh, RefreshPlan,
+    RefreshReport, StoreWindow, UpdateState, Words, import_notice,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{import_holdings, preview_import, record_opening};
@@ -203,41 +203,44 @@ impl AppState {
     }
 
     pub(super) fn refresh_all(self) {
-        let stores = self.stores_on_shelf();
-        if self.reading.get_untracked() || stores.is_empty() {
+        let on_shelf = self.stores_on_shelf();
+        if self.reading.get_untracked() || on_shelf.is_empty() {
             return;
         }
+        let logins = self.logins.get_untracked();
+        let plan = Refresh::plan(&on_shelf, |store| logins.state(store));
         self.reading.set(true);
         spawn_local(async move {
-            if let Some(outcome) = self.reread_all(stores).await {
+            if let Some(outcome) = self.reread_all(plan).await {
                 self.notice.set(outcome);
             }
             self.reading.set(false);
         });
     }
 
-    async fn reread_all(self, stores: Vec<Store>) -> Option<Notice> {
-        let mut changes = Vec::new();
-        let mut kept = Vec::new();
-        for store in stores {
+    async fn reread_all(self, plan: RefreshPlan) -> Option<Notice> {
+        let mut report = RefreshReport {
+            unsure: plan.unsure,
+            ..RefreshReport::default()
+        };
+        for store in plan.read {
             self.notice
                 .set(Notice::progress(StoreWindow::collecting_notice(store)));
             match self.reread(store).await {
-                Ok(Reread::Updated(change)) => changes.push((store, change)),
-                Ok(Reread::NothingReadable) => kept.push(store),
-                Ok(Reread::ShelfCleared) => return None,
-                Err(reason) => {
-                    let stopped = Refresh::stopped(store, &reason, &changes);
-                    return Some(Notice::error(stopped));
+                Ok(Reread::Updated(change)) => {
+                    report.changes.push((store, change));
                 }
+                Ok(Reread::NothingReadable) => report.kept.push(store),
+                Ok(Reread::ShelfCleared) => return None,
+                Err(reason) => report.failed.push((store, reason)),
             }
         }
-        Some(Refresh::notice(&changes, &kept))
+        Some(Refresh::report(&report))
     }
 
     async fn reread(self, store: Store) -> Result<Reread, String> {
         let payload = readable_reply(store).await?;
-        if !self.stores_on_shelf().contains(&store) {
+        if self.stores_on_shelf().is_empty() {
             return Ok(Reread::ShelfCleared);
         }
         let Some(payload) = payload else {

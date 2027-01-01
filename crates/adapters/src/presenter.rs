@@ -16,8 +16,8 @@ pub use help::{HelpText, HelpTopic};
 pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};
 pub use logins::{LoginBoard, LoginState};
 pub use notices::{
-    Notice, Refresh, UpdateNotice, clear_button_label, empty_shelf_message,
-    import_message, import_notice,
+    Notice, Refresh, RefreshPlan, RefreshReport, UpdateNotice,
+    clear_button_label, empty_shelf_message, import_message, import_notice,
 };
 pub use shelf::{
     BookCardModel, BundleModel, LinkModel, RECENT_ROW_LIMIT, ShelfItemModel,

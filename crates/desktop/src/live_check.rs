@@ -194,19 +194,27 @@ async fn reads_the_shelf(app: &AppHandle, store: Store) -> Result<(), String> {
     check_login_state(app, store, LoginState::SignedIn).await
 }
 
+fn every_store_answers() -> bool {
+    checking(GROWING_KINDLE) && !checking(UNREACHABLE_CHECK)
+}
+
 fn refresh_went_right(store: Store, told: &str) -> bool {
     if store == Store::Kindle && checking(GROWING_KINDLE) {
         let one_more = StoreChange { added: 1, gone: 0 };
-        return told.contains(&Refresh::summary(&[(store, one_more)], &[]));
+        return told.contains(&Refresh::change_words(store, one_more));
     }
-    let named = format!("{} ", store.label());
-    told.contains(Refresh::DONE) && told.contains(&named)
+    let named = |shown: Store| told.contains(&format!("{} ", shown.label()));
+    let kindle_too = !every_store_answers() || named(Store::Kindle);
+    told.contains(Refresh::DONE) && named(store) && kindle_too
 }
 
 async fn refreshes_the_shelf(
     app: &AppHandle,
     store: Store,
 ) -> Result<(), String> {
+    if store != Store::Kindle && every_store_answers() {
+        check_login_state(app, Store::Kindle, LoginState::SignedIn).await?;
+    }
     press(app, REFRESH_BUTTON)?;
     let told = screen::wait_for_toast(app, &REFRESHED).await?;
     report(&format!("{} refresh {told}", store_code(store)));
