@@ -2,9 +2,12 @@
 
 use hondana_application::{
     LibraryRepository, RepositoryError, clear_library, import_holdings,
-    view_groups, view_shelf,
+    view_groups, view_groups_by_hand, view_shelf,
 };
-use hondana_domain::{Grouping, Holding, Library, Store, ViewQuery};
+use hondana_domain::{
+    Grouping, HandGrouping, Holding, Library, Placement, Store, StoreItemId,
+    ViewQuery,
+};
 use hondana_testkit::{kindle, kobo};
 
 #[derive(Default)]
@@ -312,4 +315,20 @@ fn arrivals_are_the_books_a_reading_would_add() {
         .map(hondana_domain::StoreItemId::as_str)
         .collect();
     assert_eq!(ids, ["k2"]);
+}
+
+#[test]
+fn the_shelf_is_grouped_with_the_hand_changes() {
+    let mut repo = FakeRepository::default();
+    let volumes = vec![
+        holding(Store::Kindle, "B1", "架空の冒険 1"),
+        holding(Store::Kindle, "B2", "架空の冒険 2"),
+    ];
+    import_holdings(&mut repo, Store::Kindle, volumes).unwrap();
+    let mut hand = HandGrouping::default();
+    let taken = (Store::Kindle, StoreItemId::parse("B2").unwrap());
+    hand.place([taken], &Placement::Alone);
+    let query = ViewQuery::default();
+    let groups = view_groups_by_hand(&repo, &query, Grouping::Series, &hand);
+    assert_eq!(groups.unwrap().len(), 2);
 }

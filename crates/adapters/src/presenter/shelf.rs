@@ -57,6 +57,7 @@ pub struct BundleModel {
     pub missing: Option<String>,
     pub spoken: String,
     pub next: Option<Box<NextReadModel>>,
+    pub by_hand: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -281,6 +282,7 @@ fn bundle_model(
         spoken: spoken_bundle(bundle.name(), &summary, missing.as_deref()),
         missing,
         next: None,
+        by_hand: bundle.by_hand(),
     })
 }
 

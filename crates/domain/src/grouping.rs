@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::hand::{HandGrouping, Placement};
 use crate::holding::Store;
 use crate::shelf::ShelfEntry;
 use crate::text::normalize_text;
-use crate::values::Author;
 
 const SMALLEST_GAP_CHECKED: u32 = 4;
 const LARGEST_GAP_CHECKED: usize = 50;
@@ -45,6 +45,7 @@ fn read_partway(entry: &ShelfEntry) -> bool {
 pub struct Bundle {
     name: String,
     entries: Vec<ShelfEntry>,
+    by_hand: bool,
 }
 
 impl Bundle {
@@ -54,6 +55,10 @@ impl Bundle {
 
     pub fn entries(&self) -> &[ShelfEntry] {
         &self.entries
+    }
+
+    pub fn by_hand(&self) -> bool {
+        self.by_hand
     }
 
     pub fn next_to_read(&self) -> Option<NextRead<'_>> {
@@ -128,18 +133,28 @@ pub enum ShelfGroup {
     Author(Bundle),
 }
 
+enum Key {
+    Alone,
+    Auto(String),
+    Hand(String),
+}
+
 struct Gathering {
+    first: usize,
     name: String,
     authors: BTreeSet<String>,
     entries: Vec<ShelfEntry>,
+    by_hand: bool,
 }
 
 impl Gathering {
-    fn start(name: String, entry: ShelfEntry) -> Self {
+    fn start(at: usize, name: String, entry: ShelfEntry) -> Self {
         Self {
+            first: at,
             name,
             authors: entry.author_keys(),
             entries: vec![entry],
+            by_hand: false,
         }
     }
 
@@ -149,7 +164,8 @@ impl Gathering {
             || !self.authors.is_disjoint(authors)
     }
 
-    fn add(&mut self, entry: ShelfEntry) {
+    fn add(&mut self, at: usize, entry: ShelfEntry) {
+        self.first = self.first.min(at);
         self.authors.extend(entry.author_keys());
         self.entries.push(entry);
     }
@@ -163,60 +179,131 @@ impl Gathering {
         Some(bundled(Bundle {
             name: self.name,
             entries,
+            by_hand: self.by_hand,
         }))
+    }
+}
+
+#[derive(Default)]
+struct Gatherings {
+    all: Vec<Gathering>,
+    places: BTreeMap<String, Vec<usize>>,
+    left: BTreeSet<String>,
+}
+
+impl Gatherings {
+    fn put(&mut self, at: usize, entry: ShelfEntry, name: String) {
+        let authors = entry.author_keys();
+        let all = &self.all;
+        let known = self.places.entry(normalize_text(&name)).or_default();
+        let joined = known
+            .iter()
+            .copied()
+            .find(|g| all.get(*g).is_some_and(|g| g.accepts(&authors)));
+        if let Some(gathering) = joined.and_then(|g| self.all.get_mut(g)) {
+            gathering.add(at, entry);
+        } else {
+            known.push(self.all.len());
+            self.all.push(Gathering::start(at, name, entry));
+        }
+    }
+
+    fn put_by_hand(&mut self, at: usize, entry: ShelfEntry, name: String) {
+        let known = self.places.entry(normalize_text(&name)).or_default();
+        let place = known.first().copied().unwrap_or(self.all.len());
+        if let Some(gathering) = self.all.get_mut(place) {
+            gathering.add(at, entry);
+            gathering.by_hand = true;
+        } else {
+            known.push(place);
+            let mut started = Gathering::start(at, name, entry);
+            started.by_hand = true;
+            self.all.push(started);
+        }
+    }
+
+    fn alone(&mut self, at: usize, entry: ShelfEntry, by_hand: bool) {
+        if by_hand {
+            self.left.insert(normalize_text(entry.series().name()));
+        }
+        self.all.push(Gathering::start(at, String::new(), entry));
+    }
+
+    fn finish(self, bundled: fn(Bundle) -> ShelfGroup) -> Vec<ShelfGroup> {
+        let left = self.left;
+        let mut all = self.all;
+        all.sort_by_key(|g| g.first);
+        all.into_iter()
+            .map(|mut g| {
+                g.by_hand |= left.contains(&normalize_text(&g.name));
+                g
+            })
+            .filter_map(|g| g.finish(bundled))
+            .collect()
     }
 }
 
 fn gather(
     entries: Vec<ShelfEntry>,
-    name_of: fn(&ShelfEntry) -> Option<String>,
+    key_of: impl Fn(&ShelfEntry) -> Key,
     bundled: fn(Bundle) -> ShelfGroup,
 ) -> Vec<ShelfGroup> {
-    let mut gatherings: Vec<Gathering> = Vec::new();
-    let mut places: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for entry in entries {
-        let place = gatherings.len();
-        let Some(name) = name_of(&entry) else {
-            gatherings.push(Gathering::start(String::new(), entry));
-            continue;
-        };
-        let authors = entry.author_keys();
-        let known = places.entry(normalize_text(&name)).or_default();
-        let joined = known.iter().copied().find(|at| {
-            gatherings.get(*at).is_some_and(|g| g.accepts(&authors))
-        });
-        if let Some(gathering) = joined.and_then(|at| gatherings.get_mut(at)) {
-            gathering.add(entry);
-        } else {
-            known.push(place);
-            gatherings.push(Gathering::start(name, entry));
+    let mut gatherings = Gatherings::default();
+    let mut by_hand = Vec::new();
+    for (at, entry) in entries.into_iter().enumerate() {
+        match key_of(&entry) {
+            Key::Alone => gatherings.alone(at, entry, true),
+            Key::Auto(name) if name.is_empty() => {
+                gatherings.alone(at, entry, false);
+            }
+            Key::Auto(name) => gatherings.put(at, entry, name),
+            Key::Hand(name) => by_hand.push((at, entry, name)),
         }
     }
-    gatherings
-        .into_iter()
-        .filter_map(|g| g.finish(bundled))
-        .collect()
+    for (at, entry, name) in by_hand {
+        gatherings.put_by_hand(at, entry, name);
+    }
+    gatherings.finish(bundled)
 }
 
-fn first_author(entry: &ShelfEntry) -> Option<String> {
-    entry
-        .authors()
-        .first()
-        .map(Author::as_str)
-        .map(str::to_owned)
+fn series_key(entry: &ShelfEntry) -> Key {
+    Key::Auto(entry.series().name().to_owned())
+}
+
+fn hand_key(hand: &HandGrouping, entry: &ShelfEntry) -> Key {
+    match hand.placement_of(entry) {
+        Some(Placement::Alone) => Key::Alone,
+        Some(Placement::Into(name)) => Key::Hand(name.clone()),
+        None => series_key(entry),
+    }
+}
+
+fn author_key(entry: &ShelfEntry) -> Key {
+    Key::Auto(
+        entry
+            .authors()
+            .first()
+            .map_or_else(String::new, |author| author.as_str().to_owned()),
+    )
 }
 
 pub fn group_entries(
     entries: Vec<ShelfEntry>,
     grouping: Grouping,
 ) -> Vec<ShelfGroup> {
+    group_entries_by_hand(entries, grouping, &HandGrouping::default())
+}
+
+pub fn group_entries_by_hand(
+    entries: Vec<ShelfEntry>,
+    grouping: Grouping,
+    hand: &HandGrouping,
+) -> Vec<ShelfGroup> {
     match grouping {
-        Grouping::Series => gather(
-            entries,
-            |entry| Some(entry.series().name().to_owned()),
-            ShelfGroup::Series,
-        ),
-        Grouping::Author => gather(entries, first_author, ShelfGroup::Author),
+        Grouping::Series => {
+            gather(entries, |e| hand_key(hand, e), ShelfGroup::Series)
+        }
+        Grouping::Author => gather(entries, author_key, ShelfGroup::Author),
         Grouping::Separate => {
             entries.into_iter().map(ShelfGroup::Single).collect()
         }

@@ -1,4 +1,5 @@
 mod choices;
+mod hand;
 mod help;
 mod keyboard;
 mod logins;
@@ -11,6 +12,10 @@ pub use crate::store_code::store_from_code as store_from_value;
 pub use choices::{
     GROUPING_CHOICES, SORT_CHOICES, choices_text, grouping_from_value,
     grouping_value, remembered_choices, sort_from_value, sort_value,
+};
+pub use hand::{
+    JoinChoice, card_books, edit_grouping_label, join_choices, pick_label,
+    split_name,
 };
 pub use help::{HelpText, HelpTopic};
 pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};

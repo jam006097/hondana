@@ -1,6 +1,7 @@
 mod banners;
 mod cards;
 mod choices;
+mod hand;
 mod help;
 mod import_panel;
 mod keys;

@@ -2,7 +2,7 @@ use hondana_adapters::presenter::{
     ArrivalsModel, BookCardModel, ShelfItemModel, arrivals, choices_text,
     recent_row, remembered_choices, shelf_item_model,
 };
-use hondana_application::{view_groups, view_shelf};
+use hondana_application::{view_groups_by_hand, view_shelf};
 use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
 use leptos::prelude::*;
 
@@ -56,8 +56,10 @@ impl Choices {
         Memo::new(move |_| {
             app.revision.track();
             let query = self.query();
+            let grouping = self.grouping.get();
             let groups = app.repo.with_value(|r| {
-                view_groups(r, &query, self.grouping.get()).unwrap_or_default()
+                view_groups_by_hand(r, &query, grouping, r.hand())
+                    .unwrap_or_default()
             });
             groups.iter().map(shelf_item_model).collect()
         })

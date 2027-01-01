@@ -1,6 +1,6 @@
 use hondana_domain::{
-    Grouping, Holding, Library, ShelfEntry, ShelfGroup, Store, StoreChange,
-    StoreItemId, ViewQuery, group_entries,
+    Grouping, HandGrouping, Holding, Library, ShelfEntry, ShelfGroup, Store,
+    StoreChange, StoreItemId, ViewQuery, group_entries_by_hand,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,13 +96,23 @@ pub fn view_groups<R: LibraryRepository>(
     query: &ViewQuery,
     grouping: Grouping,
 ) -> Result<Vec<ShelfGroup>, RepositoryError> {
+    view_groups_by_hand(repository, query, grouping, &HandGrouping::default())
+}
+
+pub fn view_groups_by_hand<R: LibraryRepository>(
+    repository: &R,
+    query: &ViewQuery,
+    grouping: Grouping,
+    hand: &HandGrouping,
+) -> Result<Vec<ShelfGroup>, RepositoryError> {
     let searching = !query.search.trim().is_empty();
     let shown_as = if searching {
         Grouping::Separate
     } else {
         grouping
     };
-    Ok(group_entries(view_shelf(repository, query)?, shown_as))
+    let entries = view_shelf(repository, query)?;
+    Ok(group_entries_by_hand(entries, shown_as, hand))
 }
 
 pub fn clear_library<R: LibraryRepository>(

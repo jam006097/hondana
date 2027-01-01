@@ -2,6 +2,7 @@ mod book_name;
 mod decoration;
 mod error;
 mod grouping;
+mod hand;
 mod holding;
 mod library;
 mod numeral;
@@ -12,7 +13,11 @@ mod values;
 mod volume;
 
 pub use error::DomainError;
-pub use grouping::{Bundle, Grouping, NextRead, ShelfGroup, group_entries};
+pub use grouping::{
+    Bundle, Grouping, NextRead, ShelfGroup, group_entries,
+    group_entries_by_hand,
+};
+pub use hand::{HandGrouping, Placement};
 pub use holding::{Edition, Holding, HoldingDraft, Store, official_store_link};
 pub use library::{Library, StoreChange};
 pub use series::SeriesTitle;

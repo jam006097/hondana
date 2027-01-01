@@ -23,7 +23,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
     listen_for_keys(opened);
     let inside = move || bundle.with(Option::is_some);
     let series = move |series| {
-        view! { <SeriesView series=series shelf=shelf opened=opened /> }
+        view! { <SeriesView series=series shelf=shelf opened=opened items /> }
     };
     view! {
         <section class="card shelf-panel" node_ref=opened.section>

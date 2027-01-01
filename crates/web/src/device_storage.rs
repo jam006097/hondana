@@ -1,15 +1,16 @@
 use hondana_adapters::presenter::Words;
 use hondana_adapters::{
-    InMemoryRepository, PERSIST_OFF, PERSIST_ON, library_from_json,
-    library_to_json, persists_by_choice,
+    InMemoryRepository, PERSIST_OFF, PERSIST_ON, hand_from_json, hand_to_json,
+    library_from_json, library_to_json, persists_by_choice,
 };
 use hondana_application::{LibraryRepository, RepositoryError};
-use hondana_domain::Library;
+use hondana_domain::{HandGrouping, Library};
 use web_sys::Storage;
 
 const LIBRARY_KEY: &str = "hondana.library.v1";
 const PERSIST_KEY: &str = "hondana.persist";
 const VIEW_KEY: &str = "hondana.view.v1";
+const HAND_KEY: &str = "hondana.grouping.v1";
 
 fn device_storage() -> Option<Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -38,13 +39,23 @@ fn forget(key: &str) -> Result<(), RepositoryError> {
 fn forget_on_device() -> Result<(), RepositoryError> {
     forget(LIBRARY_KEY)?;
     forget(VIEW_KEY)?;
+    forget(HAND_KEY)?;
     write(PERSIST_KEY, PERSIST_OFF)
 }
 
 #[derive(Debug)]
 pub struct BrowserRepository {
     memory: InMemoryRepository,
+    hand: HandGrouping,
     persist: bool,
+}
+
+fn keep_hand(hand: &HandGrouping) -> Result<(), RepositoryError> {
+    if hand.is_empty() {
+        forget(HAND_KEY)
+    } else {
+        write(HAND_KEY, &hand_to_json(hand))
+    }
 }
 
 impl BrowserRepository {
@@ -55,8 +66,12 @@ impl BrowserRepository {
         } else {
             None
         };
+        let hand = persist.then(|| read(HAND_KEY)).flatten();
         Self {
             memory: InMemoryRepository::new(saved.unwrap_or_default()),
+            hand: hand.map_or_else(HandGrouping::default, |json| {
+                hand_from_json(&json)
+            }),
             persist,
         }
     }
@@ -76,6 +91,21 @@ impl BrowserRepository {
         Ok(())
     }
 
+    pub fn hand(&self) -> &HandGrouping {
+        &self.hand
+    }
+
+    pub fn change_hand(
+        &mut self,
+        change: impl FnOnce(&mut HandGrouping),
+    ) -> Result<(), RepositoryError> {
+        change(&mut self.hand);
+        if self.persist {
+            keep_hand(&self.hand)?;
+        }
+        Ok(())
+    }
+
     pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
         if on {
             self.keep_on_device()?;
@@ -88,6 +118,7 @@ impl BrowserRepository {
 
     fn keep_on_device(&self) -> Result<(), RepositoryError> {
         write(LIBRARY_KEY, &library_to_json(&self.memory.load()?))?;
+        keep_hand(&self.hand)?;
         write(PERSIST_KEY, PERSIST_ON)
     }
 }

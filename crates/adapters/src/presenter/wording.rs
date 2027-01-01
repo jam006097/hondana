@@ -100,6 +100,15 @@ impl Words {
     pub const SAVE_FAILED: &'static str = "このパソコンに保存できませんでした";
     pub const SETTING_FAILED: &'static str = "設定を変えられませんでした";
     pub const CLEARED: &'static str = "本棚を空にしました";
+    pub const TAKE_OUT: &'static str = "選んだ本をシリーズから外す";
+    pub const SPLIT_OFF: &'static str = "選んだ本を別のシリーズに分ける";
+    pub const JOIN_PROMPT: &'static str = "ほかの本をこのシリーズに入れる";
+    pub const UNDO_HAND: &'static str = "このシリーズのまとめ方を元に戻す";
+    pub const RESET_HAND: &'static str = "手で直したまとめ方をすべて元に戻す";
+    pub const HAND_CHANGED: &'static str =
+        "まとめ方を直しました。シリーズの「元に戻す」で戻せます";
+    pub const HAND_UNDONE: &'static str = "まとめ方を元に戻しました";
+    pub const PICK_FIRST: &'static str = "先に本を選んでください";
     pub const CLEAR_FAILED: &'static str = "消せませんでした";
     pub const TRADEMARKS: &'static str = "KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。";
     pub const LICENSES_LINK: &'static str =

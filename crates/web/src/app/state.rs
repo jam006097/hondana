@@ -11,7 +11,10 @@ use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
     import_holdings, preview_arrivals, preview_import, record_opening,
 };
-use hondana_domain::{Holding, Library, Store, StoreChange, StoreItemId};
+use hondana_domain::{
+    HandGrouping, Holding, Library, ShelfEntry, Store, StoreChange,
+    StoreItemId, ViewQuery,
+};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -72,6 +75,28 @@ impl AppState {
 
     pub(super) fn remember_view(self, choices: &str) {
         let _kept = self.repo.with_value(|r| r.remember_view(choices));
+    }
+
+    pub(super) fn has_hand_changes(self) -> bool {
+        self.revision.track();
+        self.repo.with_value(|r| !r.hand().is_empty())
+    }
+
+    pub(super) fn change_hand(
+        self,
+        change: impl FnOnce(&mut HandGrouping, &[ShelfEntry]),
+        done: &'static str,
+    ) {
+        let entries = self.library().view(&ViewQuery::default());
+        let changed = self
+            .repo
+            .try_update_value(|r| r.change_hand(|h| change(h, &entries)));
+        self.notice.set(match changed {
+            Some(Ok(())) => Notice::info(done),
+            Some(Err(error)) => Notice::error(error.to_string()),
+            None => Notice::error(Words::SAVE_FAILED),
+        });
+        self.refresh();
     }
 
     pub(super) fn has_books(self) -> bool {

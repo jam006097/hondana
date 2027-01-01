@@ -6,6 +6,7 @@ import { fakeWindow, startApp } from './fake-window.ts';
 export const LIBRARY_KEY = 'hondana.library.v1';
 export const PERSIST_KEY = 'hondana.persist';
 export const VIEW_KEY = 'hondana.view.v1';
+export const HAND_KEY = 'hondana.grouping.v1';
 const PREPARE_AFTER_MS = 3000;
 const TURNS_TO_SETTLE = 8;
 const MOST_TURNS = 500;
@@ -185,7 +186,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
 
 export async function reopened(app: App, replies: Replies = {}): Promise<App> {
   const storage = Object.fromEntries(
-    [LIBRARY_KEY, PERSIST_KEY, VIEW_KEY].flatMap((key) => {
+    [LIBRARY_KEY, PERSIST_KEY, VIEW_KEY, HAND_KEY].flatMap((key) => {
       const value = app.saved(key);
       return value === null ? [] : [[key, value]];
     }),

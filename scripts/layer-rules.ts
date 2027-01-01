@@ -36,7 +36,8 @@ const DOMAIN: Layers = {
   holding: ['error', 'values', 'decoration'],
   shelf: ['text', 'values', 'volume', 'series', 'holding'],
   book_name: ['text', 'values', 'decoration', 'volume', 'series'],
-  grouping: ['text', 'values', 'volume', 'holding', 'shelf'],
+  hand: ['text', 'values', 'holding', 'shelf'],
+  grouping: ['text', 'values', 'volume', 'holding', 'shelf', 'hand'],
   library: ['values', 'holding', 'shelf', 'book_name'],
 };
 
@@ -46,6 +47,7 @@ const ADAPTERS: Layers = {
   login_news: ['store_code'],
   import: ['store_code', 'reading_place'],
   storage: ['store_code', 'reading_place', 'import'],
+  hand_storage: ['store_code'],
   presenter: ['store_code', 'login_news'],
   desktop: ['store_code', 'login_news', 'import', 'presenter'],
 };
@@ -74,11 +76,12 @@ const WEB: Layers = {
   'app/cards': [STATE],
   'app/choices': [STATE],
   'app/import_panel': [STATE, HELP],
-  'app/series': [STATE, 'app/cards'],
+  'app/hand': [STATE],
+  'app/series': [STATE, 'app/cards', 'app/hand'],
   'app/keys': ['app/series'],
   'app/toolbar': [STATE, HELP, 'app/choices'],
   'app/updates': [STATE, HELP, 'desktop_bridge'],
-  'app/settings': [STATE, HELP, 'app/updates', 'device_storage'],
+  'app/settings': [STATE, HELP, 'app/hand', 'app/updates', 'device_storage'],
   'app/shelf_panel': [
     STATE,
     HELP,

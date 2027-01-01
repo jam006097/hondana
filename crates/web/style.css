@@ -135,6 +135,15 @@ select:hover { background: var(--fill-2); }
 .arrivals-close { padding: 4px 12px; border: none; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 0.85rem; cursor: pointer; }
 .bundle-next { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; font-weight: 600; text-decoration: none; }
 .bundle-next:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hand { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 12px 0; }
+.edit-grouping, .undo-hand, .take-out, .split-off, .reset-hand { padding: 5px 12px; border: none; border-radius: 999px; background: var(--fill-2); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.edit-grouping[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.hand-edit { flex-basis: 100%; padding: 12px 14px; border-radius: 14px; background: var(--fill-2); }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 0.85rem; }
+.picks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.hand-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hand-actions .take-out, .hand-actions .split-off { background: var(--card); }
+.join-in { padding: 5px 10px; border: none; border-radius: 999px; background: var(--card); font-size: 0.82rem; }
 .recent-row { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 22px; margin: 14px 0 0; padding: 0 0 10px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .recent-row .book { scroll-snap-align: start; content-visibility: visible; }
 

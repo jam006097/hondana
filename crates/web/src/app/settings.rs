@@ -5,6 +5,7 @@ use hondana_application::{RepositoryError, clear_library};
 use leptos::prelude::*;
 use web_sys::HtmlInputElement;
 
+use super::hand::forget_all;
 use super::help::Help;
 use super::state::AppState;
 use super::updates::VersionRow;
@@ -52,7 +53,10 @@ fn clear_when_armed(shelf: AppState, armed: RwSignal<bool>) {
         return;
     }
     armed.set(false);
-    let result = shelf.repo.try_update_value(clear_library);
+    let result = shelf.repo.try_update_value(|r| {
+        clear_library(r)?;
+        r.change_hand(forget_all)
+    });
     let notice = outcome(result, Words::CLEARED, Words::CLEAR_FAILED);
     shelf.notice.set(notice);
     shelf.refresh();
@@ -77,6 +81,7 @@ pub(super) fn SettingsPanel(shelf: AppState) -> impl IntoView {
                 </button>
                 <Help shelf=shelf topic=HelpTopic::CLEAR />
             </div>
+            <ResetHand shelf=shelf />
             <VersionRow shelf=shelf />
         </section>
     }
@@ -99,5 +104,23 @@ fn SavingSwitch(shelf: AppState) -> impl IntoView {
             />
             <span>{PERSIST_LABEL}</span>
         </label>
+    }
+}
+
+#[component]
+fn ResetHand(shelf: AppState) -> impl IntoView {
+    let reset = move |_| {
+        shelf.change_hand(|hand, _| forget_all(hand), Words::HAND_UNDONE);
+    };
+    move || {
+        shelf.has_hand_changes().then(|| {
+            view! {
+                <div class="setting-row">
+                    <button class="reset-hand" on:click=reset>
+                        {Words::RESET_HAND}
+                    </button>
+                </div>
+            }
+        })
     }
 }

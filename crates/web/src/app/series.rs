@@ -7,6 +7,7 @@ use leptos::html;
 use leptos::prelude::*;
 
 use super::cards::{BookCard, next_read, store_counts};
+use super::hand::{HandEditor, HandPlace};
 use super::state::AppState;
 
 fn after_render(work: impl FnOnce() + 'static) {
@@ -16,6 +17,7 @@ fn after_render(work: impl FnOnce() + 'static) {
 #[derive(Clone, Copy)]
 pub(super) struct OpenedSeries {
     key: RwSignal<Option<String>>,
+    editing: RwSignal<bool>,
     place: StoredValue<f64>,
     heading: NodeRef<html::H3>,
     pub(super) section: NodeRef<html::Section>,
@@ -25,6 +27,7 @@ impl OpenedSeries {
     pub(super) fn new() -> Self {
         Self {
             key: RwSignal::new(None),
+            editing: RwSignal::new(false),
             place: StoredValue::new(0.0),
             heading: NodeRef::new(),
             section: NodeRef::new(),
@@ -45,6 +48,7 @@ impl OpenedSeries {
     pub(super) fn open(self, key: String) {
         self.place
             .set_value(window().scroll_y().unwrap_or_default());
+        self.editing.set(false);
         self.key.set(Some(key));
         after_render(move || {
             if let Some(name) = self.heading.get_untracked() {
@@ -56,11 +60,25 @@ impl OpenedSeries {
         });
     }
 
+    fn hand_place(
+        self,
+        app: AppState,
+        items: Memo<Vec<ShelfItemModel>>,
+    ) -> HandPlace {
+        HandPlace {
+            shelf: app,
+            items,
+            key: self.key,
+            editing: self.editing,
+        }
+    }
+
     pub(super) fn is_open(self) -> bool {
         self.key.with_untracked(Option::is_some)
     }
 
     pub(super) fn close(self) {
+        self.editing.set(false);
         self.key.set(None);
         after_render(move || {
             window().scroll_to_with_x_and_y(0.0, self.place.get_value());
@@ -73,7 +91,10 @@ pub(super) fn SeriesView(
     series: BundleModel,
     shelf: AppState,
     opened: OpenedSeries,
+    items: Memo<Vec<ShelfItemModel>>,
 ) -> impl IntoView {
+    let place = opened.hand_place(shelf, items);
+    let editor = view! { <HandEditor place=place series=series.clone() /> };
     let next = series.next.map(|next| next_read(shelf, *next));
     let cards = series
         .cards
@@ -91,6 +112,7 @@ pub(super) fn SeriesView(
             <p class="series-summary muted">{series.summary}</p>
             <p class="links series-stores">{store_counts(series.stores)}</p>
             {next}
+            {editor}
             {series.missing.map(|text| view! { <p class="missing">{text}</p> })}
             <ul class="shelf">{cards}</ul>
         </div>
