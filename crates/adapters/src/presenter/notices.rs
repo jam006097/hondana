@@ -39,6 +39,27 @@ pub fn import_notice(
     }
 }
 
+pub const UNREADABLE_SAVED_SHELF: &str = "前に保存した本棚を読めませんでした。このパソコンの中に消さずに取っておきました。本棚は、もう一度「…から読み込む」を押すと並びます";
+
+pub fn kept_store_notice(store: Store, skipped: usize) -> Notice {
+    let label = store.label();
+    let gap = if skipped == 0 {
+        String::new()
+    } else {
+        format!("（読めなかった{skipped}件）")
+    };
+    Notice::error(format!(
+        "{label}の一覧から本を読み取れなかったので、本棚の{label}の本はそのままです{gap}"
+    ))
+}
+
+pub fn cleared_while_reading_notice(store: Store) -> Notice {
+    Notice::guide(format!(
+        "本棚を空にしたので、読み込んだ{}の一覧は入れませんでした",
+        store.label()
+    ))
+}
+
 pub fn empty_shelf_message(filtered: bool) -> &'static str {
     if filtered {
         "条件に合う本がありません。検索語や絞り込みを変えるか、「サンプルも表示」があれば押してください。"

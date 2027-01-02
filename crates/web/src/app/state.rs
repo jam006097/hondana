@@ -5,11 +5,13 @@ use hondana_adapters::desktop::{
 };
 use hondana_adapters::presenter::{
     HelpTopic, LoginBoard, LoginState, Notice, Refresh, RefreshPlan,
-    RefreshReport, StoreWindow, UpdateState, Words, import_notice,
+    RefreshReport, StoreWindow, UNREADABLE_SAVED_SHELF, UpdateState, Words,
+    cleared_while_reading_notice, import_notice, kept_store_notice,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
-    import_holdings, preview_arrivals, preview_import, record_opening,
+    StoreRead, import_holdings, preview_arrivals, preview_import,
+    read_store_list, record_opening,
 };
 use hondana_domain::{
     HandGrouping, Holding, Library, ShelfEntry, Store, StoreChange,
@@ -43,6 +45,8 @@ pub(super) struct AppState {
     pub(super) update: RwSignal<UpdateState>,
     pub(super) logins: RwSignal<LoginBoard>,
     pub(super) arrivals: RwSignal<Vec<(Store, StoreItemId)>>,
+    cleared: RwSignal<u32>,
+    cleared_at_start: RwSignal<u32>,
 }
 
 impl AppState {
@@ -58,7 +62,28 @@ impl AppState {
             update: RwSignal::new(UpdateState::default()),
             logins: RwSignal::new(LoginBoard::default()),
             arrivals: RwSignal::new(Vec::new()),
+            cleared: RwSignal::new(0),
+            cleared_at_start: RwSignal::new(0),
         }
+        .told_of_unreadable_saved_shelf()
+    }
+
+    fn told_of_unreadable_saved_shelf(self) -> Self {
+        if self
+            .repo
+            .with_value(BrowserRepository::kept_unreadable_shelf)
+        {
+            self.notice.set(Notice::guide(UNREADABLE_SAVED_SHELF));
+        }
+        self
+    }
+
+    pub(super) fn note_cleared(self) {
+        self.cleared.update(|n| *n = n.wrapping_add(1));
+    }
+
+    fn cleared_while_reading(self) -> bool {
+        self.cleared.get_untracked() != self.cleared_at_start.get_untracked()
     }
 
     pub(super) fn refresh(self) {
@@ -110,14 +135,19 @@ impl AppState {
         let samples = imported.samples();
         let came = self.arrivals_in(store, &imported.holdings);
         let saved = self.repo.try_update_value(|repo| {
-            import_holdings(repo, store, imported.holdings)
+            read_store_list(repo, store, imported.holdings)
         });
-        if matches!(saved, Some(Ok(_))) {
+        if matches!(saved, Some(Ok(StoreRead::Replaced(_)))) {
             self.welcome(store, came);
         }
         self.refresh();
         match saved {
-            Some(Ok(count)) => import_notice(store, count, samples, skipped),
+            Some(Ok(StoreRead::Replaced(count))) => {
+                import_notice(store, count, samples, skipped)
+            }
+            Some(Ok(StoreRead::KeptOnEmptyList)) => {
+                kept_store_notice(store, skipped)
+            }
             Some(Err(error)) => Notice::error(error.to_string()),
             None => Notice::error(Words::IMPORT_FAILED),
         }
@@ -125,6 +155,9 @@ impl AppState {
 
     fn import(self, result: Result<ImportResult, ImportError>) -> Notice {
         match result {
+            Ok(imported) if self.cleared_while_reading() => {
+                cleared_while_reading_notice(imported.store)
+            }
             Ok(imported) => self.save_books(imported),
             Err(error) => Notice::error(error.to_string()),
         }
@@ -221,6 +254,7 @@ impl AppState {
             return;
         }
         self.reading.set(true);
+        self.cleared_at_start.set(self.cleared.get_untracked());
         self.notice
             .set(Notice::progress(StoreWindow::collecting_notice(store)));
         spawn_local(async move {
