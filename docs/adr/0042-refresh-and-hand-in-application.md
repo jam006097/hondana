@@ -18,7 +18,7 @@
    - 保存の窓口 `HandRepository`（`load_hand`・`save_hand`）を置き、`BrowserRepository` が実装する。
    - ユースケース: `change_hand`（本棚全体を見て直し、保存）、`forget_hand`（全部元に戻す）、`clear_shelf`（本と手直しを両方消す）、`view_groups_with_hand`（保存した手直しでまとめて見る）、`has_hand_changes`。
 3. application の中を `repository`・`shelf`・`refresh`・`hand` に分け、層の決まり（`scripts/layer-rules.ts`）に書く。
-4. 同じ漏れが戻らないように、`scripts/check-constraints.sh` で、web（`device_storage.rs` を除く）から保存の窓口（`.save(`・`.save_hand(`・`load_hand`）や部品（`import_holdings`・`preview_import`・`clear_library`・`view_groups_by_hand`）を直接使うと止める。自己テストで、わざと書くと落ちることを確かめる。
+4. （ADR-0043 で置き換え。今は窓口 `Bookshelf` の公開範囲で防ぐ）同じ漏れが戻らないように、`scripts/check-constraints.sh` で、web（`device_storage.rs` を除く）から保存の窓口（`.save(`・`.save_hand(`・`load_hand`）や部品（`import_holdings`・`preview_import`・`clear_library`・`view_groups_by_hand`）を直接使うと止める。自己テストで、わざと書くと落ちることを確かめる。
 
 ## LoginState を移さなかった理由
 - `LoginState` は、デスクトップからの知らせ（`LoginNews`）で状態が変わる仕組みと、画面の文言（「確認中…」など）と、画面の印（`data-login`）を持つ。どれもデスクトップと画面に結びつくので adapters に残す。
@@ -33,7 +33,7 @@
 - 移す前に足した画面テスト: 更新中に本棚を空にした時、保存オフで更新した時（`e2e/refresh.test.ts`）。どちらも移す前の実装で通り、前者は本棚が空かの確かめを外すと落ちる。
 - 今までの画面テスト（更新・手直し・空にする・保存オフ・知らせの文）は、テストを変えずに全部通る。
 
-## 追記: web が使える application の関数を許可制にする（2027-01-02）
+## 追記: web が使える application の関数を許可制にする（2027-01-02。ADR-0043 で置き換え）
 - Ki「制約を足すことで解決できる？それとも claude.md か skills にするべき？」→「進めて」。
 - 禁止の名前を並べる検査では、新しい名前の部品がすり抜ける。`scripts/layer-rules.ts` の `WEB_MAY_USE` に、web が使えるユースケースだけを書き、`scripts/layers.ts` がそれ以外の名前・全部の取り込み（`*`）・別名を止める。保存の窓口の型（`HandRepository`）は `device_storage.rs` だけ。
 - 許可の一覧を入れたら、ストアごとの読み込みで web が部品（新しく入った本の下見）を直接呼んでいたのが見つかった。`read_store_list` が新しく入った本も返すようにして、部品は application の中だけにした（`preview_import`・`preview_arrivals`・`clear_library`・`view_groups_by_hand`）。どこからも使われていなかった `refresh_known_books`（自動の確認をやめた時の名残）は外した。

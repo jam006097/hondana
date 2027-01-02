@@ -46,13 +46,6 @@ expect "配布用の設定の検査を外す" "配布用の設定でもデスク
 expect "コメント" "コメントは禁止" "echo '// note' >> crates/domain/src/text.rs"
 expect "lintを黙らせる" "lint を黙らせない" "echo '#[allow(dead_code)] fn f() {}' >> crates/domain/src/text.rs"
 expect "パスワードの語" "パスワードや認証情報" "echo 'fn password() {}' >> crates/adapters/src/import.rs"
-expect "web から保存を直接" "web から保存の窓口を直接使わない" "echo 'fn f(r: &mut R) { r.save(&l); }' >> crates/web/src/app/state.rs"
-expect "web から許可の外の関数" "web から application の import_holdings は使えません" "echo 'use hondana_application::import_holdings;' >> crates/web/src/app/hand.rs"
-expect "web から許可の外を並べて" "web から application の view_groups は使えません" "echo 'use hondana_application::{view_shelf, view_groups};' >> crates/web/src/app/cards.rs"
-expect "web から全部を取り込む" "web から application の * は使えません" "echo 'use hondana_application::*;' >> crates/web/src/app/cards.rs"
-expect "web で別名を付ける" "web から application の * は使えません" "echo 'use hondana_application as app;' >> crates/web/src/app/cards.rs"
-expect "web から保存の窓口の型" "web から application の HandRepository は使えません" "echo 'use hondana_application::HandRepository;' >> crates/web/src/app/settings.rs"
-expect "web で関数を直接書く" "web から application の import_holdings は使えません" "echo 'fn f() { hondana_application::import_holdings(); }' >> crates/web/src/app/state.rs"
 expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/store_pages.rs"
 expect "外部ページの権限" "ストアのページ（外部のサイト）から" "perl -pi -e 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
 expect "ストアの窓に権限" "ストアのログイン窓に権限を与えない" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"store-kindle\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
@@ -188,6 +181,7 @@ fingerprint "窓を変えても本物のストアは要らない" 0 "" "echo x >
 fingerprint "窓を変えたら版を出す前に Mac で確かめる" 1 "--release" "echo x >> crates/desktop/src/windows.rs"
 fingerprint "道具の版が変わったら版を出す前に Mac で確かめる" 1 "--release" "echo >> Cargo.lock"
 
+expect "画面と保存のほかで web-sys" "使わないクレートを入れない" "perl -pi -e 's/^\\[dependencies\\]/[dependencies]\\nweb-sys = \"0.3\"/' crates/adapters/Cargo.toml"
 expect "通信のクレート" "使わないクレートを入れない" "perl -pi -e 's/^\\[dependencies\\]/[dependencies]\\nreqwest = \"0.13\"/' crates/adapters/Cargo.toml"
 expect "画面から通信のクレート" "使わないクレートを入れない" "perl -pi -e 's/^\\[dependencies\\]/[dependencies]\\ngloo-net = \"0.6\"/' crates/web/Cargo.toml"
 expect "デスクトップ版の日本語の確認を外す" "web と desktop に日本語を書かない" "perl -ni -e 'print unless /non_ascii_literal/' crates/desktop/src/main.rs"
@@ -198,17 +192,17 @@ expect_typescript "ストアの窓で保存領域" "Cookieや保存領域に触�
 expect_typescript "ストアの窓からどこへでも送る" "送り先に '*' を使わない" "echo 'window.parent.postMessage(1, \"*\");' >> store-scripts/entry/run.ts"
 
 clippy_rules() {
-  local place="$work/clippy" out said name file message plant
+  local cases="$1" place="$work/clippy" out said name file message plant
   cp -R "$work/clean" "$place"
   perl -pi -e 's/"Window", /"Window", "XmlHttpRequest", /' "$place/crates/web/Cargo.toml"
   while IFS='|' read -r name file message plant; do
     printf '%s\n' "$plant" >> "$place/$file"
-  done < "$work/clippy-cases"
+  done < "$cases"
   out=$(cd "$place" && CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}-selftest" cargo clippy -q -p hondana-web --target wasm32-unknown-unknown -- -D warnings 2>&1 || true)
   said=$(awk '/^error/ { m = $0 } /^ *--> / { print m " @ " $2 }' <<<"$out")
   while IFS='|' read -r name file message plant; do
     if grep -F "$message" <<<"$said" | grep -qF "@ $file:"; then echo "ok   $name"; else echo "失敗 $name: $file で「$message」が出なかった"; fi
-  done < "$work/clippy-cases"
+  done < "$cases"
   rm -rf "$place"
 }
 cat > "$work/clippy-cases" <<'CASES'
@@ -218,11 +212,24 @@ web に日本語の文言|crates/web/src/app/choices.rs|literal non-ASCII charac
 画面の部品の中の日本語|crates/web/src/app/settings.rs|literal non-ASCII character|pub fn planted_view() -> impl IntoView { view! { <p>"本棚"</p> } }
 web で並べ替え|crates/web/src/app/hand.rs|disallowed method `slice::sort_by_key`|pub fn planted_sort(v: &mut [String]) { v.sort_by_key(String::len); }
 web で文字を整える|crates/web/src/app/state.rs|disallowed method `hondana_domain::normalize_text`|pub fn planted_key() -> String { hondana_domain::normalize_text("a") }
+web で端末の保存領域|crates/web/src/app/import_panel.rs|disallowed method `web_sys::Window::local_storage`|pub fn planted_keep(w: &web_sys::Window) -> bool { w.local_storage().is_ok() }
 web で位置をキーに|crates/web/src/app/series.rs|disallowed method `std::iter::Iterator::enumerate`|pub fn planted_keys(v: &[u8]) -> usize { v.iter().enumerate().count() }
 web からほかの窓へ送る|crates/web/src/desktop_bridge.rs|disallowed method `web_sys::Window::post_message`|pub fn planted_send(w: &web_sys::Window) { let _sent = w.post_message(&wasm_bindgen::JsValue::NULL, "*"); }
-web から通信|crates/web/src/device_storage.rs|disallowed type `web_sys::XmlHttpRequest`|pub fn planted_call(r: &web_sys::XmlHttpRequest) -> u16 { r.status().unwrap_or(0) }
+web から通信|crates/web/src/app/updates.rs|disallowed type `web_sys::XmlHttpRequest`|pub fn planted_call(r: &web_sys::XmlHttpRequest) -> u16 { r.status().unwrap_or(0) }
 CASES
-clippy_rules > "$work/said/900" &
+cat > "$work/compile-cases" <<'CASES'
+web から application の中の部品|crates/web/src/app/cards.rs|module `shelf` is private|pub fn planted_inner() -> usize { std::mem::size_of_val(&hondana_application::shelf::read_store_list::<hondana_adapters::InMemoryRepository>) }
+web から本棚の保存先|crates/web/src/app/state.rs|field `storage` of struct `hondana_application::Bookshelf` is private|pub fn planted_storage(b: &Bookshelf) -> usize { std::mem::size_of_val(&b.storage) }
+web で端末の保存先を作る|crates/web/src/app/settings.rs|struct `BrowserRepository` is private|pub fn planted_device() -> usize { std::mem::size_of::<hondana_storage::BrowserRepository>() }
+CASES
+compile_one_by_one() {
+  local line one="$work/compile-case"
+  while IFS= read -r line; do
+    printf '%s\n' "$line" > "$one"
+    clippy_rules "$one"
+  done < "$work/compile-cases"
+}
+{ clippy_rules "$work/clippy-cases"; compile_one_by_one; } > "$work/said/900" &
 
 echo "いつも出ている文" > "$work/before/always.sh"
 expect_from always.sh "いつも出ている文は証拠にならない" "いつも出ている文" "true"
@@ -230,7 +237,7 @@ wait
 last=$(printf %03d "$count")
 grep -q "^失敗.*何も変えなくても" "$work/said/$last" || { echo "失敗 自己テストが、初めから出ている文を見分けていません"; exit 1; }
 rm "$work/said/$last"
-clippy_count=$(wc -l < "$work/clippy-cases")
+clippy_count=$(cat "$work/clippy-cases" "$work/compile-cases" | wc -l)
 [ "$(cat "$work"/said/* | wc -l)" -eq "$((count - 1 + clippy_count))" ] || { echo "失敗 終わらなかった自己テストがあります"; exit 1; }
 cat "$work"/said/*
 ! grep -q "^失敗" "$work"/said/* || exit 1

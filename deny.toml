@@ -25,4 +25,5 @@ deny = [
     { crate = "tauri-plugin-store", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
     { crate = "tauri-plugin-websocket", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
     { crate = "tauri-plugin-upload", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "web-sys", wrappers = ["hondana-web", "hondana-storage", "gloo-net", "gloo-utils", "leptos", "leptos_dom", "reactive_graph", "reqwest", "server_fn", "tachys", "wasm-streams"], reason = "自分の部品で web-sys を使えるのは画面（hondana-web）と端末への保存（hondana-storage）だけ" },
 ]

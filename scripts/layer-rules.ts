@@ -5,7 +5,8 @@ export const CRATES: Layers = {
   testkit: ['domain'],
   application: ['domain'],
   adapters: ['domain', 'application'],
-  web: ['domain', 'application', 'adapters'],
+  storage: ['domain', 'application', 'adapters'],
+  web: ['domain', 'application', 'adapters', 'storage'],
   desktop: ['domain', 'adapters'],
 };
 
@@ -69,8 +70,7 @@ const STATE = 'app/state';
 const HELP = 'app/help';
 const WEB: Layers = {
   desktop_bridge: [],
-  device_storage: [],
-  [STATE]: ['desktop_bridge', 'device_storage'],
+  [STATE]: ['desktop_bridge'],
   [HELP]: [STATE],
   'app/banners': [STATE],
   'app/cards': [STATE],
@@ -81,7 +81,7 @@ const WEB: Layers = {
   'app/keys': ['app/series'],
   'app/toolbar': [STATE, HELP, 'app/choices', 'app/hand'],
   'app/updates': [STATE, HELP, 'desktop_bridge'],
-  'app/settings': [STATE, HELP, 'app/hand', 'app/updates', 'device_storage'],
+  'app/settings': [STATE, HELP, 'app/hand', 'app/updates'],
   'app/shelf_panel': [
     STATE,
     HELP,
@@ -102,29 +102,6 @@ const WEB: Layers = {
   ],
 };
 
-const USE_CASES = [
-  'LibraryRepository',
-  'RepositoryError',
-  'RefreshStep',
-  'StoreRead',
-  'StoreReply',
-  'change_hand',
-  'clear_shelf',
-  'forget_hand',
-  'has_hand_changes',
-  'plan_refresh',
-  'read_store_list',
-  'record_opening',
-  'refresh_store',
-  'view_groups_with_hand',
-  'view_shelf',
-];
-
-export const WEB_MAY_USE: Record<string, readonly string[]> = {
-  '*': USE_CASES,
-  device_storage: ['HandRepository', 'LibraryRepository', 'RepositoryError'],
-};
-
 export const MODULES: Record<string, Layers> = {
   domain: DOMAIN,
   application: {
@@ -132,9 +109,11 @@ export const MODULES: Record<string, Layers> = {
     shelf: ['repository'],
     refresh: ['repository', 'shelf'],
     hand: ['repository', 'shelf'],
+    bookshelf: ['repository', 'shelf', 'refresh', 'hand'],
   },
   testkit: {},
   adapters: ADAPTERS,
   desktop: DESKTOP,
+  storage: {},
   web: WEB,
 };

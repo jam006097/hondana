@@ -38,8 +38,6 @@ secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' $pro
 [ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
 
 
-storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' $product_sources 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
-[ -z "$storage_hits" ] || report "端末への保存は crates/web/src/device_storage.rs だけで行う: $storage_hits"
 
 bridge_hits=$(grep -lE '__TAURI|plugin:' $product_sources 2>/dev/null | grep '^crates/web/' | grep -v '^crates/web/src/desktop_bridge.rs$' || true)
 [ -z "$bridge_hits" ] || report "画面からデスクトップの機能を呼ぶのは crates/web/src/desktop_bridge.rs だけにする: $bridge_hits"
@@ -47,15 +45,11 @@ bridge_hits=$(grep -lE '__TAURI|plugin:' $product_sources 2>/dev/null | grep '^c
 allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $product_sources || true)
 [ -z "$allow_hits" ] || report "製品コードで lint を黙らせない。設計を直す: $allow_hits"
 
-web_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs')
 
 for shell_main in crates/web/src/main.rs crates/desktop/src/main.rs; do
   grep -qx '#!\[deny(clippy::non_ascii_literal, non_ascii_idents)\]' "$shell_main" || report "画面の文言は adapters::presenter に置く。web と desktop に日本語を書かない（$shell_main の non_ascii_literal を外さない）"
 done
 
-web_steps=$(printf '%s\n' $web_sources | grep -v '^crates/web/src/device_storage.rs$' || true)
-use_case_hits=$(grep -nE '\.save(_hand)?\(' $web_steps || true)
-[ -z "$use_case_hits" ] || report "web から保存の窓口を直接使わない。進め方と判断は application のユースケースにまとめて呼ぶ（使えるものは scripts/layer-rules.ts の WEB_MAY_USE）: $use_case_hits"
 
 
 

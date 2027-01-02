@@ -1669,6 +1669,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hondana-storage"
+version = "0.1.0"
+dependencies = [
+ "hondana-adapters",
+ "hondana-application",
+ "hondana-domain",
+ "web-sys",
+]
+
+[[package]]
 name = "hondana-testkit"
 version = "0.1.0"
 dependencies = [
@@ -1682,6 +1692,7 @@ dependencies = [
  "hondana-adapters",
  "hondana-application",
  "hondana-domain",
+ "hondana-storage",
  "js-sys",
  "leptos",
  "wasm-bindgen",

@@ -17,7 +17,7 @@ pub struct RefreshPlan {
     pub left_out: Vec<Store>,
 }
 
-pub fn plan_refresh(
+pub(crate) fn plan_refresh(
     on_shelf: &[Store],
     login: impl Fn(Store) -> Login,
 ) -> RefreshPlan {
@@ -51,13 +51,13 @@ pub enum RefreshStep {
     Failed(String),
 }
 
-fn shelf_is_empty<R: LibraryRepository>(repository: &R) -> bool {
+fn shelf_is_empty<R: LibraryRepository + ?Sized>(repository: &R) -> bool {
     !repository
         .load()
         .is_ok_and(|library| !library.stores().is_empty())
 }
 
-pub fn refresh_store<R: LibraryRepository>(
+pub(crate) fn refresh_store<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     store: Store,
     reply: Result<StoreReply, String>,
@@ -80,7 +80,7 @@ pub fn refresh_store<R: LibraryRepository>(
     }
 }
 
-fn replace_store<R: LibraryRepository>(
+fn replace_store<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     store: Store,
     holdings: Vec<Holding>,

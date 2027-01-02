@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use hondana_adapters::{
     InMemoryRepository, library_from_json, library_to_json, parse_import,
 };
-use hondana_application::{LibraryRepository, import_holdings, view_groups};
+use hondana_application::Bookshelf;
 use hondana_domain::{Grouping, Library, SortKey, Store, ViewQuery};
 
 const BOOKS_PER_STORE: usize = 3000;
@@ -81,25 +81,25 @@ fn lap<T>(
     (value, Lap { name, took, budget })
 }
 
-fn import_both(kindle: &str, kobo: &str) -> InMemoryRepository {
-    let mut repo = InMemoryRepository::new(Library::default());
+fn import_both(kindle: &str, kobo: &str) -> Bookshelf {
+    let mut shelf = Bookshelf::new(InMemoryRepository::new(Library::default()));
     for payload in [kindle, kobo] {
         if let Ok(found) = parse_import(payload) {
-            let _count =
-                import_holdings(&mut repo, found.store, found.holdings);
+            let _read = shelf.read_store_list(found.store, found.holdings);
         }
     }
-    repo
+    shelf
 }
 
-fn groups(repo: &InMemoryRepository, search: &str) -> usize {
+fn groups(shelf: &Bookshelf, search: &str) -> usize {
     let query = ViewQuery {
         sort: SortKey::Recent,
         store: None,
         search: search.to_owned(),
         show_samples: true,
     };
-    view_groups(repo, &query, Grouping::Series)
+    shelf
+        .view_groups(&query, Grouping::Series)
         .unwrap_or_default()
         .len()
 }
@@ -121,7 +121,7 @@ fn main() {
         lap("一覧を作る", BUDGET_SHOW, || groups(&repo, ""));
     let (found, search) =
         lap("検索", BUDGET_SEARCH, || groups(&repo, "シリーズ12"));
-    let library = repo.load().unwrap_or_default();
+    let library = repo.library();
     let (restored, save) = lap("保存と読み戻し", BUDGET_SAVE, || {
         library_from_json(&library_to_json(&library))
     });

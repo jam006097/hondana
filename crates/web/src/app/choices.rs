@@ -3,7 +3,6 @@ use hondana_adapters::presenter::{
     recent_row, remembered_choices, shelf_item_model, store_choice_in,
     store_filters,
 };
-use hondana_application::{view_groups_with_hand, view_shelf};
 use hondana_domain::{
     Grouping, ShelfGroup, SortKey, Store, ViewQuery, with_missing_volumes,
 };
@@ -74,8 +73,8 @@ impl Choices {
         app.revision.track();
         let query = self.query();
         let grouping = self.grouping.get();
-        app.repo.with_value(|r| {
-            view_groups_with_hand(r, &query, grouping).unwrap_or_default()
+        app.bookshelf.with_value(|shelf| {
+            shelf.view_groups(&query, grouping).unwrap_or_default()
         })
     }
 
@@ -102,8 +101,8 @@ impl Choices {
             if !self.browsing() || came.is_empty() {
                 return None;
             }
-            let entries = app.repo.with_value(|r| {
-                view_shelf(r, &ViewQuery::default()).unwrap_or_default()
+            let entries = app.bookshelf.with_value(|shelf| {
+                shelf.view_shelf(&ViewQuery::default()).unwrap_or_default()
             });
             arrivals(&entries, &came)
         })
@@ -115,8 +114,8 @@ impl Choices {
             if !self.browsing() {
                 return Vec::new();
             }
-            let entries = app.repo.with_value(|r| {
-                view_shelf(r, &ViewQuery::default()).unwrap_or_default()
+            let entries = app.bookshelf.with_value(|shelf| {
+                shelf.view_shelf(&ViewQuery::default()).unwrap_or_default()
             });
             recent_row(&entries)
         })

@@ -3,7 +3,7 @@
 use hondana_adapters::{
     InMemoryRepository, library_from_json, library_to_json,
 };
-use hondana_application::{LibraryRepository, import_holdings};
+use hondana_application::Bookshelf;
 use hondana_domain::{Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
 
@@ -37,14 +37,14 @@ fn tampered_json_is_rejected_by_domain_rules() {
 
 #[test]
 fn in_memory_repository_round_trips() {
-    let mut repo = InMemoryRepository::default();
-    import_holdings(
-        &mut repo,
-        Store::Kindle,
-        sample().holdings(Store::Kindle).to_vec(),
-    )
-    .unwrap();
-    assert_eq!(repo.load().unwrap().view(&ViewQuery::default()).len(), 1);
+    let mut shelf = Bookshelf::new(InMemoryRepository::default());
+    shelf
+        .read_store_list(
+            Store::Kindle,
+            sample().holdings(Store::Kindle).to_vec(),
+        )
+        .unwrap();
+    assert_eq!(shelf.view_shelf(&ViewQuery::default()).unwrap().len(), 1);
 }
 
 #[test]
@@ -182,9 +182,11 @@ fn the_saved_shelf_keeps_no_order_or_account_details_from_the_store() {
     let payload = serde_json::json!({"format": "hondana-import",
         "version": 1, "store": "kindle", "items": [book]});
     let found = parse_from_store(Store::Kindle, &payload.to_string()).unwrap();
-    let mut repo = InMemoryRepository::default();
-    import_holdings(&mut repo, Store::Kindle, found.holdings).unwrap();
-    let saved = library_to_json(&repo.load().unwrap());
+    let mut shelf = Bookshelf::new(InMemoryRepository::default());
+    shelf
+        .read_store_list(Store::Kindle, found.holdings)
+        .unwrap();
+    let saved = library_to_json(&shelf.library());
     assert!(saved.contains("架空の本"));
     for detail in details {
         assert!(!saved.contains(detail), "{detail}");
