@@ -1,14 +1,10 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_application::{
-    LibraryRepository, RepositoryError, StoreRead, clear_library,
-    import_holdings, read_store_list, view_groups, view_groups_by_hand,
-    view_shelf,
+    LibraryRepository, RepositoryError, StoreRead, import_holdings,
+    read_store_list, view_groups, view_shelf,
 };
-use hondana_domain::{
-    Grouping, HandGrouping, Holding, Library, Placement, Store, StoreItemId,
-    ViewQuery,
-};
+use hondana_domain::{Grouping, Holding, Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
 
 #[derive(Default)]
@@ -117,19 +113,6 @@ fn view_of_empty_repository_is_empty() {
 }
 
 #[test]
-fn clear_removes_everything() {
-    let mut repo = FakeRepository::default();
-    import_holdings(
-        &mut repo,
-        Store::Kindle,
-        vec![holding(Store::Kindle, "B1", "A")],
-    )
-    .unwrap();
-    clear_library(&mut repo).unwrap();
-    assert_eq!(view_shelf(&repo, &ViewQuery::default()).unwrap().len(), 0);
-}
-
-#[test]
 fn the_shelf_can_be_viewed_in_groups() {
     let mut repo = FakeRepository::default();
     let volumes = vec![
@@ -170,56 +153,6 @@ fn a_search_looks_at_single_books_whatever_the_grouping() {
 }
 
 #[test]
-fn a_quiet_reading_reports_what_would_change_without_saving() {
-    use hondana_application::preview_import;
-    use hondana_domain::StoreChange;
-    let mut repo = FakeRepository::default();
-    import_holdings(
-        &mut repo,
-        Store::Kobo,
-        vec![holding(Store::Kobo, "k1", "既刊")],
-    )
-    .unwrap();
-    let before = repo.saved.clone();
-    let fresh = vec![
-        holding(Store::Kobo, "k1", "既刊"),
-        holding(Store::Kobo, "k2", "新刊"),
-    ];
-    assert_eq!(
-        preview_import(&repo, Store::Kobo, &fresh).unwrap(),
-        StoreChange { added: 1, gone: 0 }
-    );
-    assert_eq!(repo.saved, before);
-}
-
-#[test]
-fn a_quiet_refresh_saves_only_when_something_changed() {
-    use hondana_application::refresh_known_books;
-    let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
-    let mut repo = FakeRepository::default();
-    import_holdings(
-        &mut repo,
-        Store::Kindle,
-        vec![ordered("A", 0), ordered("B", 1)],
-    )
-    .unwrap();
-    repo.fail_on_save = true;
-    let same = [ordered("A", 0), ordered("B", 1)];
-    assert_eq!(
-        refresh_known_books(&mut repo, Store::Kindle, &same),
-        Ok(false)
-    );
-    repo.fail_on_save = false;
-    let read_since = [ordered("B", 0), ordered("A", 1)];
-    assert_eq!(
-        refresh_known_books(&mut repo, Store::Kindle, &read_since),
-        Ok(true)
-    );
-    let shelf = view_shelf(&repo, &ViewQuery::default()).unwrap();
-    assert_eq!(shelf[0].title().as_str(), "B");
-}
-
-#[test]
 fn opening_a_book_is_remembered() {
     use hondana_application::record_opening;
     use hondana_domain::StoreItemId;
@@ -240,31 +173,6 @@ fn opening_a_book_is_remembered() {
     assert_eq!(record_opening(&mut repo, Store::Kobo, &second), Ok(false));
 }
 
-#[test]
-fn accepting_new_books_keeps_what_was_opened_while_asking() {
-    use hondana_application::{record_opening, refresh_known_books};
-    use hondana_domain::StoreItemId;
-    let ordered = |id: &str, rank| kindle(id, id).recent(rank).build().unwrap();
-    let mut repo = FakeRepository::default();
-    import_holdings(
-        &mut repo,
-        Store::Kindle,
-        vec![ordered("A", 0), ordered("B", 1)],
-    )
-    .unwrap();
-    let found = vec![ordered("A", 0), ordered("NEW", 1), ordered("B", 2)];
-    refresh_known_books(&mut repo, Store::Kindle, &found).unwrap();
-    record_opening(&mut repo, Store::Kindle, &StoreItemId::parse("B").unwrap())
-        .unwrap();
-    assert_eq!(import_holdings(&mut repo, Store::Kindle, found), Ok(3));
-    assert_eq!(
-        view_shelf(&repo, &ViewQuery::default()).unwrap()[0]
-            .title()
-            .as_str(),
-        "B"
-    );
-}
-
 fn one_book() -> (FakeRepository, Holding) {
     let mut repo = FakeRepository::default();
     let book = holding(Store::Kindle, "B1", "本");
@@ -274,7 +182,7 @@ fn one_book() -> (FakeRepository, Holding) {
 
 #[test]
 fn a_shelf_that_cannot_be_read_is_never_replaced() {
-    use hondana_application::{record_opening, refresh_known_books};
+    use hondana_application::record_opening;
     let (mut repo, book) = one_book();
     repo.fail_on_load = true;
     let (store, id) = (Store::Kindle, book.item_id().clone());
@@ -282,8 +190,6 @@ fn a_shelf_that_cannot_be_read_is_never_replaced() {
     let failed = Err(RepositoryError::new("読めません"));
     let books = vec![book.clone()];
     assert_eq!(import_holdings(&mut repo, store, books), failed.clone());
-    let refreshed = refresh_known_books(&mut repo, store, &[book]);
-    assert_eq!(refreshed.map(usize::from), failed.clone());
     let opened = record_opening(&mut repo, store, &id);
     assert_eq!(opened.map(usize::from), failed);
     assert_eq!(repo.saved, before);
@@ -291,47 +197,30 @@ fn a_shelf_that_cannot_be_read_is_never_replaced() {
 
 #[test]
 fn a_change_that_cannot_be_saved_is_reported() {
-    use hondana_application::{record_opening, refresh_known_books};
+    use hondana_application::record_opening;
     let (mut repo, book) = one_book();
     repo.fail_on_save = true;
     let (store, id) = (Store::Kindle, book.item_id().clone());
     let failed = RepositoryError::new("書き込めません");
-    assert_eq!(clear_library(&mut repo), Err(failed.clone()));
-    assert_eq!(record_opening(&mut repo, store, &id), Err(failed.clone()));
-    let moved = [kindle("B1", "本").recent(3).build().unwrap()];
-    let refreshed = refresh_known_books(&mut repo, store, &moved);
-    assert_eq!(refreshed, Err(failed));
+    assert_eq!(record_opening(&mut repo, store, &id), Err(failed));
 }
 
 #[test]
-fn arrivals_are_the_books_a_reading_would_add() {
-    use hondana_application::preview_arrivals;
+fn a_reading_tells_the_books_it_added() {
     let mut repo = FakeRepository::default();
     let old = holding(Store::Kobo, "k1", "既刊");
     import_holdings(&mut repo, Store::Kobo, vec![old.clone()]).unwrap();
     let fresh = vec![old, holding(Store::Kobo, "k2", "新刊")];
-    let arrived = preview_arrivals(&repo, Store::Kobo, &fresh).unwrap();
-    let ids: Vec<&str> = arrived
+    let read = read_store_list(&mut repo, Store::Kobo, fresh).unwrap();
+    let StoreRead::Replaced { count, arrivals } = read else {
+        panic!("{read:?}");
+    };
+    assert_eq!(count, 2);
+    let ids: Vec<&str> = arrivals
         .iter()
         .map(hondana_domain::StoreItemId::as_str)
         .collect();
     assert_eq!(ids, ["k2"]);
-}
-
-#[test]
-fn the_shelf_is_grouped_with_the_hand_changes() {
-    let mut repo = FakeRepository::default();
-    let volumes = vec![
-        holding(Store::Kindle, "B1", "架空の冒険 1"),
-        holding(Store::Kindle, "B2", "架空の冒険 2"),
-    ];
-    import_holdings(&mut repo, Store::Kindle, volumes).unwrap();
-    let mut hand = HandGrouping::default();
-    let taken = (Store::Kindle, StoreItemId::parse("B2").unwrap());
-    hand.place([taken], &Placement::Alone);
-    let query = ViewQuery::default();
-    let groups = view_groups_by_hand(&repo, &query, Grouping::Series, &hand);
-    assert_eq!(groups.unwrap().len(), 2);
 }
 
 fn two_kindle_books() -> FakeRepository {
@@ -357,7 +246,7 @@ fn a_store_list_with_books_replaces_that_store() {
     let mut repo = two_kindle_books();
     let one = vec![holding(Store::Kindle, "B3", "C")];
     let read = read_store_list(&mut repo, Store::Kindle, one).unwrap();
-    assert_eq!(read, StoreRead::Replaced(1));
+    assert!(matches!(read, StoreRead::Replaced { count: 1, .. }));
     assert_eq!(repo.load().unwrap().count(Store::Kindle), 1);
 }
 
@@ -365,5 +254,9 @@ fn a_store_list_with_books_replaces_that_store() {
 fn an_empty_list_for_a_store_without_books_is_read_as_none() {
     let mut repo = two_kindle_books();
     let read = read_store_list(&mut repo, Store::Kobo, vec![]).unwrap();
-    assert_eq!(read, StoreRead::Replaced(0));
+    let none = StoreRead::Replaced {
+        count: 0,
+        arrivals: vec![],
+    };
+    assert_eq!(read, none);
 }

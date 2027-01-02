@@ -14,7 +14,6 @@ pub use refresh::{
 
 pub use repository::{LibraryRepository, RepositoryError};
 pub use shelf::{
-    StoreRead, clear_library, import_holdings, preview_arrivals,
-    preview_import, read_store_list, record_opening, refresh_known_books,
-    view_groups, view_groups_by_hand, view_shelf,
+    StoreRead, import_holdings, read_store_list, record_opening, view_groups,
+    view_shelf,
 };
