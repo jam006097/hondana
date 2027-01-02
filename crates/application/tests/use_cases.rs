@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
 use hondana_application::{
-    LibraryRepository, RepositoryError, clear_library, import_holdings,
-    view_groups, view_shelf,
+    LibraryRepository, RepositoryError, StoreRead, clear_library,
+    import_holdings, read_store_list, view_groups, view_shelf,
 };
 use hondana_domain::{Grouping, Holding, Library, Store, ViewQuery};
 use hondana_testkit::{kindle, kobo};
@@ -312,4 +312,38 @@ fn arrivals_are_the_books_a_reading_would_add() {
         .map(hondana_domain::StoreItemId::as_str)
         .collect();
     assert_eq!(ids, ["k2"]);
+}
+
+fn two_kindle_books() -> FakeRepository {
+    let mut repo = FakeRepository::default();
+    let books = vec![
+        holding(Store::Kindle, "B1", "A"),
+        holding(Store::Kindle, "B2", "B"),
+    ];
+    import_holdings(&mut repo, Store::Kindle, books).unwrap();
+    repo
+}
+
+#[test]
+fn a_store_list_with_no_books_keeps_the_books_of_that_store() {
+    let mut repo = two_kindle_books();
+    let read = read_store_list(&mut repo, Store::Kindle, vec![]).unwrap();
+    assert_eq!(read, StoreRead::KeptOnEmptyList);
+    assert_eq!(repo.load().unwrap().count(Store::Kindle), 2);
+}
+
+#[test]
+fn a_store_list_with_books_replaces_that_store() {
+    let mut repo = two_kindle_books();
+    let one = vec![holding(Store::Kindle, "B3", "C")];
+    let read = read_store_list(&mut repo, Store::Kindle, one).unwrap();
+    assert_eq!(read, StoreRead::Replaced(1));
+    assert_eq!(repo.load().unwrap().count(Store::Kindle), 1);
+}
+
+#[test]
+fn an_empty_list_for_a_store_without_books_is_read_as_none() {
+    let mut repo = two_kindle_books();
+    let read = read_store_list(&mut repo, Store::Kobo, vec![]).unwrap();
+    assert_eq!(read, StoreRead::Replaced(0));
 }

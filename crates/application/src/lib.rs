@@ -36,6 +36,24 @@ pub fn import_holdings<R: LibraryRepository>(
     Ok(library.count(store))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreRead {
+    Replaced(usize),
+    KeptOnEmptyList,
+}
+
+pub fn read_store_list<R: LibraryRepository>(
+    repository: &mut R,
+    store: Store,
+    holdings: Vec<Holding>,
+) -> Result<StoreRead, RepositoryError> {
+    let had_books = !repository.load()?.holdings(store).is_empty();
+    if holdings.is_empty() && had_books {
+        return Ok(StoreRead::KeptOnEmptyList);
+    }
+    import_holdings(repository, store, holdings).map(StoreRead::Replaced)
+}
+
 fn save_if_changed<R: LibraryRepository>(
     repository: &mut R,
     change: impl FnOnce(&mut Library),

@@ -10,6 +10,7 @@ use web_sys::Storage;
 const LIBRARY_KEY: &str = "hondana.library.v1";
 const PERSIST_KEY: &str = "hondana.persist";
 const VIEW_KEY: &str = "hondana.view.v1";
+const UNREADABLE_KEY: &str = "hondana.library.unreadable";
 
 fn device_storage() -> Option<Storage> {
     web_sys::window()?.local_storage().ok().flatten()
@@ -38,6 +39,7 @@ fn forget(key: &str) -> Result<(), RepositoryError> {
 fn forget_on_device() -> Result<(), RepositoryError> {
     forget(LIBRARY_KEY)?;
     forget(VIEW_KEY)?;
+    forget(UNREADABLE_KEY)?;
     write(PERSIST_KEY, PERSIST_OFF)
 }
 
@@ -45,20 +47,43 @@ fn forget_on_device() -> Result<(), RepositoryError> {
 pub struct BrowserRepository {
     memory: InMemoryRepository,
     persist: bool,
+    kept_unreadable: bool,
+}
+
+fn keep_aside(json: &str) -> bool {
+    if read(UNREADABLE_KEY).is_none() {
+        let _kept = write(UNREADABLE_KEY, json);
+    }
+    true
+}
+
+fn saved_library() -> (Option<Library>, bool) {
+    let Some(json) = read(LIBRARY_KEY) else {
+        return (None, false);
+    };
+    match library_from_json(&json) {
+        Ok(library) => (Some(library), false),
+        Err(_) => (None, keep_aside(&json)),
+    }
 }
 
 impl BrowserRepository {
     pub fn open() -> Self {
         let persist = persists_by_choice(read(PERSIST_KEY).as_deref());
-        let saved = if persist {
-            read(LIBRARY_KEY).and_then(|json| library_from_json(&json).ok())
+        let (saved, kept_unreadable) = if persist {
+            saved_library()
         } else {
-            None
+            (None, false)
         };
         Self {
             memory: InMemoryRepository::new(saved.unwrap_or_default()),
             persist,
+            kept_unreadable,
         }
+    }
+
+    pub fn kept_unreadable_shelf(&self) -> bool {
+        self.kept_unreadable
     }
 
     pub fn persists(&self) -> bool {

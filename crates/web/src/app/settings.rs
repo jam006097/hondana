@@ -52,6 +52,7 @@ fn clear_when_armed(shelf: AppState, armed: RwSignal<bool>) {
         return;
     }
     armed.set(false);
+    shelf.note_cleared();
     let result = shelf.repo.try_update_value(clear_library);
     let notice = outcome(result, Words::CLEARED, Words::CLEAR_FAILED);
     shelf.notice.set(notice);
