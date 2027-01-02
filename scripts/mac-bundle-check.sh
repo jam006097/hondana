@@ -5,10 +5,12 @@ cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 bundle="$CARGO_TARGET_DIR/release/bundle"
 stop() { echo "$1"; exit 1; }
-app=$(ls -d "$bundle"/macos/*.app 2>/dev/null | head -1)
-dmg=$(ls "$bundle"/dmg/*.dmg 2>/dev/null | head -1)
-[ -n "$app" ] || stop "アプリ（.app）ができていません"
-[ -n "$dmg" ] || stop "dmg ができていません"
+first() { find "$1" -maxdepth 1 -name "$2" 2>/dev/null | sort | head -1 || true; }
+app=$(first "$bundle/macos" '*.app')
+dmg=$(first "$bundle/dmg" '*.dmg')
+made=$(find "$bundle" -maxdepth 2 2>/dev/null | sed "s|^$bundle|bundle|" | sort | tr '\n' ' ' || true)
+[ -n "$app" ] || stop "アプリ（.app）ができていません。できた物: ${made:-なし}"
+[ -n "$dmg" ] || stop "dmg ができていません。できた物: ${made:-なし}"
 version=$(node -e 'console.log(require("./crates/desktop/tauri.conf.json").version)')
 shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 [ "$shown" = "$version" ] || stop "アプリの版 $shown が tauri.conf.json の $version と違います"
