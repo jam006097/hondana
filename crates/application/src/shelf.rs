@@ -16,9 +16,12 @@ pub fn import_holdings<R: LibraryRepository>(
     Ok(library.count(store))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoreRead {
-    Replaced(usize),
+    Replaced {
+        count: usize,
+        arrivals: Vec<StoreItemId>,
+    },
     KeptOnEmptyList,
 }
 
@@ -31,7 +34,10 @@ pub fn read_store_list<R: LibraryRepository>(
     if holdings.is_empty() && had_books {
         return Ok(StoreRead::KeptOnEmptyList);
     }
-    import_holdings(repository, store, holdings).map(StoreRead::Replaced)
+    let arrivals =
+        preview_arrivals(repository, store, &holdings).unwrap_or_default();
+    import_holdings(repository, store, holdings)
+        .map(|count| StoreRead::Replaced { count, arrivals })
 }
 
 fn save_if_changed<R: LibraryRepository>(
@@ -48,14 +54,6 @@ fn save_if_changed<R: LibraryRepository>(
     Ok(changed)
 }
 
-pub fn refresh_known_books<R: LibraryRepository>(
-    repository: &mut R,
-    store: Store,
-    fresh: &[Holding],
-) -> Result<bool, RepositoryError> {
-    save_if_changed(repository, |library| library.refresh_known(store, fresh))
-}
-
 pub fn record_opening<R: LibraryRepository>(
     repository: &mut R,
     store: Store,
@@ -66,7 +64,7 @@ pub fn record_opening<R: LibraryRepository>(
     })
 }
 
-pub fn preview_import<R: LibraryRepository>(
+pub(crate) fn preview_import<R: LibraryRepository>(
     repository: &R,
     store: Store,
     fresh: &[Holding],
@@ -74,7 +72,7 @@ pub fn preview_import<R: LibraryRepository>(
     Ok(repository.load()?.change_for(store, fresh))
 }
 
-pub fn preview_arrivals<R: LibraryRepository>(
+pub(crate) fn preview_arrivals<R: LibraryRepository>(
     repository: &R,
     store: Store,
     fresh: &[Holding],
@@ -97,7 +95,7 @@ pub fn view_groups<R: LibraryRepository>(
     view_groups_by_hand(repository, query, grouping, &HandGrouping::default())
 }
 
-pub fn view_groups_by_hand<R: LibraryRepository>(
+pub(crate) fn view_groups_by_hand<R: LibraryRepository>(
     repository: &R,
     query: &ViewQuery,
     grouping: Grouping,
@@ -113,7 +111,7 @@ pub fn view_groups_by_hand<R: LibraryRepository>(
     Ok(group_entries_by_hand(entries, shown_as, hand))
 }
 
-pub fn clear_library<R: LibraryRepository>(
+pub(crate) fn clear_library<R: LibraryRepository>(
     repository: &mut R,
 ) -> Result<(), RepositoryError> {
     repository.save(&Library::default())

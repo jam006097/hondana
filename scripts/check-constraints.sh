@@ -57,8 +57,8 @@ ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstab
 [ -z "$ui_logic_hits" ] || report "web はUIの結線だけ。文言・並べ替え・判定は adapters::presenter か domain に置く: $ui_logic_hits"
 
 web_steps=$(printf '%s\n' $web_sources | grep -v '^crates/web/src/device_storage.rs$' || true)
-use_case_hits=$(grep -nE '\.save(_hand)?\(|\b(import_holdings|preview_import|clear_library|view_groups_by_hand|load_hand)\b' $web_steps || true)
-[ -z "$use_case_hits" ] || report "web から保存の窓口や部品を直接使わない。進め方と判断は application のユースケースにまとめて呼ぶ: $use_case_hits"
+use_case_hits=$(grep -nE '\.save(_hand)?\(' $web_steps || true)
+[ -z "$use_case_hits" ] || report "web から保存の窓口を直接使わない。進め方と判断は application のユースケースにまとめて呼ぶ（使えるものは scripts/layer-rules.ts の WEB_MAY_USE）: $use_case_hits"
 
 shell_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs' 'crates/desktop/src/*.rs')
 wording_hits=$(perl -CSD -ne 'print "$ARGV:$.: $_" if /[\x{3040}-\x{30ff}\x{4e00}-\x{9fff}]/; close ARGV if eof' $shell_sources || true)

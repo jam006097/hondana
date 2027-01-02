@@ -102,6 +102,29 @@ const WEB: Layers = {
   ],
 };
 
+const USE_CASES = [
+  'LibraryRepository',
+  'RepositoryError',
+  'RefreshStep',
+  'StoreRead',
+  'StoreReply',
+  'change_hand',
+  'clear_shelf',
+  'forget_hand',
+  'has_hand_changes',
+  'plan_refresh',
+  'read_store_list',
+  'record_opening',
+  'refresh_store',
+  'view_groups_with_hand',
+  'view_shelf',
+];
+
+export const WEB_MAY_USE: Record<string, readonly string[]> = {
+  '*': USE_CASES,
+  device_storage: ['HandRepository', 'LibraryRepository', 'RepositoryError'],
+};
+
 export const MODULES: Record<string, Layers> = {
   domain: DOMAIN,
   application: {

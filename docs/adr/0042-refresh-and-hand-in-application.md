@@ -32,3 +32,9 @@
 - `crates/application/tests/refresh.rs`・`crates/application/tests/hand.rs`（先に書き、移す前は赤）。
 - 移す前に足した画面テスト: 更新中に本棚を空にした時、保存オフで更新した時（`e2e/refresh.test.ts`）。どちらも移す前の実装で通り、前者は本棚が空かの確かめを外すと落ちる。
 - 今までの画面テスト（更新・手直し・空にする・保存オフ・知らせの文）は、テストを変えずに全部通る。
+
+## 追記: web が使える application の関数を許可制にする（2027-01-02）
+- Ki「制約を足すことで解決できる？それとも claude.md か skills にするべき？」→「進めて」。
+- 禁止の名前を並べる検査では、新しい名前の部品がすり抜ける。`scripts/layer-rules.ts` の `WEB_MAY_USE` に、web が使えるユースケースだけを書き、`scripts/layers.ts` がそれ以外の名前・全部の取り込み（`*`）・別名を止める。保存の窓口の型（`HandRepository`）は `device_storage.rs` だけ。
+- 許可の一覧を入れたら、ストアごとの読み込みで web が部品（新しく入った本の下見）を直接呼んでいたのが見つかった。`read_store_list` が新しく入った本も返すようにして、部品は application の中だけにした（`preview_import`・`preview_arrivals`・`clear_library`・`view_groups_by_hand`）。どこからも使われていなかった `refresh_known_books`（自動の確認をやめた時の名残）は外した。
+- 検査では、許可されたユースケースを web で組み合わせて手順を作る漏れは見つけられない。`quality-gate` スキルの4を、`if`・ループで業務の判断をしていないかなどの具体的な問いにした。CLAUDE.md には方針が書いてあるので足さない。

@@ -11,12 +11,10 @@ use hondana_adapters::presenter::{
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
     RefreshStep, RepositoryError, StoreRead, StoreReply, forget_hand,
-    has_hand_changes, plan_refresh, preview_arrivals, read_store_list,
-    record_opening, refresh_store,
+    has_hand_changes, plan_refresh, read_store_list, record_opening,
+    refresh_store,
 };
-use hondana_domain::{
-    HandGrouping, Holding, Library, ShelfEntry, Store, StoreItemId,
-};
+use hondana_domain::{HandGrouping, Library, ShelfEntry, Store, StoreItemId};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -138,16 +136,15 @@ impl AppState {
         let store = imported.store;
         let skipped = imported.skipped;
         let samples = imported.samples();
-        let came = self.arrivals_in(store, &imported.holdings);
         let saved = self.repo.try_update_value(|repo| {
             read_store_list(repo, store, imported.holdings)
         });
-        if matches!(saved, Some(Ok(StoreRead::Replaced(_)))) {
-            self.welcome(store, came);
+        if let Some(Ok(StoreRead::Replaced { arrivals, .. })) = &saved {
+            self.welcome(store, arrivals.clone());
         }
         self.refresh();
         match saved {
-            Some(Ok(StoreRead::Replaced(count))) => {
+            Some(Ok(StoreRead::Replaced { count, .. })) => {
                 import_notice(store, count, samples, skipped)
             }
             Some(Ok(StoreRead::KeptOnEmptyList)) => {
@@ -319,12 +316,6 @@ impl AppState {
         }
         self.refresh();
         step
-    }
-
-    fn arrivals_in(self, store: Store, fresh: &[Holding]) -> Vec<StoreItemId> {
-        self.repo
-            .with_value(|r| preview_arrivals(r, store, fresh))
-            .unwrap_or_default()
     }
 
     fn welcome(self, store: Store, came: Vec<StoreItemId>) {
