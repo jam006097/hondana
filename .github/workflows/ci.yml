@@ -37,6 +37,7 @@ jobs:
           cache-to: type=gha,scope=hondana-dev,mode=max
       - name: verify.sh（実物のストアの確認は対象外）
         run: >-
+          bash scripts/ci-step.sh verify
           docker run --rm --init
           --volume "$PWD:/work/hondana"
           --env HONDANA_CI=1 --env HONDANA_DISPOSABLE=1
@@ -57,14 +58,15 @@ jobs:
         with:
           tool: trunk@0.22.3,tauri-cli@2
       - name: 画面を作る
-        run: bash scripts/build-desktop-frontend.sh
+        run: bash scripts/ci-step.sh 画面 bash scripts/build-desktop-frontend.sh
       - name: デスクトップ版のテスト
-        run: cargo test -p hondana-desktop --quiet
+        run: bash scripts/ci-step.sh デスクトップ版のテスト cargo test -p hondana-desktop --quiet
       - name: 署名なしの配布用ビルド（app と dmg）
-        working-directory: crates/desktop
-        run: cargo tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: >-
+          bash scripts/ci-step.sh 配布用のビルド
+          bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"'
       - name: できた物を確かめる
-        run: bash scripts/mac-bundle-check.sh
+        run: bash scripts/ci-step.sh 配布物の確認 bash scripts/mac-bundle-check.sh
       - name: 窓・メニュー・Dock の確認（手動で選んだ時だけ）
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.mac_shell }}
-        run: bash scripts/shell-check.sh
+        run: bash scripts/ci-step.sh 窓の確認 bash scripts/shell-check.sh
