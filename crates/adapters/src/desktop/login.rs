@@ -1,6 +1,9 @@
 use hondana_domain::Store;
 
-use super::{library_page_url, reader_window_label, store_window_label};
+use super::{
+    CollectError, Step, library_page_url, reader_window_label,
+    store_window_label,
+};
 use crate::login_news::{LoginNews, LoginReport};
 
 impl LoginReport {
@@ -104,5 +107,52 @@ fn looks_needed(news: LoginNews) -> u32 {
         LOOKS_AT_LIBRARY
     } else {
         LOOKS_AT_LOGIN_PAGE
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KindleOpening {
+    at_reader: usize,
+    at_login: usize,
+    looks: usize,
+}
+
+impl KindleOpening {
+    pub const LOOKS_AT_BOOK: usize = 10;
+    pub const LOOKS_AT_LOGIN: usize = 2;
+    pub const MOST_LOOKS: usize = 100;
+
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn observe(&mut self, url: &str) -> Step<()> {
+        self.count(url);
+        if self.at_reader >= Self::LOOKS_AT_BOOK {
+            Step::Proceed(())
+        } else if self.at_login >= Self::LOOKS_AT_LOGIN {
+            Step::Stop(CollectError::LoginNeededToRead(Store::Kindle))
+        } else if self.looks >= Self::MOST_LOOKS {
+            Step::Stop(CollectError::PAGE_TOO_SLOW)
+        } else {
+            Step::KeepWaiting
+        }
+    }
+
+    fn count(&mut self, url: &str) {
+        let seen = LoginReport::from_page(Store::Kindle, url).map(|r| r.news);
+        let login = seen == Some(LoginNews::LoginPageShown);
+        let shown = !login && !url.is_empty() && !never_opened(Some(url));
+        self.at_reader = if shown {
+            self.at_reader.saturating_add(1)
+        } else {
+            0
+        };
+        self.at_login = if login {
+            self.at_login.saturating_add(1)
+        } else {
+            0
+        };
+        self.looks = self.looks.saturating_add(1);
     }
 }

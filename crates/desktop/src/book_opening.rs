@@ -1,6 +1,6 @@
 use hondana_adapters::desktop::{
-    CollectError, PAGE_STATE_SCRIPT, READER_POLL, ReaderErrand, ReaderWait,
-    ReaderWindowMove, Step, kindle_reader_link, library_page_url,
+    CollectError, KindleOpening, PAGE_STATE_SCRIPT, READER_POLL, ReaderErrand,
+    ReaderWait, ReaderWindowMove, Step, kindle_reader_link, library_page_url,
     parse_store_code, read_page_state, reader_program, reader_window_label,
     reader_window_move, waiting_reader_store,
 };
@@ -11,8 +11,8 @@ use tauri::{AppHandle, Manager, WebviewWindow, Window, WindowEvent};
 use crate::login;
 use crate::store_pages::{offer_login, probe_page, wait_for_library};
 use crate::windows::{
-    ask_page, back_to_library, bring_forward, ensure_on_store, page_window,
-    run_on_store, window_failure,
+    ask_page, back_to_library, bring_forward, ensure_on_store, is_open,
+    page_window, run_on_store, window_failure,
 };
 
 #[tauri::command]
@@ -28,13 +28,41 @@ pub async fn open_kindle_book(
         link.as_str(),
         login::follow,
     )?;
+    show_kindle_book(&window, link.as_str())?;
+    let reply = watch_kindle_book(&window).await;
+    if reply.is_err() {
+        login::tell_outcome(&window, Store::Kindle, &reply);
+    }
+    reply
+}
+
+fn show_kindle_book(
+    window: &WebviewWindow,
+    link: &str,
+) -> Result<(), CollectError> {
     let shown = window.url().ok();
-    if shown.as_ref().map(tauri::Url::as_str) != Some(link.as_str()) {
+    if shown.as_ref().map(tauri::Url::as_str) != Some(link) {
         window
-            .navigate(link.as_str().parse().map_err(window_failure)?)
+            .navigate(link.parse().map_err(window_failure)?)
             .map_err(window_failure)?;
     }
-    bring_forward(&window)
+    bring_forward(window)
+}
+
+async fn watch_kindle_book(window: &WebviewWindow) -> Result<(), CollectError> {
+    let mut opening = KindleOpening::new();
+    loop {
+        tokio::time::sleep(READER_POLL).await;
+        if !is_open(window) {
+            return Err(CollectError::WINDOW_GONE);
+        }
+        let page = window.url().map_or_default(String::from);
+        match opening.observe(&page) {
+            Step::Proceed(()) => return Ok(()),
+            Step::KeepWaiting => {}
+            Step::Stop(reason) => return Err(reason),
+        }
+    }
 }
 
 fn reader_window(

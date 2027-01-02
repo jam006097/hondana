@@ -1,18 +1,10 @@
 use hondana_adapters::presenter::{
     BookCardModel, BundleModel, LinkModel, NextReadModel, StoreCountModel,
 };
-use hondana_domain::Store;
 use leptos::ev;
 use leptos::prelude::*;
 
 use super::state::AppState;
-
-fn open_book(shelf: AppState, store: Store, page: String, book_id: String) {
-    match store {
-        Store::Kindle => shelf.open_kindle_book(page, book_id),
-        Store::Kobo | Store::Honto => shelf.open_in_reader(store, book_id),
-    }
-}
 
 #[component]
 pub(super) fn StoreLink(
@@ -27,7 +19,7 @@ pub(super) fn StoreLink(
     let name = spoken.unwrap_or_else(|| label.clone());
     let open_in_app = move |event: ev::MouseEvent| {
         event.prevent_default();
-        open_book(shelf, link.store, link.href.clone(), link.item_id.clone());
+        shelf.open_book(&link);
     };
     view! {
         <a

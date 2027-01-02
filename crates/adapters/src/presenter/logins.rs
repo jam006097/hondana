@@ -1,6 +1,7 @@
 use hondana_domain::Store;
 
 use crate::login_news::{LoginNews, LoginReport};
+use crate::presenter::StoreWindow;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LoginState {
@@ -82,5 +83,74 @@ impl LoginBoard {
                 *state = LoginState::Unknown;
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpeningReply {
+    Opened,
+    LogInFirst(String),
+    OpenElsewhere,
+    Refused(String),
+}
+
+pub fn opening_reply(store: Store, reply: Result<(), String>) -> OpeningReply {
+    let Err(reason) = reply else {
+        return OpeningReply::Opened;
+    };
+    if reason == StoreWindow::login_to_read_notice(store) {
+        OpeningReply::LogInFirst(reason)
+    } else if store == Store::Kindle && reason != StoreWindow::WINDOW_CLOSED {
+        OpeningReply::OpenElsewhere
+    } else {
+        OpeningReply::Refused(reason)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookAfterLogin<T> {
+    waiting: Option<(Store, T, u32)>,
+    tickets: u32,
+}
+
+impl<T> Default for BookAfterLogin<T> {
+    fn default() -> Self {
+        Self {
+            waiting: None,
+            tickets: 0,
+        }
+    }
+}
+
+impl<T> BookAfterLogin<T> {
+    pub fn wait(&mut self, store: Store, book: T) -> u32 {
+        self.tickets = self.tickets.wrapping_add(1);
+        self.waiting = Some((store, book, self.tickets));
+        self.tickets
+    }
+
+    pub fn forget(&mut self) {
+        self.waiting = None;
+    }
+
+    pub fn run_out(&mut self, ticket: u32) {
+        if self.waiting.as_ref().is_some_and(|(_, _, t)| *t == ticket) {
+            self.waiting = None;
+        }
+    }
+
+    pub fn hear(&mut self, report: LoginReport) -> Option<T> {
+        let shelf_shown = matches!(
+            report.news,
+            LoginNews::LibraryShown | LoginNews::ListRead
+        );
+        let ours = self
+            .waiting
+            .as_ref()
+            .is_some_and(|(store, _, _)| *store == report.store);
+        if !(shelf_shown && ours) {
+            return None;
+        }
+        self.waiting.take().map(|(_, book, _)| book)
     }
 }

@@ -1,12 +1,13 @@
 use std::time::Duration;
 
 use hondana_adapters::desktop::{
-    WAITING_READERS, is_unreadable_reply, store_code,
+    LoginReport, WAITING_READERS, is_unreadable_reply, store_code,
 };
 use hondana_adapters::presenter::{
-    HelpTopic, LoginBoard, LoginState, Notice, Refresh, RefreshPlan,
-    RefreshReport, StoreWindow, UNREADABLE_SAVED_SHELF, UpdateState, Words,
-    cleared_while_reading_notice, import_notice, kept_store_notice,
+    BookAfterLogin, HelpTopic, LinkModel, LoginBoard, LoginState, Notice,
+    OpeningReply, Refresh, RefreshPlan, RefreshReport, StoreWindow,
+    UNREADABLE_SAVED_SHELF, UpdateState, Words, cleared_while_reading_notice,
+    import_notice, kept_store_notice, opening_reply,
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
@@ -23,6 +24,7 @@ use hondana_application::LibraryRepository;
 
 const VISIT_STORES_AFTER: Duration = Duration::from_secs(3);
 const STOP_WAITING_AFTER: Duration = Duration::from_secs(20);
+const WAIT_FOR_LOGIN: Duration = Duration::from_mins(5);
 
 enum Reread {
     Updated(StoreChange),
@@ -42,8 +44,8 @@ pub(super) struct AppState {
     pub(super) update: RwSignal<UpdateState>,
     pub(super) logins: RwSignal<LoginBoard>,
     pub(super) arrivals: RwSignal<Vec<(Store, StoreItemId)>>,
-    cleared: RwSignal<u32>,
-    cleared_at_start: RwSignal<u32>,
+    after_login: StoredValue<BookAfterLogin<LinkModel>, LocalStorage>,
+    cleared: StoredValue<(u32, u32)>,
 }
 
 impl AppState {
@@ -59,8 +61,8 @@ impl AppState {
             update: RwSignal::new(UpdateState::default()),
             logins: RwSignal::new(LoginBoard::default()),
             arrivals: RwSignal::new(Vec::new()),
-            cleared: RwSignal::new(0),
-            cleared_at_start: RwSignal::new(0),
+            after_login: StoredValue::new_local(BookAfterLogin::default()),
+            cleared: StoredValue::new((0, 0)),
         }
         .told_of_unreadable_saved_shelf()
     }
@@ -76,11 +78,13 @@ impl AppState {
     }
 
     pub(super) fn note_cleared(self) {
-        self.cleared.update(|n| *n = n.wrapping_add(1));
+        self.cleared
+            .update_value(|(times, _)| *times = times.wrapping_add(1));
     }
 
     fn cleared_while_reading(self) -> bool {
-        self.cleared.get_untracked() != self.cleared_at_start.get_untracked()
+        self.cleared
+            .with_value(|(times, at_start)| times != at_start)
     }
 
     pub(super) fn refresh(self) {
@@ -196,32 +200,64 @@ impl AppState {
         }
     }
 
-    pub(super) fn open_in_reader(self, store: Store, book_id: String) {
-        if !self.start_opening(store) {
+    pub(super) fn open_book(self, book: &LinkModel) {
+        if !self.start_opening(book.store) {
             return;
         }
+        self.after_login.update_value(BookAfterLogin::forget);
+        let book = book.clone();
         spawn_local(async move {
-            let reply =
-                desktop_bridge::open_in_reader(store_code(store), &book_id)
-                    .await;
-            if reply.is_ok() {
-                self.remember_opening(store, &book_id);
-            }
-            self.finish_opening(reply);
+            let reply = match book.store {
+                Store::Kindle => {
+                    desktop_bridge::open_kindle_book(&book.href).await
+                }
+                Store::Kobo | Store::Honto => {
+                    let code = store_code(book.store);
+                    desktop_bridge::open_in_reader(code, &book.item_id).await
+                }
+            };
+            self.after_opening(&book, reply);
         });
     }
 
-    pub(super) fn open_kindle_book(self, page: String, book_id: String) {
-        if !self.start_opening(Store::Kindle) {
-            return;
-        }
-        spawn_local(async move {
-            if desktop_bridge::open_kindle_book(&page).await.is_err() {
-                desktop_bridge::open_store_page(&page);
+    fn after_opening(self, book: &LinkModel, reply: Result<(), String>) {
+        match opening_reply(book.store, reply) {
+            OpeningReply::Opened => {
+                self.remember_opening(book.store, &book.item_id);
+                self.finish_opening(Ok(()));
             }
-            self.remember_opening(Store::Kindle, &book_id);
-            self.finish_opening(Ok(()));
-        });
+            OpeningReply::LogInFirst(asked) => self.wait_for_login(book, asked),
+            OpeningReply::OpenElsewhere => {
+                desktop_bridge::open_store_page(&book.href);
+                self.remember_opening(book.store, &book.item_id);
+                self.finish_opening(Ok(()));
+            }
+            OpeningReply::Refused(reason) => self.finish_opening(Err(reason)),
+        }
+    }
+
+    fn wait_for_login(self, book: &LinkModel, asked: String) {
+        let store = book.store;
+        let ticket = self
+            .after_login
+            .try_update_value(|after| after.wait(store, book.clone()))
+            .unwrap_or_default();
+        set_timeout(
+            move || {
+                self.after_login.update_value(|after| after.run_out(ticket));
+            },
+            WAIT_FOR_LOGIN,
+        );
+        self.opening.set(Notice::guide(asked));
+        self.opening_busy.set(false);
+    }
+
+    fn hear_login(self, report: LoginReport) {
+        self.logins.update(|board| board.hear(report));
+        let waiting = self.after_login.try_update_value(|a| a.hear(report));
+        if let Some(book) = waiting.flatten() {
+            self.open_book(&book);
+        }
     }
 
     pub(super) fn collect_from_store(self, store: Store) {
@@ -229,7 +265,8 @@ impl AppState {
             return;
         }
         self.reading.set(true);
-        self.cleared_at_start.set(self.cleared.get_untracked());
+        self.cleared
+            .update_value(|(times, at_start)| *at_start = *times);
         self.notice
             .set(Notice::progress(StoreWindow::collecting_notice(store)));
         spawn_local(async move {
@@ -372,9 +409,7 @@ fn visit_stores(shelf: AppState) {
 
 pub(super) fn start_desktop_helpers(shelf: AppState) {
     let logins = shelf.logins;
-    desktop_bridge::on_login_report(move |report| {
-        logins.update(|board| board.hear(report));
-    });
+    desktop_bridge::on_login_report(move |report| shelf.hear_login(report));
     set_timeout(move || visit_stores(shelf), VISIT_STORES_AFTER);
     set_timeout(
         move || logins.update(LoginBoard::stop_waiting),
