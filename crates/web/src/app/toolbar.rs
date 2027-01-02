@@ -21,19 +21,25 @@ pub(super) fn Toolbar(
 ) -> impl IntoView {
     view! {
         <div class="toolbar">
-            <SearchField search=choices.search />
-            <div class="toolbar-group">
-                <StoreFilter shelf=shelf chosen=choices.store />
-                <Help shelf=shelf topic=HelpTopic::STORE_FILTER />
+            <div class="toolbar-row">
+                <SearchField search=choices.search />
+                <div class="toolbar-group">
+                    <StoreFilter shelf=shelf chosen=choices.store />
+                    <Help shelf=shelf topic=HelpTopic::STORE_FILTER />
+                </div>
             </div>
-            <div class="toolbar-group">
-                <GroupingMenu choices=choices />
-                <Help shelf=shelf topic=HelpTopic::GROUPING />
-                <SortMenu choices=choices />
+            <div class="toolbar-row">
+                <div class="toolbar-group">
+                    <GroupingMenu choices=choices />
+                    <Help shelf=shelf topic=HelpTopic::GROUPING />
+                    <SortMenu choices=choices />
+                </div>
+                <div class="toolbar-group toolbar-toggles">
+                    <SamplesToggle shelf=shelf shown=choices.show_samples />
+                    <GapsToggle shelf=shelf choices=choices />
+                    <HandToggle choices=choices />
+                </div>
             </div>
-            <SamplesToggle shelf=shelf shown=choices.show_samples />
-            <GapsToggle shelf=shelf choices=choices />
-            <HandToggle choices=choices />
         </div>
         <HandPanel shelf=shelf choices=choices items=items />
     }
