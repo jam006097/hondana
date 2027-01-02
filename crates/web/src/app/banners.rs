@@ -57,7 +57,7 @@ fn Toast(notice: RwSignal<Notice>, kind: &'static str) -> impl IntoView {
                     aria-label=Words::CLOSE
                     on:click=move |_| notice.set(Notice::default())
                 >
-                    "✕"
+                    {Words::CLOSE_MARK}
                 </button>
             </div>
         }

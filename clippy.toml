@@ -3,3 +3,9 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 too-many-lines-threshold = 24
+disallowed-types = [
+    { path = "web_sys::XmlHttpRequest", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::WebSocket", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::EventSource", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::Request", allow-invalid = true, reason = "アプリから通信しない" },
+]

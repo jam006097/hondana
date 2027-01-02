@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 exec 9> "$HOME/.hondana-tests.lock"
 flock 9
-for tool in cargo-about cargo-audit cargo-llvm-cov; do
+for tool in cargo-about cargo-audit cargo-deny cargo-llvm-cov; do
   command -v "$tool" >/dev/null || { echo "$tool がありません。docs/docker.md の環境で動かしてください"; exit 1; }
 done
 work=$(mktemp -d)

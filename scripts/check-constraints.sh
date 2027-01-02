@@ -29,19 +29,14 @@ app_deps=$(sed -n '/^\[dependencies\]/,/^\[/p' crates/application/Cargo.toml | g
 [ -z "$app_deps" ] || report "application は domain 以外に依存できない: $app_deps"
 
 node scripts/layers.ts || fail=1
+bans=$(cargo deny --offline --log-level error check bans 2>&1) || report "使わないクレートを入れない（理由は deny.toml）:
+$bans"
 
-banned_crates='reqwest|hyper|ureq|surf|gloo-net|isahc|attohttpc|sentry|posthog|segment|analytics'
-crate_hits=$(grep -nE "^($banned_crates)\b" crates/*/Cargo.toml || true)
-[ -z "$crate_hits" ] || report "通信・解析のクレートは使わない（情報を外へ送らない）: $crate_hits"
 
-network_hits=$(grep -nE 'fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.sendBeacon|Request::new' $product_sources 2>/dev/null || true)
-[ -z "$network_hits" ] || report "アプリから通信しない: $network_hits"
 
 secret_hits=$(grep -niE 'password|passwd|パスワード|credential|cookie' $product_sources $store_scripts 2>/dev/null | grep -vE 'document\.cookie' || true)
 [ -z "$secret_hits" ] || report "パスワードや認証情報を扱うコードは書かない: $secret_hits"
 
-cookie_hits=$(grep -nE 'document\.cookie|localStorage\.(setItem|getItem)' $store_scripts 2>/dev/null || true)
-[ -z "$cookie_hits" ] || report "ストアの窓のプログラムはCookieや保存領域に触れない: $cookie_hits"
 
 storage_hits=$(grep -lE 'local_storage|localStorage|indexed_db|IndexedDb' $product_sources 2>/dev/null | grep -v 'crates/web/src/device_storage.rs' || true)
 [ -z "$storage_hits" ] || report "端末への保存は crates/web/src/device_storage.rs だけで行う: $storage_hits"
@@ -53,28 +48,19 @@ allow_hits=$(grep -nE '#!?\[(allow|expect)\(' $product_sources || true)
 [ -z "$allow_hits" ] || report "製品コードで lint を黙らせない。設計を直す: $allow_hits"
 
 web_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs')
-ui_logic_hits=$(grep -nE 'format!\(|normalize_text|dedupe_key|\.sort(_by|_unstable)?\(' $web_sources || true)
-[ -z "$ui_logic_hits" ] || report "web はUIの結線だけ。文言・並べ替え・判定は adapters::presenter か domain に置く: $ui_logic_hits"
+
+for shell_main in crates/web/src/main.rs crates/desktop/src/main.rs; do
+  grep -qx '#!\[deny(clippy::non_ascii_literal, non_ascii_idents)\]' "$shell_main" || report "画面の文言は adapters::presenter に置く。web と desktop に日本語を書かない（$shell_main の non_ascii_literal を外さない）"
+done
 
 web_steps=$(printf '%s\n' $web_sources | grep -v '^crates/web/src/device_storage.rs$' || true)
 use_case_hits=$(grep -nE '\.save(_hand)?\(' $web_steps || true)
 [ -z "$use_case_hits" ] || report "web から保存の窓口を直接使わない。進め方と判断は application のユースケースにまとめて呼ぶ（使えるものは scripts/layer-rules.ts の WEB_MAY_USE）: $use_case_hits"
 
-shell_sources=$(git ls-files --cached --others --exclude-standard -- 'crates/web/src/*.rs' 'crates/desktop/src/*.rs')
-wording_hits=$(perl -CSD -ne 'print "$ARGV:$.: $_" if /[\x{3040}-\x{30ff}\x{4e00}-\x{9fff}]/; close ARGV if eof' $shell_sources || true)
-[ -z "$wording_hits" ] || report "画面の文言は adapters::presenter に置く。web と desktop に日本語を書かない: $wording_hits"
 
-for_key_hits=$(grep -nE 'enumerate\(\)' $web_sources || true)
-[ -z "$for_key_hits" ] || report "一覧のキーに位置を使わない。中身が変わっても再描画されなくなる。カードのモデルそのものをキーにする: $for_key_hits"
 
-remote_code_hits=$(grep -nE "createElement\(['\"]script|import\(|eval\(|new Function|Function\(|fetch\(['\"\`]https?:|XMLHttpRequest|sendBeacon|WebSocket" $store_scripts 2>/dev/null || true)
-[ -z "$remote_code_hits" ] || report "ストアの窓のプログラムは外部のコードを読み込まず、ストアと同じオリジン以外へ通信しない（ストアのログイン状態で動くため）: $remote_code_hits"
 
-target_origin_hits=$(grep -nE "postMessage\([^)]*['\"]\*['\"]" $store_scripts $product_sources 2>/dev/null || true)
-[ -z "$target_origin_hits" ] || report "postMessage の送り先に '*' を使わない。アプリのオリジンを指定する: $target_origin_hits"
 
-store_data_hits=$(grep -nE '^(rusqlite|sqlx|diesel)\b' crates/*/Cargo.toml || true)
-[ -z "$store_data_hits" ] || report "公式アプリの手元データは読まない（ADR-0007）。本棚はストアの公式ページから読む: $store_data_hits"
 
 remote_ipc_hits=$(grep -lE '"remote"' $capabilities 2>/dev/null || true)
 [ -z "$remote_ipc_hits" ] || report "ストアのページ（外部のサイト）からアプリのコマンドを呼べるようにしない: $remote_ipc_hits"
@@ -99,8 +85,6 @@ for workflow in .github/workflows/*.yml; do
   ! grep -q 'secrets\.' "$workflow" || report "GitHub Actions で秘密情報を使わない（ADR-0002）: $workflow"
 done
 
-plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
-[ -z "$plugin_hits" ] || report "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）: $plugin_hits"
 
 other_types=$(git ls-files --cached --others --exclude-standard -- '*.mts' '*.cts' '*.tsx')
 [ -z "$other_types" ] || report "TypeScript は .ts だけにする（検査がほかの拡張子を読まないため）: $other_types"

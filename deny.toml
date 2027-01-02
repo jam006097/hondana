@@ -1,0 +1,28 @@
+[graph]
+all-features = false
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+deny = [
+    { crate = "reqwest", wrappers = ["tauri", "tauri-plugin-updater"], reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "hyper", wrappers = ["hyper-rustls", "hyper-util", "reqwest"], reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "ureq", reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "surf", reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "gloo-net", wrappers = ["server_fn"], reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "isahc", reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "attohttpc", reason = "アプリから通信しない。情報を外へ送らない" },
+    { crate = "sentry", reason = "使い方の情報を外へ送らない" },
+    { crate = "posthog-rs", reason = "使い方の情報を外へ送らない" },
+    { crate = "segment", reason = "使い方の情報を外へ送らない" },
+    { crate = "rusqlite", reason = "公式アプリの手元データは読まない（ADR-0007）" },
+    { crate = "sqlx", reason = "公式アプリの手元データは読まない（ADR-0007）" },
+    { crate = "diesel", reason = "公式アプリの手元データは読まない（ADR-0007）" },
+    { crate = "tauri-plugin-shell", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-fs", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-http", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-sql", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-store", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-websocket", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+    { crate = "tauri-plugin-upload", reason = "デスクトップ版にファイル操作・通信・シェルの Tauri プラグインを入れない（更新は updater だけ、ADR-0009）" },
+]

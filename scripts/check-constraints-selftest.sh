@@ -45,10 +45,7 @@ expect "配布ページでメールアドレスを集める" "人の個人情報
 expect "配布用の設定の検査を外す" "配布用の設定でもデスクトップ版を検査する" "perl -ni -e 'print unless /clippy --release -p hondana-desktop/' scripts/verify.sh"
 expect "コメント" "コメントは禁止" "echo '// note' >> crates/domain/src/text.rs"
 expect "lintを黙らせる" "lint を黙らせない" "echo '#[allow(dead_code)] fn f() {}' >> crates/domain/src/text.rs"
-expect "通信のクレート" "通信・解析のクレート" "echo 'reqwest = \"0.12\"' >> crates/adapters/Cargo.toml"
 expect "パスワードの語" "パスワードや認証情報" "echo 'fn password() {}' >> crates/adapters/src/import.rs"
-expect "web に文言組み立て" "web はUIの結線だけ" "echo 'fn f() -> String { format!(\"x\") }' >> crates/web/src/app.rs"
-expect "web の下の階層で文言組み立て" "web はUIの結線だけ" "echo 'fn f() -> String { format!(\"x\") }' >> crates/web/src/app/cards.rs"
 expect "web から保存を直接" "web から保存の窓口を直接使わない" "echo 'fn f(r: &mut R) { r.save(&l); }' >> crates/web/src/app/state.rs"
 expect "web から許可の外の関数" "web から application の import_holdings は使えません" "echo 'use hondana_application::import_holdings;' >> crates/web/src/app/hand.rs"
 expect "web から許可の外を並べて" "web から application の view_groups は使えません" "echo 'use hondana_application::{view_shelf, view_groups};' >> crates/web/src/app/cards.rs"
@@ -56,9 +53,6 @@ expect "web から全部を取り込む" "web から application の * は使え
 expect "web で別名を付ける" "web から application の * は使えません" "echo 'use hondana_application as app;' >> crates/web/src/app/cards.rs"
 expect "web から保存の窓口の型" "web から application の HandRepository は使えません" "echo 'use hondana_application::HandRepository;' >> crates/web/src/app/settings.rs"
 expect "web で関数を直接書く" "web から application の import_holdings は使えません" "echo 'fn f() { hondana_application::import_holdings(); }' >> crates/web/src/app/state.rs"
-expect "web に日本語の文言" "画面の文言は adapters::presenter に置く" "echo 'const T: &str = \"本棚\";' >> crates/web/src/app.rs"
-expect "深い階層の通信" "アプリから通信しない" "mkdir -p crates/adapters/src/desktop/deep && echo 'fn f() { fetch(); }' > crates/adapters/src/desktop/deep/x.rs"
-expect "シェルのプラグイン" "Tauri プラグインを入れない" "echo 'tauri-plugin-shell = \"2\"' >> crates/desktop/Cargo.toml"
 expect "公式ページの確認なし" "official_store_link で公式ページか確かめる" "perl -pi -e 's/official_store_link/any_link/g' crates/desktop/src/store_pages.rs"
 expect "外部ページの権限" "ストアのページ（外部のサイト）から" "perl -pi -e 's/\"identifier\"/\"remote\": {\"urls\": [\"https:\\/\\/x\"]}, \"identifier\"/' crates/desktop/capabilities/default.json"
 expect "ストアの窓に権限" "ストアのログイン窓に権限を与えない" "node -e 'const f=\"crates/desktop/capabilities/default.json\";const fs=require(\"fs\");const c=JSON.parse(fs.readFileSync(f));c.windows.push(\"store-kindle\");fs.writeFileSync(f,JSON.stringify(c,null,2))'"
@@ -70,7 +64,6 @@ expect "ワークフローの時間上限" "timeout-minutes を付ける" "perl 
 expect "ワークフローの秘密情報" "秘密情報を使わない" "echo '      - run: echo \${{ secrets.X }}' >> .github/workflows/security-audit.yml"
 expect "秘密鍵" "秘密鍵をリポジトリに置かない" "echo 'dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5' > crates/desktop/updater.pub"
 expect "更新の安全確認を外す" "更新の安全確認を外さない" "perl -pi -e 's/\"requireSignedVersion\"/\"dangerousAcceptInvalidCerts\": true, \"requireSignedVersion\"/' crates/desktop/tauri.conf.json"
-expect "DBの依存" "公式アプリの手元データは読まない" "echo 'rusqlite = \"0.44\"' >> crates/adapters/Cargo.toml"
 
 expect "要件が指すテスト" "docs/domain の要件が指すテストが無い" "perl -pi -e 's/fn a_single_volume_stays_a_plain_book/fn renamed/' crates/domain/tests/grouping.rs"
 expect "配布版に実物確認" "実物確認のしくみは開発用ビルドだけ" "perl -ni -e 'print unless /^\\#\\[cfg\\(debug_assertions/' crates/desktop/src/main.rs"
@@ -83,7 +76,6 @@ expect "Linux専用の書き方" "Mac でも動く書き方にする" "echo 'cp 
 expect "手書きのJavaScript" "JavaScript は書かない" "echo 'x()' > e2e/x.cjs"
 expect "TypeScriptのコメント" "コメントは禁止" "echo '// note' >> store-scripts/entry/run.ts"
 expect "ストアの窓のCookie" "パスワードや認証情報" "echo 'cookie' >> store-scripts/stores/honto/shelf-page.ts"
-expect "ストアの窓の外部通信" "外部のコードを読み込まず" "echo 'fetch(\"https://x.example\")' >> store-scripts/entry/run.ts"
 expect_limit "長い行" "1行は80桁まで" "echo 'const WIDE_LINE_WIDE_LINE_WIDE_LINE: [&str; 3] = [\"aaaaaaaaaa\", \"bbbbbbbbbbbb\", \"c\"];' >> crates/domain/src/text.rs"
 expect_limit "複雑な関数" "複雑さ（循環的複雑度）は7まで" "echo 'fn f(n: u8) -> u8 { match n { 1 => 1, 2 => 2, 3 => 3, 4 => 4, 5 => 5, 6 => 6, 7 => 7, 8 => 8, _ => 0 } }' >> crates/domain/src/text.rs"
 expect_limit "24行をゆるめる" "24行まで" "perl -pi -e 's/= 24/= 240/' clippy.toml"
@@ -97,11 +89,11 @@ expect_limit "TypeScriptの上限をゆるめる" "複雑さは7まで" "perl -p
 expect_limit "複雑さをゆるめる" "複雑さは7まで" "perl -pi -e 's/^most_branches=7/most_branches=70/' scripts/limits.sh"
 expect_limit "測る道具が落ちる" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(false/' scripts/limits.sh"
 expect_limit "部品ごとの設定" "部品ごとに置かない" "echo 'max_width = 200' > crates/rustfmt.toml"
+expect_limit "web の上限を緩める" "clippy.toml の行を全部書く" "perl -pi -e 's/= 24/= 60/' crates/web/clippy.toml"
 expect_limit "lint をまとめて外す" "行数の上限を外さない" "echo '#![allow(clippy::pedantic)]' >> crates/domain/tests/grouping.rs"
 expect_limit "カバレッジをゆるめる" "カバレッジは90%以上" "perl -pi -e 's/least=90/least=50/' scripts/coverage.sh"
 expect_limit "テストで行数の上限を外す" "行数の上限を外さない" "echo '#![allow(clippy::too_many_lines)]' >> crates/domain/tests/grouping.rs"
 expect_limit "測る道具が無い" "複雑さを測れませんでした" "perl -pi -e 's/\\(lizard/(no-such-lizard/' scripts/limits.sh"
-expect "ストアの窓の外部通信（バッククォート）" "外部のコードを読み込まず" "echo 'fetch(\`https://x.example\`)' >> store-scripts/entry/run.ts"
 expect_typescript "ゆるい比べ方" "deepEqual で比べる" "echo 'import a from \"node:assert/strict\"; a.partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_typescript "ゆるい比べ方の取り込み" "deepEqual で比べる" "echo 'import { partialDeepStrictEqual } from \"node:assert/strict\"; partialDeepStrictEqual([], []);' > e2e/x.ts"
 expect_limit "80桁をゆるめる" "max_width は 80" "perl -pi -e 's/= 80/= 800/' rustfmt.toml"
@@ -196,13 +188,50 @@ fingerprint "窓を変えても本物のストアは要らない" 0 "" "echo x >
 fingerprint "窓を変えたら版を出す前に Mac で確かめる" 1 "--release" "echo x >> crates/desktop/src/windows.rs"
 fingerprint "道具の版が変わったら版を出す前に Mac で確かめる" 1 "--release" "echo >> Cargo.lock"
 
+expect "通信のクレート" "使わないクレートを入れない" "perl -pi -e 's/^\\[dependencies\\]/[dependencies]\\nreqwest = \"0.13\"/' crates/adapters/Cargo.toml"
+expect "画面から通信のクレート" "使わないクレートを入れない" "perl -pi -e 's/^\\[dependencies\\]/[dependencies]\\ngloo-net = \"0.6\"/' crates/web/Cargo.toml"
+expect "デスクトップ版の日本語の確認を外す" "web と desktop に日本語を書かない" "perl -ni -e 'print unless /non_ascii_literal/' crates/desktop/src/main.rs"
+expect_typescript "ストアの窓の外部通信" "外部のコードを読み込まず" "echo 'void fetch(\"https://x.example\");' >> store-scripts/entry/run.ts"
+expect_typescript "ストアの窓の外部通信（バッククォート）" "外部のコードを読み込まず" "echo 'void window.fetch(\`https://x.example\`);' >> store-scripts/entry/run.ts"
+expect_typescript "ストアの窓で外のコードを動かす" "外部のコードを読み込まず" "echo 'void import(\"./look.ts\");' >> store-scripts/entry/run.ts"
+expect_typescript "ストアの窓で保存領域" "Cookieや保存領域に触れない" "echo 'localStorage.clear();' >> store-scripts/entry/run.ts"
+expect_typescript "ストアの窓からどこへでも送る" "送り先に '*' を使わない" "echo 'window.parent.postMessage(1, \"*\");' >> store-scripts/entry/run.ts"
+
+clippy_rules() {
+  local place="$work/clippy" out said name file message plant
+  cp -R "$work/clean" "$place"
+  perl -pi -e 's/"Window", /"Window", "XmlHttpRequest", /' "$place/crates/web/Cargo.toml"
+  while IFS='|' read -r name file message plant; do
+    printf '%s\n' "$plant" >> "$place/$file"
+  done < "$work/clippy-cases"
+  out=$(cd "$place" && CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}-selftest" cargo clippy -q -p hondana-web --target wasm32-unknown-unknown -- -D warnings 2>&1 || true)
+  said=$(awk '/^error/ { m = $0 } /^ *--> / { print m " @ " $2 }' <<<"$out")
+  while IFS='|' read -r name file message plant; do
+    if grep -F "$message" <<<"$said" | grep -qF "@ $file:"; then echo "ok   $name"; else echo "失敗 $name: $file で「$message」が出なかった"; fi
+  done < "$work/clippy-cases"
+  rm -rf "$place"
+}
+cat > "$work/clippy-cases" <<'CASES'
+web に文言組み立て|crates/web/src/app.rs|disallowed macro `std::format`|pub fn planted_words(n: usize) -> String { format!("{n}") }
+web の下の階層で文言組み立て|crates/web/src/app/cards.rs|disallowed macro `std::format`|pub fn planted_words(n: usize) -> String { format!("{n}") }
+web に日本語の文言|crates/web/src/app/choices.rs|literal non-ASCII character|pub const PLANTED: &str = "本棚";
+画面の部品の中の日本語|crates/web/src/app/settings.rs|literal non-ASCII character|pub fn planted_view() -> impl IntoView { view! { <p>"本棚"</p> } }
+web で並べ替え|crates/web/src/app/hand.rs|disallowed method `slice::sort_by_key`|pub fn planted_sort(v: &mut [String]) { v.sort_by_key(String::len); }
+web で文字を整える|crates/web/src/app/state.rs|disallowed method `hondana_domain::normalize_text`|pub fn planted_key() -> String { hondana_domain::normalize_text("a") }
+web で位置をキーに|crates/web/src/app/series.rs|disallowed method `std::iter::Iterator::enumerate`|pub fn planted_keys(v: &[u8]) -> usize { v.iter().enumerate().count() }
+web からほかの窓へ送る|crates/web/src/desktop_bridge.rs|disallowed method `web_sys::Window::post_message`|pub fn planted_send(w: &web_sys::Window) { let _sent = w.post_message(&wasm_bindgen::JsValue::NULL, "*"); }
+web から通信|crates/web/src/device_storage.rs|disallowed type `web_sys::XmlHttpRequest`|pub fn planted_call(r: &web_sys::XmlHttpRequest) -> u16 { r.status().unwrap_or(0) }
+CASES
+clippy_rules > "$work/said/900" &
+
 echo "いつも出ている文" > "$work/before/always.sh"
 expect_from always.sh "いつも出ている文は証拠にならない" "いつも出ている文" "true"
 wait
 last=$(printf %03d "$count")
 grep -q "^失敗.*何も変えなくても" "$work/said/$last" || { echo "失敗 自己テストが、初めから出ている文を見分けていません"; exit 1; }
 rm "$work/said/$last"
-[ "$(cat "$work"/said/* | wc -l)" -eq "$((count - 1))" ] || { echo "失敗 終わらなかった自己テストがあります"; exit 1; }
+clippy_count=$(wc -l < "$work/clippy-cases")
+[ "$(cat "$work"/said/* | wc -l)" -eq "$((count - 1 + clippy_count))" ] || { echo "失敗 終わらなかった自己テストがあります"; exit 1; }
 cat "$work"/said/*
 ! grep -q "^失敗" "$work"/said/* || exit 1
-echo "制約のチェックはすべて働いています（$((count - 1)) 件）"
+echo "制約のチェックはすべて働いています（$((count - 1 + clippy_count)) 件）"
