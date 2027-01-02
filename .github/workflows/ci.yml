@@ -64,7 +64,7 @@ jobs:
       - name: 署名なしの配布用ビルド（app と dmg）
         run: >-
           bash scripts/ci-step.sh 配布用のビルド
-          bash -c 'cd crates/desktop && cargo tauri build --bundles app,dmg --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"'
+          bash -c 'cd crates/desktop && RUSTFLAGS="--remap-path-prefix=$HOME=/build" cargo tauri build --bundles app,dmg --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"'
       - name: できた物を確かめる
         run: bash scripts/ci-step.sh 配布物の確認 bash scripts/mac-bundle-check.sh
       - name: 窓・メニュー・Dock の確認（手動で選んだ時だけ）

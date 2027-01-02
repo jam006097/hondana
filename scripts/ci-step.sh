@@ -8,8 +8,8 @@ began=$SECONDS
 status=${PIPESTATUS[0]}
 took=$((SECONDS - began))
 if [ "$status" -ne 0 ]; then
-  tail -40 "$log" | grep -v '^\s*$' | sed -e 's/%/%25/g' | tr '\n' '\r' | sed -e 's/\r/%0A/g' > "$log.tail"
-  echo "::error title=$name（${took}秒で失敗）::$(cat "$log.tail")"
+  joined=$(tail -40 "$log" | awk 'NF { gsub(/%/, "%25"); gsub(/\r/, ""); printf "%s%%0A", $0 }')
+  echo "::error title=$name（${took}秒で失敗）::$joined"
   exit "$status"
 fi
 echo "::notice title=$name::${took}秒で通りました"
