@@ -50,9 +50,11 @@ stores() { group stores "bash scripts/fake-store-check.sh --built"; }
 bash scripts/node-tools.sh
 bash scripts/build-desktop-frontend.sh > "$work/frontend" 2>&1 || { cat "$work/frontend"; exit 1; }
 cargo build -q -p hondana-desktop
-at_once stores screens rules selftest rust supplies
-group speed "bash scripts/speed.sh"
+failed=0
+at_once stores screens rules selftest rust supplies || failed=1
+group speed "bash scripts/speed.sh" || failed=1
 echo "全部で $((SECONDS - began)) 秒"
+[ "$failed" -eq 0 ] || { echo "失敗した検査があります（上の「失敗」の行）"; exit 1; }
 if [ -n "${HONDANA_CI:-}" ]; then
   bash scripts/live-check-status.sh || echo "実物のストアでの確認は CI の外（Mac で行い docs/live-check.txt に記録）"
   echo "CI の検査はすべて緑"
