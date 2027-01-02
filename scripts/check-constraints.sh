@@ -93,6 +93,12 @@ for workflow in .github/workflows/*.yml; do
   grep -q '^permissions:' "$workflow" || report "GitHub Actions は権限を最小に絞る（permissions を書く）: $workflow"
   grep -q 'timeout-minutes:' "$workflow" || report "GitHub Actions の無料枠を守るため、ジョブに timeout-minutes を付ける: $workflow"
   ! grep -q 'secrets\.' "$workflow" || report "GitHub Actions で秘密情報を使わない（ADR-0002）: $workflow"
+  unpinned=$(grep -nE '^\s*-?\s*uses:\s*[^.[:space:]]' "$workflow" | grep -vE '@[0-9a-f]{40}( |$)' || true)
+  [ -z "$unpinned" ] || report "GitHub Actions の外部の部品はコミットの値（40桁）で固定する（ADR-0038）: $workflow
+$unpinned"
+  ! grep -qE 'pull_request_target|workflow_run' "$workflow" || report "外部からの PR で書き込み権限や秘密に届くきっかけ（pull_request_target・workflow_run）を使わない（ADR-0038）: $workflow"
+  ! grep -qE ':\s*write\b|write-all' "$workflow" || report "GitHub Actions に書き込み権限を渡さない（ADR-0038）: $workflow"
+  [ "$(grep -c 'actions/checkout@' "$workflow")" = "$(grep -c 'persist-credentials: false' "$workflow")" ] || report "checkout は persist-credentials: false にして、ジョブの中に書き込みの鍵を残さない（ADR-0038）: $workflow"
 done
 
 plugin_hits=$(grep -nE '^tauri-plugin-(shell|fs|http|sql|store|websocket|upload)' crates/desktop/Cargo.toml 2>/dev/null || true)
