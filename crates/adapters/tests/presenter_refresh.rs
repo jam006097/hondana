@@ -1,4 +1,5 @@
 use hondana_adapters::presenter::{LoginState, Refresh, RefreshReport};
+use hondana_application::Login;
 use hondana_domain::{Store, StoreChange};
 
 const NOTHING: StoreChange = StoreChange { added: 0, gone: 0 };
@@ -71,82 +72,18 @@ fn report() -> RefreshReport {
 }
 
 #[test]
-fn every_store_on_the_shelf_is_read_whatever_its_login() {
-    let plan = Refresh::plan(&[Store::Kobo], |_| LoginState::SignedOut);
-    assert_eq!(plan.read, [Store::Kobo]);
-    assert_eq!(plan.unsure, []);
-}
-
-#[test]
-fn a_signed_in_store_with_no_books_is_read_too() {
-    let plan = Refresh::plan(&[Store::Kobo], |store| match store {
-        Store::Kindle => LoginState::SignedIn,
-        Store::Kobo | Store::Honto => LoginState::SignedOut,
-    });
-    assert_eq!(plan.read, [Store::Kindle, Store::Kobo]);
-}
-
-#[test]
-fn a_store_with_no_books_whose_login_is_unsure_is_named_not_read() {
-    let plan = Refresh::plan(&[Store::Honto], |store| match store {
-        Store::Kindle => LoginState::Checking,
-        Store::Kobo => LoginState::Unknown,
-        Store::Honto => LoginState::Refused,
-    });
-    assert_eq!(plan.read, [Store::Honto]);
-    assert_eq!(plan.unsure, [Store::Kindle, Store::Kobo]);
-}
-
-#[test]
-fn a_signed_out_store_with_no_books_is_left_out() {
-    for state in [LoginState::SignedOut, LoginState::Refused] {
-        let plan = Refresh::plan(&[], |_| state);
-        assert_eq!(plan.read, []);
-        assert_eq!(plan.unsure, []);
-        assert_eq!(plan.left_out, Store::ALL);
-    }
-}
-
-fn logins() -> Vec<[LoginState; 3]> {
-    let mut found = Vec::new();
-    for a in LoginState::ALL {
-        for b in LoginState::ALL {
-            for c in LoginState::ALL {
-                found.push([a, b, c]);
-            }
-        }
-    }
-    found
-}
-
-fn shelves() -> Vec<Vec<Store>> {
-    (0_u8..8)
-        .map(|mask| {
-            Store::ALL
-                .into_iter()
-                .zip([1_u8, 2, 4])
-                .filter(|(_, bit)| mask & bit != 0)
-                .map(|(store, _)| store)
-                .collect()
-        })
-        .collect()
-}
-
-#[test]
-fn every_store_is_planned_exactly_once_whatever_the_state() {
-    for shelf in shelves() {
-        for states in logins() {
-            let login = |store: Store| {
-                let at = Store::ALL.iter().position(|s| *s == store);
-                states[at.unwrap_or_default()]
-            };
-            let plan = Refresh::plan(&shelf, login);
-            let mut planned: Vec<Store> =
-                [plan.read, plan.unsure, plan.left_out].concat();
-            planned.sort_unstable();
-            assert_eq!(planned, Store::ALL, "{shelf:?} {states:?}");
-        }
-    }
+fn a_login_state_tells_the_refresh_whether_the_store_can_be_read() {
+    let told = LoginState::ALL.map(LoginState::login);
+    assert_eq!(
+        told,
+        [
+            Login::Unsure,
+            Login::Unsure,
+            Login::SignedIn,
+            Login::SignedOut,
+            Login::SignedOut,
+        ]
+    );
 }
 
 #[test]

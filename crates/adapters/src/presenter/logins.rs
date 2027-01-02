@@ -1,3 +1,4 @@
+use hondana_application::Login;
 use hondana_domain::Store;
 
 use crate::login_news::{LoginNews, LoginReport};
@@ -28,6 +29,14 @@ impl LoginState {
             LoginNews::LibraryShown | LoginNews::ListRead => Self::SignedIn,
             LoginNews::LoginPageShown => Self::SignedOut,
             LoginNews::Refused => Self::Refused,
+        }
+    }
+
+    pub fn login(self) -> Login {
+        match self {
+            Self::SignedIn => Login::SignedIn,
+            Self::Checking | Self::Unknown => Login::Unsure,
+            Self::SignedOut | Self::Refused => Login::SignedOut,
         }
     }
 

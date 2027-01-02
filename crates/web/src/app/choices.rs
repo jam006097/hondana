@@ -2,7 +2,7 @@ use hondana_adapters::presenter::{
     ArrivalsModel, BookCardModel, ShelfItemModel, arrivals, choices_text,
     recent_row, remembered_choices, shelf_item_model,
 };
-use hondana_application::{view_groups_by_hand, view_shelf};
+use hondana_application::{view_groups_with_hand, view_shelf};
 use hondana_domain::{
     Grouping, ShelfGroup, SortKey, Store, ViewQuery, with_missing_volumes,
 };
@@ -63,8 +63,7 @@ impl Choices {
         let query = self.query();
         let grouping = self.grouping.get();
         app.repo.with_value(|r| {
-            view_groups_by_hand(r, &query, grouping, r.hand())
-                .unwrap_or_default()
+            view_groups_with_hand(r, &query, grouping).unwrap_or_default()
         })
     }
 

@@ -1,6 +1,6 @@
+use hondana_application::RefreshReport;
 use hondana_domain::{Store, StoreChange};
 
-use super::logins::LoginState;
 use super::wording::StoreWindow;
 
 pub fn import_message(
@@ -180,45 +180,10 @@ pub struct Refresh;
 const NO_CHANGE: &str = "増減なし";
 const NOT_REFRESHED: &str = "一覧を更新できませんでした";
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RefreshPlan {
-    pub read: Vec<Store>,
-    pub unsure: Vec<Store>,
-    pub left_out: Vec<Store>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RefreshReport {
-    pub changes: Vec<(Store, StoreChange)>,
-    pub kept: Vec<Store>,
-    pub unsure: Vec<Store>,
-    pub failed: Vec<(Store, String)>,
-}
-
 impl Refresh {
     pub const BUTTON: &'static str = "一覧を更新";
     pub const DONE: &'static str = "一覧を更新しました";
     pub const STOPPED: &'static str = "で止まりました";
-
-    pub fn plan(
-        on_shelf: &[Store],
-        login: impl Fn(Store) -> LoginState,
-    ) -> RefreshPlan {
-        let mut plan = RefreshPlan::default();
-        for store in Store::ALL {
-            let planned = match (on_shelf.contains(&store), login(store)) {
-                (true, _) | (false, LoginState::SignedIn) => &mut plan.read,
-                (false, LoginState::Checking | LoginState::Unknown) => {
-                    &mut plan.unsure
-                }
-                (false, LoginState::SignedOut | LoginState::Refused) => {
-                    &mut plan.left_out
-                }
-            };
-            planned.push(store);
-        }
-        plan
-    }
 
     pub fn change_words(store: Store, change: StoreChange) -> String {
         let told = change_text(change);

@@ -1,11 +1,10 @@
 use hondana_adapters::presenter::{
     HelpTopic, Notice, PERSIST_LABEL, Words, clear_button_label,
 };
-use hondana_application::{RepositoryError, clear_library};
+use hondana_application::{RepositoryError, clear_shelf};
 use leptos::prelude::*;
 use web_sys::HtmlInputElement;
 
-use super::hand::forget_all;
 use super::help::Help;
 use super::state::AppState;
 use super::updates::VersionRow;
@@ -54,10 +53,7 @@ fn clear_when_armed(shelf: AppState, armed: RwSignal<bool>) {
     }
     armed.set(false);
     shelf.note_cleared();
-    let result = shelf.repo.try_update_value(|r| {
-        clear_library(r)?;
-        r.change_hand(forget_all)
-    });
+    let result = shelf.repo.try_update_value(clear_shelf);
     let notice = outcome(result, Words::CLEARED, Words::CLEAR_FAILED);
     shelf.notice.set(notice);
     shelf.refresh();
@@ -111,7 +107,7 @@ fn SavingSwitch(shelf: AppState) -> impl IntoView {
 #[component]
 fn ResetHand(shelf: AppState) -> impl IntoView {
     let reset = move |_| {
-        shelf.change_hand(|hand, _| forget_all(hand), Words::HAND_UNDONE);
+        shelf.forget_hand(Words::HAND_UNDONE);
     };
     move || {
         shelf.has_hand_changes().then(|| {

@@ -43,5 +43,6 @@
 | [0039](0039-ci-on-github.md) | GitHub でプッシュと PR ごとに全部の検査を回す（公開は自動にしない） |
 | [0040](0040-find-and-gather.md) | 探し方を広げ、1冊ずつの本から新しいシリーズを作り、抜けのあるシリーズだけを出す |
 | [0041](0041-calmer-screen-and-paper-look.md) | 画面を本が主役の並びに整え、紙の本棚のような見た目にする |
+| [0042](0042-refresh-and-hand-in-application.md) | 「一覧を更新」の進め方と、手直しの保存を application に置く |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

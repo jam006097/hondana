@@ -3,7 +3,7 @@ use hondana_adapters::{
     InMemoryRepository, PERSIST_OFF, PERSIST_ON, hand_from_json, hand_to_json,
     library_from_json, library_to_json, persists_by_choice,
 };
-use hondana_application::{LibraryRepository, RepositoryError};
+use hondana_application::{HandRepository, LibraryRepository, RepositoryError};
 use hondana_domain::{HandGrouping, Library};
 use web_sys::Storage;
 
@@ -116,21 +116,6 @@ impl BrowserRepository {
         Ok(())
     }
 
-    pub fn hand(&self) -> &HandGrouping {
-        &self.hand
-    }
-
-    pub fn change_hand(
-        &mut self,
-        change: impl FnOnce(&mut HandGrouping),
-    ) -> Result<(), RepositoryError> {
-        change(&mut self.hand);
-        if self.persist {
-            keep_hand(&self.hand)?;
-        }
-        Ok(())
-    }
-
     pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
         if on {
             self.keep_on_device()?;
@@ -157,6 +142,23 @@ impl LibraryRepository for BrowserRepository {
         self.memory.save(library)?;
         if self.persist {
             write(LIBRARY_KEY, &library_to_json(library))?;
+        }
+        Ok(())
+    }
+}
+
+impl HandRepository for BrowserRepository {
+    fn load_hand(&self) -> Result<HandGrouping, RepositoryError> {
+        Ok(self.hand.clone())
+    }
+
+    fn save_hand(
+        &mut self,
+        hand: &HandGrouping,
+    ) -> Result<(), RepositoryError> {
+        self.hand = hand.clone();
+        if self.persist {
+            keep_hand(&self.hand)?;
         }
         Ok(())
     }

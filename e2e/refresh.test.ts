@@ -10,7 +10,7 @@ import {
 } from './books.ts';
 import type { Handler } from './fake-window.ts';
 import type { App } from './harness.ts';
-import { openApp, refusing, reopened } from './harness.ts';
+import { openApp, PERSIST_KEY, refusing, reopened } from './harness.ts';
 
 const ONE_DAY_MS = 86_400_000;
 const REFRESH = 'button.refresh-list';
@@ -265,4 +265,32 @@ test('a store that fails does not stop the others', async () => {
   const told =
     /楽天Kobo 増減なし.*Kindleは読めませんでした（ログインしてください）/;
   assert.match(app.text('.notice'), told);
+});
+
+test('emptying the shelf during a refresh puts nothing back', async () => {
+  const answer = Promise.withResolvers<string>();
+  const app = await twoStoreShelf(() => answer.promise);
+  await app.click(REFRESH);
+  await app.click('button.danger');
+  await app.click('button.danger');
+  const cleared = app.text('.notice');
+  answer.resolve(KINDLE_WITH_NEWS);
+  await app.settle();
+  assert.equal(app.titles().length, 0);
+  assert.equal(app.callsOf('collect_from_store').length, 1);
+  assert.doesNotMatch(app.saved() ?? '', /B00000000/);
+  assert.equal(app.text('.notice'), cleared);
+  const read = 'button.store-collect[data-store="kindle"]';
+  assert.ok(!app.is(read, '[disabled]'));
+});
+
+test('with saving off a refresh lasts only while open', async () => {
+  const app = await twoStoreShelf((store) =>
+    store === 'kindle' ? KINDLE_WITH_NEWS : ONE_KOBO_BOOK,
+  );
+  await app.check('input.persist', false);
+  await app.refreshList();
+  assert.equal(app.titles().length, 3);
+  assert.equal(app.saved(), null);
+  assert.equal(app.saved(PERSIST_KEY), '0');
 });
