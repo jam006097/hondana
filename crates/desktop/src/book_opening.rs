@@ -29,7 +29,7 @@ pub async fn open_kindle_book(
         login::follow,
     )?;
     show_kindle_book(&window, link.as_str())?;
-    let reply = watch_kindle_book(&window, link.as_str()).await;
+    let reply = watch_kindle_book(&window).await;
     if reply.is_err() {
         login::tell_outcome(&window, Store::Kindle, &reply);
     }
@@ -49,11 +49,8 @@ fn show_kindle_book(
     bring_forward(window)
 }
 
-async fn watch_kindle_book(
-    window: &WebviewWindow,
-    link: &str,
-) -> Result<(), CollectError> {
-    let mut opening = KindleOpening::new(link);
+async fn watch_kindle_book(window: &WebviewWindow) -> Result<(), CollectError> {
+    let mut opening = KindleOpening::new();
     loop {
         tokio::time::sleep(READER_POLL).await;
         if !is_open(window) {

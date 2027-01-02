@@ -247,7 +247,7 @@ mod kindle_opening {
     const SIGN_IN: &str = "https://www.amazon.co.jp/ap/signin?openid=x";
 
     fn watch_of(pages: &[&str]) -> Vec<Step<()>> {
-        let mut watch = KindleOpening::new(BOOK);
+        let mut watch = KindleOpening::new();
         pages.iter().map(|page| watch.observe(page)).collect()
     }
 
@@ -272,9 +272,23 @@ mod kindle_opening {
     }
 
     #[test]
-    fn another_book_in_the_reader_is_not_this_book() {
-        let other = vec![OTHER; KindleOpening::LOOKS_AT_BOOK];
-        assert_eq!(last_of(&other), Step::KeepWaiting);
+    fn a_reader_that_moves_elsewhere_still_counts_as_opened() {
+        let moved = vec![OTHER; KindleOpening::LOOKS_AT_BOOK];
+        assert_eq!(last_of(&moved), Step::Proceed(()));
+        let library = "https://read.amazon.co.jp/kindle-library";
+        let wandering: Vec<&str> = [BOOK, OTHER, library]
+            .into_iter()
+            .cycle()
+            .take(KindleOpening::LOOKS_AT_BOOK)
+            .collect();
+        assert_eq!(last_of(&wandering), Step::Proceed(()));
+    }
+
+    #[test]
+    fn a_login_page_that_passes_by_does_not_stop_the_book() {
+        let mut pages = vec![SIGN_IN];
+        pages.extend([BOOK; KindleOpening::LOOKS_AT_BOOK]);
+        assert_eq!(last_of(&pages), Step::Proceed(()));
     }
 
     #[test]
@@ -282,16 +296,6 @@ mod kindle_opening {
         let loading = vec!["about:blank"; KindleOpening::MOST_LOOKS];
         assert_eq!(last_of(&loading), Step::Stop(CollectError::PAGE_TOO_SLOW));
         assert_eq!(last_of(&loading[1..]), Step::KeepWaiting);
-    }
-
-    #[test]
-    fn a_manga_link_is_found_by_its_book() {
-        let manga = "https://read.amazon.co.jp/manga/B000000003";
-        let mut watch = KindleOpening::new(manga);
-        let pages = ["https://read.amazon.co.jp/manga/B000000003?ref=x";
-            KindleOpening::LOOKS_AT_BOOK];
-        let last = pages.iter().map(|page| watch.observe(page)).last();
-        assert_eq!(last, Some(Step::Proceed(())));
     }
 }
 

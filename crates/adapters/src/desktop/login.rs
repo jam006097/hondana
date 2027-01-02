@@ -101,24 +101,11 @@ fn looks_needed(news: LoginNews) -> u32 {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KindleOpening {
-    book: String,
-    at_book: usize,
+    at_reader: usize,
     at_login: usize,
     looks: usize,
-}
-
-fn kindle_book_of(link: &str) -> String {
-    let by_query = link.split_once("asin=").map(|(_, rest)| rest);
-    let by_path = link.rsplit('/').next();
-    by_query
-        .or(by_path)
-        .unwrap_or_default()
-        .split(['&', '?', '#'])
-        .next()
-        .unwrap_or_default()
-        .to_owned()
 }
 
 impl KindleOpening {
@@ -126,18 +113,13 @@ impl KindleOpening {
     pub const LOOKS_AT_LOGIN: usize = 2;
     pub const MOST_LOOKS: usize = 100;
 
-    pub fn new(link: &str) -> Self {
-        Self {
-            book: kindle_book_of(link),
-            at_book: 0,
-            at_login: 0,
-            looks: 0,
-        }
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub fn observe(&mut self, url: &str) -> Step<()> {
         self.count(url);
-        if self.at_book >= Self::LOOKS_AT_BOOK {
+        if self.at_reader >= Self::LOOKS_AT_BOOK {
             Step::Proceed(())
         } else if self.at_login >= Self::LOOKS_AT_LOGIN {
             Step::Stop(CollectError::LoginNeededToRead(Store::Kindle))
@@ -150,11 +132,10 @@ impl KindleOpening {
 
     fn count(&mut self, url: &str) {
         let seen = LoginReport::from_page(Store::Kindle, url).map(|r| r.news);
-        let this_book = !self.book.is_empty() && url.contains(&self.book);
-        let reading = seen == Some(LoginNews::LibraryShown) && this_book;
         let login = seen == Some(LoginNews::LoginPageShown);
-        self.at_book = if reading {
-            self.at_book.saturating_add(1)
+        let shown = !login && !url.is_empty() && !never_opened(Some(url));
+        self.at_reader = if shown {
+            self.at_reader.saturating_add(1)
         } else {
             0
         };
