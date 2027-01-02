@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { Layers } from './layer-rules.ts';
-import { CRATES, FOLDERS, MODULES } from './layer-rules.ts';
+import { CRATES, FOLDERS, MODULES, WEB_MAY_USE } from './layer-rules.ts';
 
 const LIST = ['ls-files', '-co', '--exclude-standard', '--'];
 const TEST_ONLY = 'dev-dependencies';
@@ -11,6 +11,8 @@ const OWN_CRATE = /hondana-(\w+)|\bpath\s*=\s*["'][^"']*?([\w-]+)\/?["']/g;
 const IMPORT = /(?:from|import|require)\s*\(?\s*['"`](\.[^'"`]+)/g;
 const RUST_PATH =
   /\b(crate|(?:self::)?super(?:::super)*|self)::(\{[^;]*?\}(?=;)|\w+)/g;
+const FROM_APPLICATION =
+  /\bhondana_application\b(?:::(\{[^;]*?\}(?=;)|\w+|\*))?/g;
 const HIDDEN_PATH = /\b(crate|super|self) as\b|#\[path|\binclude!/;
 const problems: string[] = [];
 
@@ -152,8 +154,29 @@ function checkModules(): void {
   }
 }
 
+function webUsesOf(module: string, source: string): string[] {
+  const allowed = WEB_MAY_USE[module] ?? WEB_MAY_USE['*'] ?? [];
+  return [...source.matchAll(FROM_APPLICATION)].flatMap(([, group]) => {
+    const names = group === undefined ? ['*'] : firstNames(group);
+    return names.filter((name) => !allowed.includes(name));
+  });
+}
+
+function checkWebUses(): void {
+  const root = 'crates/web/src/';
+  for (const file of filesIn(`${root}*.rs`)) {
+    const module = file.slice(root.length).replace(/\.rs$/, '');
+    for (const name of webUsesOf(module, read(file))) {
+      problems.push(
+        `${file}: web から application の ${name} は使えません（使えるのは scripts/layer-rules.ts の WEB_MAY_USE のユースケースだけ）`,
+      );
+    }
+  }
+}
+
 checkCrates();
 checkFolders();
+checkWebUses();
 checkModules();
 checkNoCircle(CRATES, 'crates');
 checkNoCircle(FOLDERS, 'folders');
