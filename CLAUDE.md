@@ -54,9 +54,10 @@
 - テスト用の本のデータは `crates/testkit` のビルダーで作る。testkit は `[dev-dependencies]` だけ（検出）。書名・著者名は架空のもの（実在の本の名前も使わない）。
 
 ## セキュリティの更新（ADR-0009）
-- Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する（無料枠を守るため、Actions で全テストは回さない）。
+- Dependabot が毎週月曜に更新のプルリクエストを作る。GitHub Actions の `security-audit` が週1回と `Cargo.lock` の変更時に脆弱性を照合する。
+- GitHub Actions の `ci` が、どのブランチのプッシュでも PR でも `scripts/verify.sh` の中身を全部回し、macOS で署名なしの app と dmg を作って確かめる（ADR-0039。公開リポジトリの標準ランナーは無料）。本物のストアでの確認は対象外で、Mac で行う。公開は自動にしない。
 - Dependabot のプルリクエストを取り込む時は、ブランチを取ってきて `bash scripts/verify.sh` が「すべて緑」になってからマージする。赤なら直すか、理由を書いて閉じる。
-- ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない（検出）。
+- ワークフローは権限を読むだけにし、`timeout-minutes` を付け、秘密情報を使わない。外部の部品はコミットの値で固定し、`pull_request_target`・`workflow_run` を使わず、checkout は `persist-credentials: false`（検出）。
 - デスクトップ版は起動時に `https://hondana-efk.pages.dev/desktop/latest.json` を確かめ、押した時だけ更新する。新しい版を出す時は、`tauri.conf.json` の version を上げてコミットし、Mac で `scripts/release-desktop.sh` → `scripts/deploy-updates.sh`。
 - 更新の署名の秘密鍵は Ki の Mac の `~/.tauri/hondana-updater.key` だけ。リポジトリ・共有フォルダ・会話に出さない（検出）。公開鍵は `crates/desktop/updater.pub`。
 

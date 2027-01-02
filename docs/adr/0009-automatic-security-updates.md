@@ -1,6 +1,6 @@
 # ADR-0009 セキュリティの更新は Dependabot と週1回の cargo-audit で自動で届け、デスクトップ版は署名つきの自動更新にする
 
-- 状態: 採用（2026-12-31）
+- 状態: 採用（2026-12-31）。「Actions で全テストを回さない」は ADR-0039（2027-01-02）で置き換え
 - 背景: Ki が「セキュリティの更新が自動で入る仕組み」を求めた。同じ GitHub アカウントの別リポジトリで Actions の無料枠が上限に来たことがあるため、無料枠をほとんど使わない形にする。
 - 決定:
   - `.github/dependabot.yml`: Rust（`Cargo.lock`）、画面テストの npm（`e2e/`）、GitHub Actions の更新を毎週月曜 6:00（日本時間）に確かめ、まとめたプルリクエストを作る。脆弱性の修正（セキュリティ更新）は Rust の分を1つにまとめる。Dependabot の実行は GitHub の Actions の無料枠を使わない（[GitHub のドキュメント](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-on-actions)）。
