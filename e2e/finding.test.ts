@@ -38,7 +38,7 @@ test('a search in hiragana finds a title in katakana', async () => {
 
 test('series with missing volumes can be shown alone', async () => {
   const app = await shelf();
-  assert.equal(app.text(GAPS), '抜けている巻があるシリーズ（1）');
+  assert.equal(app.text(GAPS), '抜けのあるシリーズ（1）');
   assert.equal(app.attribute(GAPS, 'aria-pressed'), 'false');
   await app.click(GAPS);
   assert.deepEqual(app.texts('.shelf-panel .bundle .bundle-name'), [

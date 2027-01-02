@@ -299,7 +299,7 @@ fn pick_actions(pick: ShelfPick) -> impl IntoView {
     view! {
         <div class="hand-actions">
             <input
-                class="series-name"
+                class="new-series-name"
                 type="text"
                 aria-label=Words::SERIES_NAME
                 placeholder=Words::SERIES_NAME

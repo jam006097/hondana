@@ -143,10 +143,10 @@ test('the store filter shows how many books each store has', async () => {
 
 test('the shelf starts sorted by recently opened books', async () => {
   const app = await openApp();
-  assert.equal(app.value('select.sort'), 'recent');
   const last = kindleBook(2, 'んー最後の名前の本');
   const first = kindleBook(1, 'あー最初の名前の本');
   await app.collect('kindle', recentListOf('kindle', [last, first]));
+  assert.equal(app.value('select.sort'), 'recent');
   assert.deepEqual(app.titles(), [last.title, first.title]);
   await app.choose('select.sort', 'title');
   assert.deepEqual(app.titles(), [first.title, last.title]);

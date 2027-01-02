@@ -52,6 +52,7 @@ test('with saving off the choices are not kept', async () => {
   await app.choose(GROUPING, 'none');
   assert.equal(app.saved(VIEW_KEY), null);
   const again = await reopened(app);
+  await again.collect('kindle', SERIES);
   assert.equal(again.value(GROUPING), 'series');
 });
 

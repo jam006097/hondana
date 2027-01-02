@@ -170,8 +170,8 @@ async function pickOnShelf(app: App, ...labels: string[]): Promise<void> {
 test('single books can be put together as a new series', async () => {
   const app = await picking(singles);
   await pickOnShelf(app, '架空の朝', '架空の夜');
-  assert.equal(app.value('.shelf-hand input.series-name'), '架空の朝');
-  await app.input('.shelf-hand input.series-name', '架空の短編');
+  assert.equal(app.value('.shelf-hand input.new-series-name'), '架空の朝');
+  await app.input('.shelf-hand input.new-series-name', '架空の短編');
   await app.click('.shelf-hand button.make-series');
   assert.deepEqual(bundleNames(app), ['架空の短編']);
   assert.deepEqual(app.titles(), ['架空の昼']);
@@ -181,7 +181,7 @@ test('single books can be put together as a new series', async () => {
 test('a series and a book are put together under its name', async () => {
   const app = await picking(listOf('kindle', [trip(1), trip(2), aside]));
   await pickOnShelf(app, '架空の旅（2冊）', '架空の外伝');
-  assert.equal(app.value('.shelf-hand input.series-name'), '架空の旅');
+  assert.equal(app.value('.shelf-hand input.new-series-name'), '架空の旅');
   await app.click('.shelf-hand button.make-series');
   assert.equal(app.all('.shelf-panel .bundle').length, 1);
   assert.deepEqual(app.titles(), []);
@@ -193,7 +193,7 @@ test('making a series needs two picks and a name', async () => {
   await app.click('.shelf-hand button.make-series');
   assert.equal(app.text('.notice'), '2つ以上選んでください');
   await pickOnShelf(app, '架空の夜');
-  await app.input('.shelf-hand input.series-name', '  ');
+  await app.input('.shelf-hand input.new-series-name', '  ');
   await app.click('.shelf-hand button.make-series');
   assert.equal(app.text('.notice'), 'シリーズの名前を入れてください');
   assert.deepEqual(bundleNames(app), []);

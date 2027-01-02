@@ -7,6 +7,7 @@ const helpFor = (topic: string) => `.help-button[data-help="${topic}"]`;
 
 test('the controls are named for screen readers', async () => {
   const app = await openApp();
+  await app.collect('kindle', ONE_KINDLE_BOOK);
   const names = {
     'input[type=search]': '書名・著者で探す',
     'select.sort': '並べ替え',
@@ -20,6 +21,7 @@ test('the controls are named for screen readers', async () => {
 
 test('question marks open one short answer at a time', async () => {
   const app = await openApp();
+  await app.collect('kindle', ONE_KINDLE_BOOK);
   const names = app.attributes('.help-button', 'aria-label');
   assert.ok(names.length >= 6);
   assert.ok(names.every((name) => /^「.+」の説明$/.test(name ?? '')));

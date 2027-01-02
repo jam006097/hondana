@@ -109,8 +109,7 @@ impl Words {
         "まとめ方を直しました。シリーズの「元に戻す」で戻せます";
     pub const HAND_UNDONE: &'static str = "まとめ方を元に戻しました";
     pub const PICK_FIRST: &'static str = "先に本を選んでください";
-    pub const EDIT_SHELF_GROUPING: &'static str =
-        "本を選んでシリーズにまとめる";
+    pub const EDIT_SHELF_GROUPING: &'static str = "シリーズを作る";
     pub const MAKE_SERIES: &'static str = "選んだ本を1つのシリーズにまとめる";
     pub const SERIES_NAME: &'static str = "シリーズの名前";
     pub const PICK_TWO: &'static str = "2つ以上選んでください";

@@ -86,6 +86,20 @@ impl OpenedSeries {
     }
 }
 
+fn series_actions(
+    series: BundleModel,
+    shelf: AppState,
+    place: HandPlace,
+) -> impl IntoView {
+    let next = series.next.clone().map(|next| next_read(shelf, *next));
+    view! {
+        <div class="series-actions">
+            {next}
+            <HandEditor place=place series=series />
+        </div>
+    }
+}
+
 #[component]
 pub(super) fn SeriesView(
     series: BundleModel,
@@ -93,9 +107,8 @@ pub(super) fn SeriesView(
     opened: OpenedSeries,
     items: Memo<Vec<ShelfItemModel>>,
 ) -> impl IntoView {
-    let place = opened.hand_place(shelf, items);
-    let editor = view! { <HandEditor place=place series=series.clone() /> };
-    let next = series.next.map(|next| next_read(shelf, *next));
+    let actions =
+        series_actions(series.clone(), shelf, opened.hand_place(shelf, items));
     let cards = series
         .cards
         .into_iter()
@@ -111,9 +124,8 @@ pub(super) fn SeriesView(
             </h3>
             <p class="series-summary muted">{series.summary}</p>
             <p class="links series-stores">{store_counts(series.stores)}</p>
-            {next}
-            {editor}
             {series.missing.map(|text| view! { <p class="missing">{text}</p> })}
+            {actions}
             <ul class="shelf">{cards}</ul>
         </div>
     }

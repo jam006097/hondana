@@ -375,5 +375,5 @@ pub fn store_filters(library: &Library) -> Vec<StoreFilterModel> {
 #[must_use]
 pub fn gaps_toggle_label(series_with_gaps: usize) -> Option<String> {
     (series_with_gaps > 0)
-        .then(|| format!("抜けている巻があるシリーズ（{series_with_gaps}）"))
+        .then(|| format!("抜けのあるシリーズ（{series_with_gaps}）"))
 }

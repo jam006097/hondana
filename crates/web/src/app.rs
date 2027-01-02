@@ -44,8 +44,13 @@ pub fn App() -> impl IntoView {
         <SiteHeader shelf=shelf />
         <main>
             <UpdateBanner shelf=shelf />
-            <ImportPanel shelf=shelf />
+            <Show when=move || !shelf.has_books()>
+                <ImportPanel shelf=shelf />
+            </Show>
             <ShelfPanel shelf=shelf />
+            <Show when=move || shelf.has_books()>
+                <ImportPanel shelf=shelf />
+            </Show>
             <SettingsPanel shelf=shelf />
         </main>
         <Toasts shelf=shelf />

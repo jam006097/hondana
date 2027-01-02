@@ -126,7 +126,7 @@ fn the_gaps_button_counts_the_series_with_missing_volumes() {
     assert_eq!(gaps_toggle_label(0), None);
     assert_eq!(
         gaps_toggle_label(3).as_deref(),
-        Some("抜けている巻があるシリーズ（3）")
+        Some("抜けのあるシリーズ（3）")
     );
 }
 
