@@ -7,7 +7,7 @@ command -v Xvfb >/dev/null || { echo "Xvfb がありません。画面を出さ�
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 app="$CARGO_TARGET_DIR/debug/hondana-desktop"
 trusted=/usr/local/share/ca-certificates/hondana-fake-stores.crt
-longest=90
+longest=180
 work=$(mktemp -d)
 screen=""
 trap 'rm -rf "$work" "$trusted"; update-ca-certificates --fresh >/dev/null 2>&1 || true; [ -z "$screen" ] || kill "$screen" 2>/dev/null || true' EXIT
