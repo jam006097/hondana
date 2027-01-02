@@ -539,3 +539,16 @@ fn only_series_offer_a_next_volume() {
     let unopened = items_by(&none_opened, hondana_domain::Grouping::Series);
     assert_eq!(bundle_in(&unopened).next, None);
 }
+
+#[test]
+fn a_chosen_store_whose_chip_is_gone_falls_back_to_all_stores() {
+    use hondana_adapters::presenter::{store_choice_in, store_filters};
+    let library = shelf([kindle("B1", "本")]).unwrap();
+    let chips = store_filters(&library);
+    assert_eq!(store_choice_in(Some(Store::Kobo), &chips), None);
+    assert_eq!(
+        store_choice_in(Some(Store::Kindle), &chips),
+        Some(Store::Kindle)
+    );
+    assert_eq!(store_choice_in(None, &chips), None);
+}

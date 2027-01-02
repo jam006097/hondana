@@ -20,7 +20,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
     let items = choices.items(shelf);
     let opened = OpenedSeries::new();
     let bundle = opened.among(items);
-    listen_for_keys(opened);
+    keep_view_in_step(shelf, choices, opened);
     let inside = move || bundle.with(Option::is_some);
     let series = move |series| {
         view! { <SeriesView series=series shelf=shelf opened=opened /> }
@@ -38,6 +38,16 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
             {move || bundle.get().map(series)}
         </section>
     }
+}
+
+fn keep_view_in_step(shelf: AppState, choices: Choices, opened: OpenedSeries) {
+    listen_for_keys(opened);
+    choices.keep_store_in_sight(shelf);
+    Effect::new(move || {
+        if !shelf.has_books() {
+            opened.forget();
+        }
+    });
 }
 
 #[component]

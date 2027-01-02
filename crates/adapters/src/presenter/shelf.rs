@@ -369,3 +369,11 @@ pub fn store_filters(library: &Library) -> Vec<StoreFilterModel> {
         });
     std::iter::once(all).chain(per_store).collect()
 }
+
+#[must_use]
+pub fn store_choice_in(
+    chosen: Option<Store>,
+    filters: &[StoreFilterModel],
+) -> Option<Store> {
+    chosen.filter(|store| filters.iter().any(|f| f.store == Some(*store)))
+}

@@ -25,7 +25,7 @@ pub use shelf::{
     RECENT_ROW_LIMIT, ShelfItemModel, StoreCountModel, StoreFilterModel,
     arrivals, card_model, counts_text, find_bundle, missing_volumes_text,
     recent_row, samples_toggle_label, shelf_item_model, shown_books,
-    store_filters,
+    store_choice_in, store_filters,
 };
 pub use updates::{UpdateState, version_label};
 pub use wording::{
