@@ -6,9 +6,10 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
 import type { Reply, SignedIn } from './store-replies.ts';
-import { STORE_HOSTS, storeReply } from './store-replies.ts';
+import { STORE_HOSTS, storeReply, switchedTo } from './store-replies.ts';
 
-const [, , folder = '', state = ''] = process.argv;
+const [, , folder = '', startedAs = ''] = process.argv;
+let state = startedAs as SignedIn;
 
 const KEEP_FOR_AN_HOUR = 'private, max-age=3600';
 
@@ -34,7 +35,8 @@ async function answer(
   const { method = '', headers, url: place = '/' } = request;
   const url = new URL(place, `https://${headers.host ?? ''}`);
   const ask = { method, url, body: await text(request) };
-  const reply = storeReply(state as SignedIn, ask);
+  state = switchedTo(ask) ?? state;
+  const reply = storeReply(state, ask);
   const known = reply ? 'known' : 'unknown';
   console.log(`${known} ${method} ${url.host}${url.pathname}`);
   if (reply) {

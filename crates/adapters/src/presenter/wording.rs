@@ -6,6 +6,8 @@ pub const APP_NAME: &str = "電子書籍まとめ本棚";
 pub struct StoreWindow;
 
 impl StoreWindow {
+    pub const WINDOW_CLOSED: &str = "ログインの窓が閉じられました";
+
     pub fn login_label(store: Store, signed_in: bool) -> String {
         if signed_in {
             String::from("公式ページを開く")
@@ -40,7 +42,7 @@ impl StoreWindow {
 
     pub fn login_to_read_notice(store: Store) -> String {
         format!(
-            "開いた窓で{}にログインしてから、もう一度本を押してください",
+            "開いた窓で{}にログインしてください。ログインが済むと、この本が開きます",
             store.label()
         )
     }

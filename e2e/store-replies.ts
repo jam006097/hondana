@@ -153,6 +153,28 @@ function hontoReader({ body }: Ask): Reply | null {
   return right ? { json: { url: READERS.honto } } : null;
 }
 
+const SWITCH = '/hondana-fake/sign-';
+const AFTER_SIGN_IN: Record<string, string> = {
+  [KINDLE]: READERS.kindle,
+  'books.rakuten.co.jp': `https://${KOBO}`,
+  [HONTO]: `https://${HONTO}/my/shelf.html`,
+};
+
+export function switchedTo({ url }: Ask): SignedIn | null {
+  if (!(url.host in AFTER_SIGN_IN) || !url.pathname.startsWith(SWITCH)) {
+    return null;
+  }
+  const asked = url.pathname.slice(SWITCH.length);
+  return asked === 'in' || asked === 'out' ? asked : null;
+}
+
+function switched(ask: Ask): Reply | null {
+  const to = AFTER_SIGN_IN[ask.url.host];
+  const state = switchedTo(ask);
+  if (!state || !to) return null;
+  return state === 'in' ? { to } : { html: 'ログアウトしました' };
+}
+
 const EVERYONE: Routes = {
   [`GET ${UPDATES}`]: always(noUpdate),
   [`GET ${KINDLE}/landing`]: always(login),
@@ -175,14 +197,20 @@ const MEMBERS: Routes = {
 };
 
 const STRANGERS: Routes = {
+  [`GET ${KINDLE}/`]: always({ to: '/landing' }),
   [`GET ${KINDLE}/kindle-library`]: always({ to: '/landing' }),
   [`GET ${KINDLE}/kindle-library/search`]: always({ to: '/landing' }),
   [`GET ${KOBO}`]: always({ to: `https://${KOBO_LOGIN}` }),
   [`GET ${KOBO}web-api`]: always({ json: { result: { resultStatus: '01' } } }),
+  [`POST ${KOBO}web-api/webreaderAuthLink`]: always({
+    json: { result: { resultStatus: '01' } },
+  }),
   [`GET ${HONTO}/my/shelf.html`]: always({ to: '/reg/login.html' }),
+  [`POST ${HONTO}/view_interface.php`]: always({ to: '/reg/login.html' }),
 };
 
 export function storeReply(state: SignedIn, ask: Ask): Reply | null {
+  if (switchedTo(ask)) return switched(ask);
   const routes = { ...EVERYONE, ...(state === 'in' ? MEMBERS : STRANGERS) };
   const { host, pathname } = ask.url;
   return routes[`${ask.method} ${host}${pathname}`]?.(ask) ?? null;

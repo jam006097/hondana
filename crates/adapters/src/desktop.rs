@@ -11,7 +11,7 @@ mod wait;
 
 pub use crate::login_news::{LOGIN_EVENT, LoginNews, LoginReport};
 pub use crate::store_code::store_code;
-pub use login::{PageWatch, never_opened, store_of_window};
+pub use login::{KindleOpening, PageWatch, never_opened, store_of_window};
 
 pub use program::{
     PAGE_STATE_SCRIPT, PROBE_SCRIPT, READER_LOOK_SCRIPT, reader_program,
