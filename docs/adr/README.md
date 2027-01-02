@@ -42,5 +42,6 @@
 | [0038](0038-keep-books-on-doubtful-reads.md) | 疑わしい読み込みで本を消さない・壊れた保存を取っておく |
 | [0040](0040-find-and-gather.md) | 探し方を広げ、1冊ずつの本から新しいシリーズを作り、抜けのあるシリーズだけを出す |
 | [0041](0041-calmer-screen-and-paper-look.md) | 画面を本が主役の並びに整え、紙の本棚のような見た目にする |
+| [0042](0042-refresh-and-hand-in-application.md) | 「一覧を更新」の進め方と、手直しの保存を application に置く |
 
 新しいADRは `.claude/skills/adr` の手順で足す。
