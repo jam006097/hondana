@@ -77,9 +77,13 @@ impl OpenedSeries {
         self.key.with_untracked(Option::is_some)
     }
 
-    pub(super) fn close(self) {
+    pub(super) fn forget(self) {
         self.editing.set(false);
         self.key.set(None);
+    }
+
+    pub(super) fn close(self) {
+        self.forget();
         after_render(move || {
             window().scroll_to_with_x_and_y(0.0, self.place.get_value());
         });

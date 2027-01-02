@@ -253,6 +253,19 @@ fn a_series_shows_how_many_books_each_store_has() {
 }
 
 #[test]
+fn a_chosen_store_whose_chip_is_gone_falls_back_to_all_stores() {
+    use hondana_adapters::presenter::{store_choice_in, store_filters};
+    let library = shelf([kindle("B1", "本")]).unwrap();
+    let chips = store_filters(&library);
+    assert_eq!(store_choice_in(Some(Store::Kobo), &chips), None);
+    assert_eq!(
+        store_choice_in(Some(Store::Kindle), &chips),
+        Some(Store::Kindle)
+    );
+    assert_eq!(store_choice_in(None, &chips), None);
+}
+
+#[test]
 fn store_filters_show_how_many_books_each_has() {
     use hondana_adapters::presenter::store_filters;
     let kindles = ["B1", "B2", "B3"].map(|id| kindle(id, id));
