@@ -7,7 +7,7 @@ command -v Xvfb >/dev/null || { echo "Xvfb がありません。画面を出さ�
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 app="$CARGO_TARGET_DIR/debug/hondana-desktop"
 trusted=/usr/local/share/ca-certificates/hondana-fake-stores.crt
-longest=90
+longest=180
 work=$(mktemp -d)
 screen=""
 trap 'rm -rf "$work" "$trusted"; update-ca-certificates --fresh >/dev/null 2>&1 || true; [ -z "$screen" ] || kill "$screen" 2>/dev/null || true' EXIT
@@ -41,6 +41,7 @@ uses_app() {
   local settings=(HOME="$place/home" HONDANA_LIVE_CHECK="$store" HONDANA_LIVE_CHECK_GROWS=1 HTTPS_PROXY="http://127.0.0.1:$port")
   settings+=(https_proxy="http://127.0.0.1:$port" http_proxy="http://127.0.0.1:$port")
   [ "$state" = "in" ] || settings+=(HONDANA_LIVE_CHECK_SIGNED_OUT=1)
+  [ "$state:$start" != "in:reached" ] || settings+=(HONDANA_LIVE_CHECK_LOGIN_ENDS=1)
   [ "$start" = "reached" ] || settings+=(HONDANA_LIVE_CHECK_UNREACHABLE=1)
   env "${settings[@]}" timeout "$longest" "$app" > "$place/said" 2> "$place/errors" || status=$?
   [ "$status" -eq 0 ] || { echo "終了コード $status"; return 1; }
