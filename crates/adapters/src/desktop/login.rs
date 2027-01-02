@@ -5,6 +5,7 @@ use super::{
     store_window_label,
 };
 use crate::login_news::{LoginNews, LoginReport};
+use crate::store_profile::profile;
 
 impl LoginReport {
     pub fn from_page(store: Store, url: &str) -> Option<Self> {
@@ -28,14 +29,11 @@ impl LoginReport {
     }
 }
 
-const KINDLE_READERS: [&str; 2] = [
-    "https://read.amazon.co.jp/?asin=",
-    "https://read.amazon.co.jp/manga/",
-];
-
 fn shows_library(store: Store, url: &str) -> bool {
-    let reading = store == Store::Kindle
-        && KINDLE_READERS.iter().any(|page| url.starts_with(page));
+    let reading = profile(store)
+        .reading_pages
+        .iter()
+        .any(|page| url.starts_with(page));
     reading || url.starts_with(library_page_url(store))
 }
 
@@ -46,14 +44,7 @@ pub fn never_opened(url: Option<&str>) -> bool {
 }
 
 fn login_pages(store: Store) -> &'static [&'static str] {
-    match store {
-        Store::Kindle => &[
-            "https://read.amazon.co.jp/landing",
-            "https://www.amazon.co.jp/ap/",
-        ],
-        Store::Kobo => &["https://login.account.rakuten.com/"],
-        Store::Honto => &["https://honto.jp/reg/login"],
-    }
+    profile(store).login_pages
 }
 
 pub fn store_of_window(label: &str) -> Option<Store> {

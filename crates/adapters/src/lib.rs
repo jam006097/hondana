@@ -6,6 +6,7 @@ pub mod presenter;
 mod reading_place;
 mod storage;
 mod store_code;
+mod store_profile;
 
 pub use hand_storage::{hand_from_json, hand_to_json};
 pub use import::{
@@ -14,4 +15,8 @@ pub use import::{
 pub use storage::{
     InMemoryRepository, PERSIST_OFF, PERSIST_ON, StorageError,
     library_from_json, library_to_json, persists_by_choice,
+};
+pub use store_profile::{
+    BookOpening, IdShape, ListShape, ReaderHost, ReadingPlace, StoreProfile,
+    profile,
 };

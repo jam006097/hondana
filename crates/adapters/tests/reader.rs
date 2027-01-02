@@ -294,3 +294,12 @@ mod kindle_opening {
         assert_eq!(last, Some(Step::Proceed(())));
     }
 }
+
+#[test]
+fn stores_that_open_books_through_their_shelf_keep_a_reader_waiting() {
+    use hondana_adapters::{BookOpening, profile};
+    for store in Store::ALL {
+        let through = profile(store).opening == BookOpening::ThroughShelf;
+        assert_eq!(WAITING_READERS.contains(&store), through, "{store:?}");
+    }
+}

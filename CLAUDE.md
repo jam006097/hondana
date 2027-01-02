@@ -87,6 +87,7 @@
 - `crates/testkit`: テスト専用の本のビルダー。
 - `crates/application`: ユースケースと保存先のトレイト。外に見せる操作は窓口 `Bookshelf` だけで、中の関数と保存先は非公開（ADR-0043）。
 - `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル。`presenter/` に本棚・選択肢・知らせ・「？」・文言を分ける）。
+- ストアごとの違いは層ごとに1つの表に置く（ADR-0045）: domain の `holding.rs`（名前と公式のホスト）、adapters の `store_profile.rs`（URL・窓・本の開き方など）、`presenter/wording.rs` の `store_words`（文言）、`desktop/program.rs` の `scripts`（ストアの窓の JS）。
 - `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・道具の列・選択肢・シリーズ・カード）に分ける。本棚は `hondana-storage` が作った `Bookshelf` を受け取って使う。`desktop_bridge.rs` が Tauri を呼ぶ。
 - `crates/storage`: 端末内保存（localStorage）。保存先の型は非公開で、`open_bookshelf()` だけを出す。
 - `crates/desktop`: Tauri の殻。コマンドは `build.rs` の AppManifest で宣言したものだけで、 `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。 `windows.rs`（窓の土台）→ `login.rs` → `store_pages.rs` → `shelf_reading.rs`（一覧を読む）・`book_opening.rs`（本を開く）の順に積む。`updates.rs` は更新、`checking.rs` は開発版だけの切り替え。

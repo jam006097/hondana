@@ -43,14 +43,15 @@ const DOMAIN: Layers = {
 };
 
 const ADAPTERS: Layers = {
-  store_code: [],
-  reading_place: [],
+  store_profile: [],
+  store_code: ['store_profile'],
+  reading_place: ['store_profile'],
   login_news: ['store_code'],
-  import: ['store_code', 'reading_place'],
+  import: ['store_profile', 'store_code', 'reading_place'],
   storage: ['store_code', 'reading_place', 'import'],
   hand_storage: ['store_code'],
-  presenter: ['store_code', 'login_news'],
-  desktop: ['store_code', 'login_news', 'import', 'presenter'],
+  presenter: ['store_profile', 'store_code', 'login_news'],
+  desktop: ['store_profile', 'store_code', 'login_news', 'import', 'presenter'],
 };
 
 const WINDOWS = ['windows', 'login'];

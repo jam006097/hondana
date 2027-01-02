@@ -3,6 +3,7 @@ use hondana_domain::Store;
 
 use crate::login_news::{LoginNews, LoginReport};
 use crate::presenter::StoreWindow;
+use crate::store_profile::{BookOpening, profile};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum LoginState {
@@ -109,7 +110,9 @@ pub fn opening_reply(store: Store, reply: Result<(), String>) -> OpeningReply {
     };
     if reason == StoreWindow::login_to_read_notice(store) {
         OpeningReply::LogInFirst(reason)
-    } else if store == Store::Kindle && reason != StoreWindow::WINDOW_CLOSED {
+    } else if profile(store).opening == BookOpening::Direct
+        && reason != StoreWindow::WINDOW_CLOSED
+    {
         OpeningReply::OpenElsewhere
     } else {
         OpeningReply::Refused(reason)

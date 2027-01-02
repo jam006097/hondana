@@ -9,7 +9,9 @@ use hondana_adapters::presenter::{
     UNREADABLE_SAVED_SHELF, UpdateState, Words, cleared_while_reading_notice,
     import_notice, kept_store_notice, opening_reply,
 };
-use hondana_adapters::{ImportError, ImportResult, parse_from_store};
+use hondana_adapters::{
+    BookOpening, ImportError, ImportResult, parse_from_store, profile,
+};
 use hondana_application::{
     Bookshelf, RefreshStep, RepositoryError, StoreRead, StoreReply,
 };
@@ -231,11 +233,11 @@ impl AppState {
         self.after_login.update_value(BookAfterLogin::forget);
         let book = book.clone();
         spawn_local(async move {
-            let reply = match book.store {
-                Store::Kindle => {
+            let reply = match profile(book.store).opening {
+                BookOpening::Direct => {
                     desktop_bridge::open_kindle_book(&book.href).await
                 }
-                Store::Kobo | Store::Honto => {
+                BookOpening::ThroughShelf => {
                     let code = store_code(book.store);
                     desktop_bridge::open_in_reader(code, &book.item_id).await
                 }
