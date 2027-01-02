@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { listOf } from './books.ts';
-import { openApp } from './harness.ts';
+import { openApp, PERSIST_KEY, VIEW_KEY } from './harness.ts';
 
 const MANY = 1500;
 const BUDGET_SHOW_MS = 6000;
@@ -24,8 +24,8 @@ async function millisecondsOf(work: () => Promise<void>): Promise<number> {
 }
 
 test('listing and searching 1500 books stays fast', async () => {
-  const app = await openApp();
-  await app.choose('select.grouping', 'none');
+  const storage = { [PERSIST_KEY]: '1', [VIEW_KEY]: 'none,recent' };
+  const app = await openApp({ storage });
   const show = await millisecondsOf(() => app.collect('kindle', MANY_BOOKS));
   assert.equal(app.all('.book').length, MANY);
   const search = await millisecondsOf(() =>
