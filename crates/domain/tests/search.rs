@@ -56,3 +56,34 @@ fn books_whose_titles_differ_only_in_kana_stay_apart() {
     let two = vec![kindle("B1", "タビ"), kobo("k1", "たび")];
     assert_eq!(found(two, ""), ["たび", "タビ"]);
 }
+
+#[test]
+fn half_width_katakana_finds_full_width_titles() {
+    assert_eq!(found(books(), "ｽｽﾞｷ"), ["ほしぞら日記"]);
+    assert_eq!(found(books(), "ﾀﾋﾞ"), ["タビの話"]);
+}
+
+#[test]
+fn upper_and_lower_case_letters_find_each_other() {
+    let latin = vec![kindle("B9", "Kasora Notes").authors(&["Ann"])];
+    assert_eq!(found(latin.clone(), "kasora"), ["Kasora Notes"]);
+    assert_eq!(found(latin, "ＫＡＳＯＲＡ"), ["Kasora Notes"]);
+}
+
+#[test]
+fn a_word_with_a_long_vowel_mark_matches_in_either_kana() {
+    let marked = vec![kindle("B8", "ラーメン日記").authors(&["佐藤"])];
+    assert_eq!(found(marked, "らーめん"), ["ラーメン日記"]);
+}
+
+#[test]
+fn half_width_sound_marks_join_the_kana_before_them() {
+    let marked = vec![
+        kindle("B7", "パンの本").authors(&["ヴァン"]),
+        kindle("B6", "ガイド").authors(&["佐藤"]),
+    ];
+    assert_eq!(found(marked.clone(), "ﾊﾟﾝ"), ["パンの本"]);
+    assert_eq!(found(marked.clone(), "ｳﾞｧﾝ"), ["パンの本"]);
+    assert_eq!(found(marked.clone(), "ｶﾞｲﾄﾞ"), ["ガイド"]);
+    assert_eq!(found(marked, "ﾞｶ"), Vec::<String>::new());
+}
