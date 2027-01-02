@@ -309,3 +309,13 @@ pub fn group_entries_by_hand(
         }
     }
 }
+
+pub fn with_missing_volumes(groups: Vec<ShelfGroup>) -> Vec<ShelfGroup> {
+    groups
+        .into_iter()
+        .filter(|group| match group {
+            ShelfGroup::Series(bundle) => !bundle.missing_volumes().is_empty(),
+            ShelfGroup::Author(_) | ShelfGroup::Single(_) => false,
+        })
+        .collect()
+}

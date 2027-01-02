@@ -1,18 +1,24 @@
 use hondana_adapters::presenter::{
-    GROUPING_CHOICES, HelpTopic, SORT_CHOICES, StoreFilterModel, Words,
-    grouping_from_value, grouping_value, samples_toggle_label, sort_from_value,
-    sort_value, store_filters,
+    GROUPING_CHOICES, HelpTopic, SORT_CHOICES, ShelfItemModel,
+    StoreFilterModel, Words, gaps_toggle_label, grouping_from_value,
+    grouping_value, samples_toggle_label, sort_from_value, sort_value,
+    store_filters,
 };
-use hondana_domain::Store;
+use hondana_domain::{Grouping, Store};
 use leptos::ev;
 use leptos::prelude::*;
 
 use super::choices::Choices;
+use super::hand::{ShelfHand, ShelfHandButton};
 use super::help::Help;
 use super::state::AppState;
 
 #[component]
-pub(super) fn Toolbar(shelf: AppState, choices: Choices) -> impl IntoView {
+pub(super) fn Toolbar(
+    shelf: AppState,
+    choices: Choices,
+    items: Memo<Vec<ShelfItemModel>>,
+) -> impl IntoView {
     view! {
         <div class="toolbar">
             <SearchField search=choices.search />
@@ -26,7 +32,10 @@ pub(super) fn Toolbar(shelf: AppState, choices: Choices) -> impl IntoView {
                 <SortMenu choices=choices />
             </div>
             <SamplesToggle shelf=shelf shown=choices.show_samples />
+            <GapsToggle shelf=shelf choices=choices />
+            <HandToggle choices=choices />
         </div>
+        <HandPanel shelf=shelf choices=choices items=items />
     }
 }
 
@@ -178,5 +187,57 @@ fn SamplesToggle(shelf: AppState, shown: RwSignal<bool>) -> impl IntoView {
     move || {
         shelf.revision.track();
         samples_toggle_label(&shelf.library()).map(toggle)
+    }
+}
+
+#[component]
+fn GapsToggle(shelf: AppState, choices: Choices) -> impl IntoView {
+    let shown = choices.only_gaps;
+    let gaps = choices.gaps(shelf);
+    Effect::new(move |_| {
+        if gaps.get() == 0 {
+            shown.set(false);
+        }
+    });
+    let toggle = move |label: String| {
+        view! {
+            <div class="toolbar-group">
+                <button
+                    class="gaps-toggle"
+                    type="button"
+                    aria-pressed=move || shown.get().to_string()
+                    on:click=move |_| shown.update(|on| *on = !*on)
+                >
+                    {label}
+                </button>
+            </div>
+        }
+    };
+    move || gaps_toggle_label(gaps.get()).map(toggle)
+}
+
+#[component]
+fn HandToggle(choices: Choices) -> impl IntoView {
+    let by_series = move || choices.grouping.get() == Grouping::Series;
+    view! {
+        <Show when=by_series>
+            <div class="toolbar-group">
+                <ShelfHandButton open=choices.picking />
+            </div>
+        </Show>
+    }
+}
+
+#[component]
+fn HandPanel(
+    shelf: AppState,
+    choices: Choices,
+    items: Memo<Vec<ShelfItemModel>>,
+) -> impl IntoView {
+    let by_series = move || choices.grouping.get() == Grouping::Series;
+    view! {
+        <Show when=by_series>
+            <ShelfHand shelf=shelf items=items open=choices.picking />
+        </Show>
     }
 }

@@ -109,6 +109,13 @@ impl Words {
         "まとめ方を直しました。シリーズの「元に戻す」で戻せます";
     pub const HAND_UNDONE: &'static str = "まとめ方を元に戻しました";
     pub const PICK_FIRST: &'static str = "先に本を選んでください";
+    pub const EDIT_SHELF_GROUPING: &'static str =
+        "本を選んでシリーズにまとめる";
+    pub const MAKE_SERIES: &'static str = "選んだ本を1つのシリーズにまとめる";
+    pub const SERIES_NAME: &'static str = "シリーズの名前";
+    pub const PICK_TWO: &'static str = "2つ以上選んでください";
+    pub const NAME_FIRST: &'static str = "シリーズの名前を入れてください";
+    pub const STOP_PICKING: &'static str = "やめる";
     pub const CLEAR_FAILED: &'static str = "消せませんでした";
     pub const TRADEMARKS: &'static str = "KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。";
     pub const LICENSES_LINK: &'static str =

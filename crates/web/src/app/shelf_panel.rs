@@ -29,7 +29,7 @@ pub(super) fn ShelfPanel(shelf: AppState) -> impl IntoView {
         <section class="card shelf-panel" node_ref=opened.section>
             <div class="browse" prop:hidden=inside>
                 <ShelfHead shelf=shelf items=items />
-                <Toolbar shelf=shelf choices=choices />
+                <Toolbar shelf=shelf choices=choices items />
                 <ArrivalsRow shelf=shelf shown=choices.arrivals(shelf) />
                 <RecentRow shelf=shelf recent=choices.recent(shelf) />
                 <EmptyShelf shelf=shelf items=items />

@@ -6,6 +6,7 @@ use crate::store_code::store_code;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinChoice {
     pub value: String,
+    pub name: String,
     pub label: String,
     pub books: Vec<(Store, StoreItemId)>,
 }
@@ -32,15 +33,19 @@ fn choice_value(books: &[(Store, StoreItemId)]) -> String {
 }
 
 fn join_choice(item: &ShelfItemModel) -> JoinChoice {
-    let (label, books) = match item {
-        ShelfItemModel::Book(card) => (card.title.clone(), card_books(card)),
+    let (name, label, books) = match item {
+        ShelfItemModel::Book(card) => {
+            (card.title.clone(), card.title.clone(), card_books(card))
+        }
         ShelfItemModel::Bundle(bundle) => (
+            bundle.name.clone(),
             format!("{}（{}冊）", bundle.name, bundle.cards.len()),
             all_books(&bundle.cards),
         ),
     };
     JoinChoice {
         value: choice_value(&books),
+        name,
         label,
         books,
     }
@@ -85,4 +90,24 @@ pub fn edit_grouping_label(editing: bool) -> &'static str {
     } else {
         "まとめ方を直す"
     }
+}
+
+#[must_use]
+pub fn shelf_choices(items: &[ShelfItemModel]) -> Vec<JoinChoice> {
+    items.iter().map(join_choice).collect()
+}
+
+#[must_use]
+pub fn series_name_for(picked: &[JoinChoice]) -> String {
+    picked
+        .iter()
+        .find(|choice| choice.label != choice.name)
+        .or_else(|| picked.first())
+        .map_or_else(String::new, |choice| choice.name.clone())
+}
+
+#[must_use]
+pub fn series_name_from(typed: &str) -> Option<String> {
+    let name = typed.trim();
+    (!name.is_empty()).then(|| name.to_owned())
 }

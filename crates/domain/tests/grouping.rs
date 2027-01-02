@@ -251,3 +251,31 @@ fn the_gap_check_starts_at_the_fourth_volume_and_stops_past_fifty_missing() {
         library(&[("架空の冒険 1", &["山田"]), ("架空の冒険 53", &["山田"])]);
     assert_eq!(first_series(&too_many).missing_volumes(), Vec::<u32>::new());
 }
+
+#[test]
+fn only_series_with_missing_volumes_can_be_kept() {
+    use hondana_domain::with_missing_volumes;
+    use hondana_testkit::trip_volume;
+    let library = hondana_testkit::shelf([
+        trip_volume(1),
+        trip_volume(2),
+        trip_volume(5),
+        kindle("C1", "架空の海 1").authors(&["佐藤"]),
+        kindle("C2", "架空の海 2").authors(&["佐藤"]),
+        kindle("D1", "架空の一冊").authors(&["鈴木"]),
+    ])
+    .unwrap();
+    let groups =
+        group_entries(library.view(&ViewQuery::default()), Grouping::Series);
+    let kept = with_missing_volumes(groups);
+    let names: Vec<&str> = kept
+        .iter()
+        .map(|group| match group {
+            ShelfGroup::Series(bundle) | ShelfGroup::Author(bundle) => {
+                bundle.name()
+            }
+            ShelfGroup::Single(entry) => entry.title().as_str(),
+        })
+        .collect();
+    assert_eq!(names, ["架空の旅"]);
+}

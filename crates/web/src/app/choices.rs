@@ -3,7 +3,9 @@ use hondana_adapters::presenter::{
     recent_row, remembered_choices, shelf_item_model,
 };
 use hondana_application::{view_groups_by_hand, view_shelf};
-use hondana_domain::{Grouping, SortKey, Store, ViewQuery};
+use hondana_domain::{
+    Grouping, ShelfGroup, SortKey, Store, ViewQuery, with_missing_volumes,
+};
 use leptos::prelude::*;
 
 use super::state::AppState;
@@ -15,6 +17,8 @@ pub(super) struct Choices {
     pub(super) store: RwSignal<Option<Store>>,
     pub(super) grouping: RwSignal<Grouping>,
     pub(super) show_samples: RwSignal<bool>,
+    pub(super) only_gaps: RwSignal<bool>,
+    pub(super) picking: RwSignal<bool>,
 }
 
 impl Choices {
@@ -27,6 +31,8 @@ impl Choices {
             store: RwSignal::new(None),
             grouping: RwSignal::new(grouping),
             show_samples: RwSignal::new(false),
+            only_gaps: RwSignal::new(false),
+            picking: RwSignal::new(false),
         };
         choices.remember(app);
         choices
@@ -52,16 +58,29 @@ impl Choices {
         self.search.with(|s| s.trim().is_empty()) && self.store.get().is_none()
     }
 
+    fn groups(self, app: AppState) -> Vec<ShelfGroup> {
+        app.revision.track();
+        let query = self.query();
+        let grouping = self.grouping.get();
+        app.repo.with_value(|r| {
+            view_groups_by_hand(r, &query, grouping, r.hand())
+                .unwrap_or_default()
+        })
+    }
+
+    pub(super) fn gaps(self, app: AppState) -> Memo<usize> {
+        Memo::new(move |_| with_missing_volumes(self.groups(app)).len())
+    }
+
     pub(super) fn items(self, app: AppState) -> Memo<Vec<ShelfItemModel>> {
         Memo::new(move |_| {
-            app.revision.track();
-            let query = self.query();
-            let grouping = self.grouping.get();
-            let groups = app.repo.with_value(|r| {
-                view_groups_by_hand(r, &query, grouping, r.hand())
-                    .unwrap_or_default()
-            });
-            groups.iter().map(shelf_item_model).collect()
+            let groups = self.groups(app);
+            let shown = if self.only_gaps.get() {
+                with_missing_volumes(groups)
+            } else {
+                groups
+            };
+            shown.iter().map(shelf_item_model).collect()
         })
     }
 

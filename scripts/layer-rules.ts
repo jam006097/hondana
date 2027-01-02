@@ -79,7 +79,7 @@ const WEB: Layers = {
   'app/hand': [STATE],
   'app/series': [STATE, 'app/cards', 'app/hand'],
   'app/keys': ['app/series'],
-  'app/toolbar': [STATE, HELP, 'app/choices'],
+  'app/toolbar': [STATE, HELP, 'app/choices', 'app/hand'],
   'app/updates': [STATE, HELP, 'desktop_bridge'],
   'app/settings': [STATE, HELP, 'app/hand', 'app/updates', 'device_storage'],
   'app/shelf_panel': [

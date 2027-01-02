@@ -119,3 +119,41 @@ fn the_edit_words_name_the_book_and_the_state() {
     assert_eq!(edit_grouping_label(false), "まとめ方を直す");
     assert_eq!(edit_grouping_label(true), "直し終わる");
 }
+
+#[test]
+fn the_gaps_button_counts_the_series_with_missing_volumes() {
+    use hondana_adapters::presenter::gaps_toggle_label;
+    assert_eq!(gaps_toggle_label(0), None);
+    assert_eq!(
+        gaps_toggle_label(3).as_deref(),
+        Some("抜けている巻があるシリーズ（3）")
+    );
+}
+
+#[test]
+fn a_new_series_is_named_after_a_picked_series_or_the_first_book() {
+    use hondana_adapters::presenter::{series_name_for, shelf_choices};
+    let library = shelf([
+        kindle("C1", "架空の庭").authors(&["佐藤"]),
+        trip(1),
+        trip(2),
+    ])
+    .unwrap();
+    let choices = shelf_choices(&items(&library, &HandGrouping::default()));
+    let labels: Vec<&str> =
+        choices.iter().map(|choice| choice.label.as_str()).collect();
+    assert_eq!(labels, ["架空の庭", "架空の旅（2冊）"]);
+    assert_eq!(series_name_for(&choices), "架空の旅");
+    assert_eq!(series_name_for(&choices[..1]), "架空の庭");
+    assert_eq!(series_name_for(&[]), "");
+}
+
+#[test]
+fn a_typed_series_name_is_trimmed_and_may_not_be_blank() {
+    use hondana_adapters::presenter::series_name_from;
+    assert_eq!(
+        series_name_from("  架空の短編 ").as_deref(),
+        Some("架空の短編")
+    );
+    assert_eq!(series_name_from("\u{3000} "), None);
+}

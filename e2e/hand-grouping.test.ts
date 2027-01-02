@@ -145,3 +145,56 @@ test('turning saving off leaves only the switch on this computer', async () => {
   await app.check('input.persist', false);
   assert.deepEqual(Object.keys(app.device()), ['hondana.persist']);
 });
+
+const MAKE = 'button.edit-shelf-grouping';
+const singles = listOf('kindle', [
+  kindleBook(7, '架空の朝', { authors: ['佐藤'] }),
+  kindleBook(8, '架空の夜', { authors: ['鈴木'] }),
+  kindleBook(9, '架空の昼', { authors: ['田中'] }),
+]);
+
+async function picking(list: string): Promise<App> {
+  const app = await openApp();
+  await app.collect('kindle', list);
+  await app.click(MAKE);
+  return app;
+}
+
+async function pickOnShelf(app: App, ...labels: string[]): Promise<void> {
+  for (const label of labels) {
+    const box = `.shelf-hand input.pick[aria-label="${label}を選ぶ"]`;
+    await app.check(box, true);
+  }
+}
+
+test('single books can be put together as a new series', async () => {
+  const app = await picking(singles);
+  await pickOnShelf(app, '架空の朝', '架空の夜');
+  assert.equal(app.value('.shelf-hand input.series-name'), '架空の朝');
+  await app.input('.shelf-hand input.series-name', '架空の短編');
+  await app.click('.shelf-hand button.make-series');
+  assert.deepEqual(bundleNames(app), ['架空の短編']);
+  assert.deepEqual(app.titles(), ['架空の昼']);
+  app.nothingShown('.shelf-hand');
+});
+
+test('a series and a book are put together under its name', async () => {
+  const app = await picking(listOf('kindle', [trip(1), trip(2), aside]));
+  await pickOnShelf(app, '架空の旅（2冊）', '架空の外伝');
+  assert.equal(app.value('.shelf-hand input.series-name'), '架空の旅');
+  await app.click('.shelf-hand button.make-series');
+  assert.equal(app.all('.shelf-panel .bundle').length, 1);
+  assert.deepEqual(app.titles(), []);
+});
+
+test('making a series needs two picks and a name', async () => {
+  const app = await picking(singles);
+  await pickOnShelf(app, '架空の朝');
+  await app.click('.shelf-hand button.make-series');
+  assert.equal(app.text('.notice'), '2つ以上選んでください');
+  await pickOnShelf(app, '架空の夜');
+  await app.input('.shelf-hand input.series-name', '  ');
+  await app.click('.shelf-hand button.make-series');
+  assert.equal(app.text('.notice'), 'シリーズの名前を入れてください');
+  assert.deepEqual(bundleNames(app), []);
+});

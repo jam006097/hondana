@@ -15,7 +15,7 @@ pub use choices::{
 };
 pub use hand::{
     JoinChoice, card_books, edit_grouping_label, join_choices, pick_label,
-    split_name,
+    series_name_for, series_name_from, shelf_choices, split_name,
 };
 pub use help::{HelpText, HelpTopic};
 pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};
@@ -28,9 +28,9 @@ pub use notices::{
 pub use shelf::{
     ArrivalsModel, BookCardModel, BundleModel, LinkModel, NextReadModel,
     RECENT_ROW_LIMIT, ShelfItemModel, StoreCountModel, StoreFilterModel,
-    arrivals, card_model, counts_text, find_bundle, missing_volumes_text,
-    recent_row, samples_toggle_label, shelf_item_model, shown_books,
-    store_filters,
+    arrivals, card_model, counts_text, find_bundle, gaps_toggle_label,
+    missing_volumes_text, recent_row, samples_toggle_label, shelf_item_model,
+    shown_books, store_filters,
 };
 pub use updates::{UpdateState, version_label};
 pub use wording::{

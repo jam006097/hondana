@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use hondana_adapters::presenter::{
-    BookCardModel, BundleModel, Notice, ShelfItemModel, Words, card_books,
-    edit_grouping_label, join_choices, pick_label, split_name,
+    BookCardModel, BundleModel, JoinChoice, Notice, ShelfItemModel, Words,
+    card_books, edit_grouping_label, join_choices, pick_label, series_name_for,
+    series_name_from, shelf_choices, split_name,
 };
 use hondana_domain::{HandGrouping, Placement, Store, StoreItemId};
 use leptos::prelude::*;
@@ -195,5 +196,152 @@ pub(super) fn HandEditor(
             {undo}
             {move || editing.get().then(|| edit_tools(place, series))}
         </div>
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ShelfPick {
+    shelf: AppState,
+    items: Items,
+    open: RwSignal<bool>,
+    picked: RwSignal<Vec<String>>,
+    name: RwSignal<String>,
+}
+
+impl ShelfPick {
+    fn chosen(self) -> Vec<JoinChoice> {
+        let choices = self.items.with_untracked(|list| shelf_choices(list));
+        self.picked.with_untracked(|picked| {
+            picked
+                .iter()
+                .filter_map(|value| {
+                    choices.iter().find(|choice| &choice.value == value)
+                })
+                .cloned()
+                .collect()
+        })
+    }
+
+    fn flip(self, value: &str, on: bool) {
+        self.picked.update(|picked| {
+            picked.retain(|kept| kept != value);
+            if on {
+                picked.push(value.to_owned());
+            }
+        });
+        self.name.set(series_name_for(&self.chosen()));
+    }
+
+    fn make(self) {
+        let chosen = self.chosen();
+        let typed = self.name.get_untracked();
+        let Some(name) = series_name_from(&typed) else {
+            return self.tell(if chosen.len() < 2 {
+                Words::PICK_TWO
+            } else {
+                Words::NAME_FIRST
+            });
+        };
+        if chosen.len() < 2 {
+            return self.tell(Words::PICK_TWO);
+        }
+        let books: Books =
+            chosen.into_iter().flat_map(|choice| choice.books).collect();
+        self.shelf.change_hand(
+            move |hand, _| hand.place(books, &Placement::Into(name)),
+            Words::HAND_CHANGED,
+        );
+        self.open.set(false);
+    }
+
+    fn tell(self, words: &'static str) {
+        self.shelf.notice.set(Notice::guide(words));
+    }
+}
+
+fn shelf_pick_row(pick: ShelfPick, choice: JoinChoice) -> impl IntoView {
+    let value = choice.value;
+    let flip = move |on: bool| pick.flip(&value, on);
+    view! {
+        <li>
+            <label>
+                <input
+                    class="pick"
+                    type="checkbox"
+                    aria-label=pick_label(&choice.label)
+                    on:change=move |e| flip(event_target_checked(&e))
+                />
+                <span>{choice.label}</span>
+            </label>
+        </li>
+    }
+}
+
+fn shelf_pick_panel(pick: ShelfPick) -> impl IntoView {
+    pick.picked.set(Vec::new());
+    pick.name.set(String::new());
+    let rows = pick.items.with_untracked(|list| {
+        shelf_choices(list)
+            .into_iter()
+            .map(|choice| shelf_pick_row(pick, choice))
+            .collect_view()
+    });
+    view! {
+        <div class="shelf-hand hand-edit">
+            <ul class="picks">{rows}</ul>
+            {pick_actions(pick)}
+        </div>
+    }
+}
+
+fn pick_actions(pick: ShelfPick) -> impl IntoView {
+    let name = pick.name;
+    view! {
+        <div class="hand-actions">
+            <input
+                class="series-name"
+                type="text"
+                aria-label=Words::SERIES_NAME
+                placeholder=Words::SERIES_NAME
+                prop:value=move || name.get()
+                on:input=move |e| name.set(event_target_value(&e))
+            />
+            <button class="make-series" on:click=move |_| pick.make()>
+                {Words::MAKE_SERIES}
+            </button>
+            <button class="stop-picking" on:click=move |_| pick.open.set(false)>
+                {Words::STOP_PICKING}
+            </button>
+        </div>
+    }
+}
+
+#[component]
+pub(super) fn ShelfHand(
+    shelf: AppState,
+    items: Items,
+    open: RwSignal<bool>,
+) -> impl IntoView {
+    let pick = ShelfPick {
+        shelf,
+        items,
+        open,
+        picked: RwSignal::new(Vec::new()),
+        name: RwSignal::new(String::new()),
+    };
+    move || open.get().then(|| shelf_pick_panel(pick))
+}
+
+#[component]
+pub(super) fn ShelfHandButton(open: RwSignal<bool>) -> impl IntoView {
+    view! {
+        <button
+            class="edit-shelf-grouping"
+            type="button"
+            aria-pressed=move || open.get().to_string()
+            on:click=move |_| open.update(|on| *on = !*on)
+        >
+            {Words::EDIT_SHELF_GROUPING}
+        </button>
     }
 }

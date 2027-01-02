@@ -15,7 +15,7 @@ mod volume;
 pub use error::DomainError;
 pub use grouping::{
     Bundle, Grouping, NextRead, ShelfGroup, group_entries,
-    group_entries_by_hand,
+    group_entries_by_hand, with_missing_volumes,
 };
 pub use hand::{HandGrouping, Placement};
 pub use holding::{Edition, Holding, HoldingDraft, Store, official_store_link};
