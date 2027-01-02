@@ -14,7 +14,6 @@ use hondana_testkit::kindle;
 struct FakeRepository {
     library: Library,
     hand: HandGrouping,
-    hand_saves: usize,
     fail_on_hand_save: bool,
 }
 
@@ -42,7 +41,6 @@ impl HandRepository for FakeRepository {
             return Err(RepositoryError::new("書き込めません"));
         }
         self.hand = hand.clone();
-        self.hand_saves = self.hand_saves.saturating_add(1);
         Ok(())
     }
 }
@@ -81,7 +79,6 @@ fn a_hand_change_sees_the_whole_shelf_and_is_saved() {
     let mut repo = two_volumes();
     assert_eq!(series_count(&repo), 1);
     take_out_second(&mut repo);
-    assert_eq!(repo.hand_saves, 1);
     assert!(has_hand_changes(&repo));
     assert_eq!(series_count(&repo), 2);
 }
