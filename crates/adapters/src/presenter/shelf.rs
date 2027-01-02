@@ -373,6 +373,14 @@ pub fn store_filters(library: &Library) -> Vec<StoreFilterModel> {
 }
 
 #[must_use]
+pub fn store_choice_in(
+    chosen: Option<Store>,
+    filters: &[StoreFilterModel],
+) -> Option<Store> {
+    chosen.filter(|store| filters.iter().any(|f| f.store == Some(*store)))
+}
+
+#[must_use]
 pub fn gaps_toggle_label(series_with_gaps: usize) -> Option<String> {
     (series_with_gaps > 0)
         .then(|| format!("抜けのあるシリーズ（{series_with_gaps}）"))

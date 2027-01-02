@@ -1,6 +1,7 @@
 use hondana_adapters::presenter::{
     ArrivalsModel, BookCardModel, ShelfItemModel, arrivals, choices_text,
-    recent_row, remembered_choices, shelf_item_model,
+    recent_row, remembered_choices, shelf_item_model, store_choice_in,
+    store_filters,
 };
 use hondana_application::{view_groups_with_hand, view_shelf};
 use hondana_domain::{
@@ -52,6 +53,17 @@ impl Choices {
             search: self.search.get(),
             show_samples: self.show_samples.get(),
         }
+    }
+
+    pub(super) fn keep_store_in_sight(self, app: AppState) {
+        Effect::new(move || {
+            app.revision.track();
+            let filters = store_filters(&app.library());
+            let kept = store_choice_in(self.store.get(), &filters);
+            if kept != self.store.get_untracked() {
+                self.store.set(kept);
+            }
+        });
     }
 
     fn browsing(self) -> bool {
