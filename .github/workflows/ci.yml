@@ -49,6 +49,8 @@ jobs:
     timeout-minutes: 75
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/../hondana-target
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

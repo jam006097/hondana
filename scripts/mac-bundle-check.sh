@@ -18,4 +18,4 @@ shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Con
 lipo -archs "$app/Contents/MacOS/"* | grep -qw arm64 || stop "Apple silicon 用になっていません"
 ! grep -rqaF "$HOME" "$app" || stop "アプリの中に、ビルドした Mac のユーザー名を含む場所が残っています"
 hdiutil verify "$dmg" > /dev/null || stop "dmg が壊れています"
-echo "ok   配布物 $(basename "$app") $version（$(du -sh "$dmg" | cut -f1) の dmg）"
+echo "ok   配布物 $(basename "$app") ${version}（$(du -sh "$dmg" | cut -f1) の dmg）"
