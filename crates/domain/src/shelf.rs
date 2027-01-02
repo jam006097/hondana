@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::holding::{Holding, Store};
 use crate::series::SeriesTitle;
-use crate::text::normalize_text;
+use crate::text::{normalize_text, search_key};
 use crate::values::{Author, HttpsUrl, Title};
 use crate::volume::Volume;
 
@@ -154,13 +154,13 @@ impl ShelfEntry {
         let in_store = query.store.is_none_or(|store| {
             self.holdings.iter().any(|h| h.store() == store)
         });
-        let needle = normalize_text(&query.search);
+        let needle = search_key(&query.search);
         let found = needle.is_empty()
-            || normalize_text(self.title().as_str()).contains(&needle)
+            || search_key(self.title().as_str()).contains(&needle)
             || self
                 .authors()
                 .iter()
-                .any(|a| normalize_text(a.as_str()).contains(&needle));
+                .any(|a| search_key(a.as_str()).contains(&needle));
         in_store && found
     }
 }

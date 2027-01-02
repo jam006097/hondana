@@ -29,3 +29,49 @@ pub fn normalize_text(raw: &str) -> String {
         .flat_map(char::to_lowercase)
         .collect()
 }
+
+const HALF_KANA: &str =
+    "ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ";
+const FULL_KANA: &str = "ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン";
+const VOICED: &str = "カキクケコサシスセソタチツテトハヒフヘホ";
+const HALF_VOICED: &str = "ハヒフヘホ";
+
+fn widened(c: char) -> char {
+    HALF_KANA
+        .chars()
+        .position(|half| half == c)
+        .and_then(|at| FULL_KANA.chars().nth(at))
+        .unwrap_or(c)
+}
+
+fn marked(base: char, mark: char) -> Option<char> {
+    let (bases, step) = match mark {
+        '\u{FF9E}' if base == 'ウ' => return Some('ヴ'),
+        '\u{FF9E}' => (VOICED, 1),
+        '\u{FF9F}' => (HALF_VOICED, 2),
+        _ => return None,
+    };
+    bases
+        .contains(base)
+        .then(|| u32::from(base).checked_add(step))
+        .flatten()
+        .and_then(char::from_u32)
+}
+
+fn widen_kana(raw: &str) -> String {
+    let mut out = String::new();
+    for c in raw.chars().map(widened) {
+        let joined = out.chars().last().and_then(|base| marked(base, c));
+        if let Some(both) = joined {
+            out.pop();
+            out.push(both);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+pub(crate) fn search_key(raw: &str) -> String {
+    normalize_text(&widen_kana(raw))
+}
