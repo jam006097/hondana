@@ -12,7 +12,11 @@ cargo about generate --workspace --locked -o "$fresh" docs/licenses/about.hbs 2>
   exit 1
 }
 if [ "${1:-}" = "--check" ]; then
-  cmp -s "$fresh" "$out" || { echo "ライセンスの一覧が依存と合っていません。bash scripts/licenses.sh で作り直してコミットしてください"; exit 1; }
+  cmp -s "$fresh" "$out" || {
+    echo "ライセンスの一覧が依存と合っていません。bash scripts/licenses.sh で作り直してコミットしてください"
+    diff "$out" "$fresh" | head -20
+    exit 1
+  }
 else
   cp "$fresh" "$out"
   echo "$out を作り直しました"
