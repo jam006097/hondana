@@ -104,7 +104,12 @@ const WEB: Layers = {
 
 export const MODULES: Record<string, Layers> = {
   domain: DOMAIN,
-  application: {},
+  application: {
+    repository: [],
+    shelf: ['repository'],
+    refresh: ['repository', 'shelf'],
+    hand: ['repository', 'shelf'],
+  },
   testkit: {},
   adapters: ADAPTERS,
   desktop: DESKTOP,

@@ -10,12 +10,12 @@ use hondana_adapters::presenter::{
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
-    StoreRead, import_holdings, preview_arrivals, preview_import,
-    read_store_list, record_opening,
+    RefreshStep, RepositoryError, StoreRead, StoreReply, forget_hand,
+    has_hand_changes, plan_refresh, preview_arrivals, read_store_list,
+    record_opening, refresh_store,
 };
 use hondana_domain::{
-    HandGrouping, Holding, Library, ShelfEntry, Store, StoreChange,
-    StoreItemId, ViewQuery,
+    HandGrouping, Holding, Library, ShelfEntry, Store, StoreItemId,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -26,12 +26,6 @@ use hondana_application::LibraryRepository;
 
 const VISIT_STORES_AFTER: Duration = Duration::from_secs(3);
 const STOP_WAITING_AFTER: Duration = Duration::from_secs(20);
-
-enum Reread {
-    Updated(StoreChange),
-    NothingReadable,
-    ShelfCleared,
-}
 
 #[derive(Clone, Copy)]
 pub(super) struct AppState {
@@ -104,7 +98,7 @@ impl AppState {
 
     pub(super) fn has_hand_changes(self) -> bool {
         self.revision.track();
-        self.repo.with_value(|r| !r.hand().is_empty())
+        self.repo.with_value(has_hand_changes)
     }
 
     pub(super) fn change_hand(
@@ -112,10 +106,21 @@ impl AppState {
         change: impl FnOnce(&mut HandGrouping, &[ShelfEntry]),
         done: &'static str,
     ) {
-        let entries = self.library().view(&ViewQuery::default());
         let changed = self
             .repo
-            .try_update_value(|r| r.change_hand(|h| change(h, &entries)));
+            .try_update_value(|r| hondana_application::change_hand(r, change));
+        self.tell_hand(changed, done);
+    }
+
+    pub(super) fn forget_hand(self, done: &'static str) {
+        self.tell_hand(self.repo.try_update_value(forget_hand), done);
+    }
+
+    fn tell_hand(
+        self,
+        changed: Option<Result<(), RepositoryError>>,
+        done: &'static str,
+    ) {
         self.notice.set(match changed {
             Some(Ok(())) => Notice::info(done),
             Some(Err(error)) => Notice::error(error.to_string()),
@@ -275,7 +280,7 @@ impl AppState {
             return;
         }
         let logins = self.logins.get_untracked();
-        let plan = Refresh::plan(&on_shelf, |store| logins.state(store));
+        let plan = plan_refresh(&on_shelf, |store| logins.state(store).login());
         self.reading.set(true);
         spawn_local(async move {
             if let Some(outcome) = self.reread_all(plan).await {
@@ -286,64 +291,34 @@ impl AppState {
     }
 
     async fn reread_all(self, plan: RefreshPlan) -> Option<Notice> {
-        let mut report = RefreshReport {
-            unsure: plan.unsure,
-            ..RefreshReport::default()
-        };
+        let mut report = RefreshReport::planned(&plan);
         for store in plan.read {
             self.notice
                 .set(Notice::progress(StoreWindow::collecting_notice(store)));
-            match self.reread(store).await {
-                Ok(Reread::Updated(change)) => {
-                    report.changes.push((store, change));
-                }
-                Ok(Reread::NothingReadable) => report.kept.push(store),
-                Ok(Reread::ShelfCleared) => return None,
-                Err(reason) => report.failed.push((store, reason)),
+            let reply = store_reply(store).await;
+            if !report.record(store, self.reread(store, reply)) {
+                return None;
             }
         }
         Some(Refresh::report(&report))
     }
 
-    async fn reread(self, store: Store) -> Result<Reread, String> {
-        let payload = readable_reply(store).await?;
-        if self.stores_on_shelf().is_empty() {
-            return Ok(Reread::ShelfCleared);
-        }
-        let Some(payload) = payload else {
-            return Ok(Reread::NothingReadable);
-        };
-        let found = parse_from_store(store, &payload)
-            .map_err(|error| error.to_string())?;
-        if found.holdings.is_empty() {
-            return Ok(Reread::NothingReadable);
-        }
-        self.replace_books(store, found.holdings)
-            .map(Reread::Updated)
-    }
-
-    fn replace_books(
+    fn reread(
         self,
         store: Store,
-        holdings: Vec<Holding>,
-    ) -> Result<StoreChange, String> {
-        let change = self
+        reply: Result<StoreReply, String>,
+    ) -> RefreshStep {
+        let step = self
             .repo
-            .with_value(|r| preview_import(r, store, &holdings))
-            .map_err(|error| error.to_string())?;
-        let came = self.arrivals_in(store, &holdings);
-        let saved = self
-            .repo
-            .try_update_value(|r| import_holdings(r, store, holdings));
-        if matches!(saved, Some(Ok(_))) {
-            self.welcome(store, came);
+            .try_update_value(|r| refresh_store(r, store, reply))
+            .unwrap_or_else(|| {
+                RefreshStep::Failed(Words::IMPORT_FAILED.to_owned())
+            });
+        if let RefreshStep::Updated { arrivals, .. } = &step {
+            self.welcome(store, arrivals.clone());
         }
         self.refresh();
-        match saved {
-            Some(Ok(_)) => Ok(change),
-            Some(Err(error)) => Err(error.to_string()),
-            None => Err(Words::IMPORT_FAILED.to_owned()),
-        }
+        step
     }
 
     fn arrivals_in(self, store: Store, fresh: &[Holding]) -> Vec<StoreItemId> {
@@ -376,11 +351,16 @@ impl AppState {
     }
 }
 
-async fn readable_reply(store: Store) -> Result<Option<String>, String> {
-    match desktop_bridge::collect_from_store(store_code(store)).await {
-        Err(reason) if is_unreadable_reply(&reason) => Ok(None),
-        reply => reply.map(Some),
-    }
+async fn store_reply(store: Store) -> Result<StoreReply, String> {
+    let reply = desktop_bridge::collect_from_store(store_code(store)).await;
+    Ok(match reply {
+        Err(reason) if is_unreadable_reply(&reason) => StoreReply::Unreadable,
+        Err(reason) => return Err(reason),
+        Ok(payload) => match parse_from_store(store, &payload) {
+            Ok(found) => StoreReply::Listed(found.holdings),
+            Err(error) => StoreReply::Broken(error.to_string()),
+        },
+    })
 }
 
 fn visit_stores(shelf: AppState) {

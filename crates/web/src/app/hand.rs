@@ -5,7 +5,7 @@ use hondana_adapters::presenter::{
     card_books, edit_grouping_label, join_choices, pick_label, series_name_for,
     series_name_from, shelf_choices, split_name,
 };
-use hondana_domain::{HandGrouping, Placement, Store, StoreItemId};
+use hondana_domain::{Placement, Store, StoreItemId};
 use leptos::prelude::*;
 use web_sys::HtmlSelectElement;
 
@@ -66,10 +66,6 @@ impl HandPlace {
         );
         self.stay_on(&kept);
     }
-}
-
-pub(super) fn forget_all(hand: &mut HandGrouping) {
-    *hand = HandGrouping::default();
 }
 
 fn flip_picks(set: &mut BTreeSet<Book>, books: &[Book], on: bool) {

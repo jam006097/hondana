@@ -284,7 +284,7 @@ test('emptying the shelf during a refresh puts nothing back', async () => {
   assert.ok(!app.is(read, '[disabled]'));
 });
 
-test('with saving off a refresh changes the shelf only while open', async () => {
+test('with saving off a refresh lasts only while open', async () => {
   const app = await twoStoreShelf((store) =>
     store === 'kindle' ? KINDLE_WITH_NEWS : ONE_KOBO_BOOK,
   );
