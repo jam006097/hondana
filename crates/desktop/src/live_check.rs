@@ -27,6 +27,10 @@ use screen::{
 
 const MENU_CHECK: &str = "HONDANA_PRESS_MENU";
 const GROWING_KINDLE: &str = "HONDANA_LIVE_CHECK_GROWS";
+const ENDING_LOGIN: &str = "HONDANA_LIVE_CHECK_LOGIN_ENDS";
+const OPENING_TOAST: &str = ".toast.opening";
+const NO_OPENING_TOAST: &str =
+    "String(document.querySelector('.toast.opening') === null)";
 const REFRESH_BUTTON: &str = "button.refresh-list";
 const REFRESHED: [&str; 2] = [Refresh::DONE, Refresh::STOPPED];
 const STORES_TO_CHECK: &str = "HONDANA_LIVE_CHECK";
@@ -235,9 +239,67 @@ async fn reads_and_opens(app: &AppHandle, store: Store) -> Result<(), String> {
     reads_and_refreshes(app, store).await?;
     opens_a_book(app, store).await?;
     opens_again_after_closing(app, store).await?;
+    follows_the_login(app, store).await
+}
+
+async fn follows_the_login(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
     if store == Store::Kindle && !checking(UNREACHABLE_CHECK) {
         learns_from_a_closed_reader(app, store).await?;
     }
+    if checking(ENDING_LOGIN) {
+        opens_after_the_login_ends(app, store).await?;
+    }
+    Ok(())
+}
+
+fn switch_login(
+    window: &WebviewWindow,
+    store: Store,
+    to: &str,
+) -> Result<(), String> {
+    let host = library_page_url(store)
+        .split('/')
+        .nth(2)
+        .ok_or("the store has no host")?;
+    let page = format!("https://{host}/hondana-fake/sign-{to}");
+    let page = page.parse().map_err(|_| "the switch page is not a page")?;
+    window.navigate(page).map_err(|error| error.to_string())
+}
+
+async fn ends_the_login(app: &AppHandle, store: Store) -> Result<(), String> {
+    let shelf = store_window(app, store).map_err(|error| error.to_string())?;
+    switch_login(&shelf, store, "out")?;
+    if let Some(reader) = app.get_webview_window(reader_window_label(store)) {
+        reader.close().map_err(|error| error.to_string())?;
+    }
+    settle(PASSES_BY_IN).await;
+    Ok(())
+}
+
+async fn opens_after_the_login_ends(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
+    ends_the_login(app, store).await?;
+    press_first_book(app, store).await?;
+    logs_in_and_opens(app, store).await?;
+    report(&format!("{} opened after logging in", store_code(store)));
+    Ok(())
+}
+
+async fn logs_in_and_opens(
+    app: &AppHandle,
+    store: Store,
+) -> Result<(), String> {
+    let asked = StoreWindow::login_to_read_notice(store);
+    wait_for(app, OPENING_TOAST, &[&asked]).await?;
+    let reader = wait_until_shown(app, reader_window_label(store)).await?;
+    switch_login(&reader, store, "in")?;
+    judge_reader(&reader, store).await?;
+    screen::wait_for_script(app, NO_OPENING_TOAST, "true").await?;
     Ok(())
 }
 
@@ -299,13 +361,17 @@ async fn looks_again(app: &AppHandle, store: Store) -> Result<(), String> {
     wait_until_gone(app, &label).await
 }
 
-async fn opens_a_book(app: &AppHandle, store: Store) -> Result<(), String> {
+async fn press_first_book(app: &AppHandle, store: Store) -> Result<(), String> {
     screen::list_books_of(app, store)?;
     let book = screen::first_book_of(store);
     settle(AT_ONCE).await;
     screen::scroll_to(app, &book)?;
     wait_for(app, &book, &[store.label()]).await?;
-    press(app, &book)?;
+    press(app, &book)
+}
+
+async fn opens_a_book(app: &AppHandle, store: Store) -> Result<(), String> {
+    press_first_book(app, store).await?;
     let reader = wait_until_shown(app, reader_window_label(store)).await?;
     judge_reader(&reader, store).await
 }

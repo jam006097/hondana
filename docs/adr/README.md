@@ -45,5 +45,6 @@
 | [0041](0041-calmer-screen-and-paper-look.md) | 画面を本が主役の並びに整え、紙の本棚のような見た目にする |
 | [0042](0042-refresh-and-hand-in-application.md) | 「一覧を更新」の進め方と、手直しの保存を application に置く |
 | [0043](0043-structure-over-name-lists.md) | 決まりは名前の一覧ではなく、構造と標準の道具で守る |
+| [0044](0044-open-after-login.md) | 本を開く時にログインが切れていたら案内し、ログイン後にその本を開く |
 
 新しいADRは `.claude/skills/adr` の手順で足す。

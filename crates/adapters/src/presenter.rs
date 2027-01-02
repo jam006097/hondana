@@ -20,7 +20,9 @@ pub use hand::{
 pub use help::{HelpText, HelpTopic};
 pub use hondana_application::{RefreshPlan, RefreshReport};
 pub use keyboard::{Focus, KeyAction, Keys, Tile, key_action, may_act};
-pub use logins::{LoginBoard, LoginState};
+pub use logins::{
+    BookAfterLogin, LoginBoard, LoginState, OpeningReply, opening_reply,
+};
 pub use notices::{
     Notice, Refresh, UNREADABLE_SAVED_SHELF, UpdateNotice, clear_button_label,
     cleared_while_reading_notice, empty_shelf_message, import_message,

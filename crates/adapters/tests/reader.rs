@@ -115,11 +115,11 @@ fn a_reader_that_never_opens_gives_up() {
 }
 
 #[test]
-fn needing_to_log_in_says_to_press_the_book_again() {
+fn needing_to_log_in_says_the_book_opens_after_logging_in() {
     let error = CollectError::LoginNeeded(Store::Kobo).while_opening_a_book();
     assert_eq!(
         error.to_string(),
-        "開いた窓で楽天Koboにログインしてから、もう一度本を押してください"
+        "開いた窓で楽天Koboにログインしてください。ログインが済むと、この本が開きます"
     );
     assert_eq!(
         CollectError::WINDOW_GONE.while_opening_a_book(),
@@ -236,4 +236,61 @@ fn falling_back_to_the_kindle_shelf_is_not_a_reader() {
         30,
     );
     assert!(judge_reader_look(Store::Kindle, &shelf).is_err());
+}
+
+mod kindle_opening {
+    use hondana_adapters::desktop::{CollectError, KindleOpening, Step};
+    use hondana_domain::Store;
+
+    const BOOK: &str = "https://read.amazon.co.jp/?asin=B000000001";
+    const OTHER: &str = "https://read.amazon.co.jp/?asin=B000000002";
+    const SIGN_IN: &str = "https://www.amazon.co.jp/ap/signin?openid=x";
+
+    fn watch_of(pages: &[&str]) -> Vec<Step<()>> {
+        let mut watch = KindleOpening::new(BOOK);
+        pages.iter().map(|page| watch.observe(page)).collect()
+    }
+
+    fn last_of(pages: &[&str]) -> Step<()> {
+        watch_of(pages).pop().unwrap()
+    }
+
+    #[test]
+    fn the_book_staying_in_the_reader_counts_as_opened() {
+        let steady = vec![BOOK; KindleOpening::LOOKS_AT_BOOK];
+        assert_eq!(last_of(&steady), Step::Proceed(()));
+        assert_eq!(last_of(&steady[1..]), Step::KeepWaiting);
+    }
+
+    #[test]
+    fn the_sign_in_page_means_the_login_ran_out() {
+        let needed = Step::Stop(CollectError::LoginNeededToRead(Store::Kindle));
+        assert_eq!(last_of(&[BOOK, SIGN_IN, SIGN_IN]), needed);
+        let landing = "https://read.amazon.co.jp/landing?x=1";
+        assert_eq!(last_of(&[landing, landing]), needed);
+        assert_eq!(last_of(&[SIGN_IN]), Step::KeepWaiting);
+    }
+
+    #[test]
+    fn another_book_in_the_reader_is_not_this_book() {
+        let other = vec![OTHER; KindleOpening::LOOKS_AT_BOOK];
+        assert_eq!(last_of(&other), Step::KeepWaiting);
+    }
+
+    #[test]
+    fn a_reader_that_never_settles_gives_up() {
+        let loading = vec!["about:blank"; KindleOpening::MOST_LOOKS];
+        assert_eq!(last_of(&loading), Step::Stop(CollectError::PAGE_TOO_SLOW));
+        assert_eq!(last_of(&loading[1..]), Step::KeepWaiting);
+    }
+
+    #[test]
+    fn a_manga_link_is_found_by_its_book() {
+        let manga = "https://read.amazon.co.jp/manga/B000000003";
+        let mut watch = KindleOpening::new(manga);
+        let pages = ["https://read.amazon.co.jp/manga/B000000003?ref=x";
+            KindleOpening::LOOKS_AT_BOOK];
+        let last = pages.iter().map(|page| watch.observe(page)).last();
+        assert_eq!(last, Some(Step::Proceed(())));
+    }
 }

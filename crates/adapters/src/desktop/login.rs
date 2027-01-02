@@ -1,6 +1,9 @@
 use hondana_domain::Store;
 
-use super::{library_page_url, reader_window_label, store_window_label};
+use super::{
+    CollectError, Step, library_page_url, reader_window_label,
+    store_window_label,
+};
 use crate::login_news::{LoginNews, LoginReport};
 
 impl LoginReport {
@@ -104,5 +107,71 @@ fn looks_needed(news: LoginNews) -> u32 {
         LOOKS_AT_LIBRARY
     } else {
         LOOKS_AT_LOGIN_PAGE
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KindleOpening {
+    book: String,
+    at_book: usize,
+    at_login: usize,
+    looks: usize,
+}
+
+fn kindle_book_of(link: &str) -> String {
+    let by_query = link.split_once("asin=").map(|(_, rest)| rest);
+    let by_path = link.rsplit('/').next();
+    by_query
+        .or(by_path)
+        .unwrap_or_default()
+        .split(['&', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+impl KindleOpening {
+    pub const LOOKS_AT_BOOK: usize = 10;
+    pub const LOOKS_AT_LOGIN: usize = 2;
+    pub const MOST_LOOKS: usize = 100;
+
+    pub fn new(link: &str) -> Self {
+        Self {
+            book: kindle_book_of(link),
+            at_book: 0,
+            at_login: 0,
+            looks: 0,
+        }
+    }
+
+    pub fn observe(&mut self, url: &str) -> Step<()> {
+        self.count(url);
+        if self.at_book >= Self::LOOKS_AT_BOOK {
+            Step::Proceed(())
+        } else if self.at_login >= Self::LOOKS_AT_LOGIN {
+            Step::Stop(CollectError::LoginNeededToRead(Store::Kindle))
+        } else if self.looks >= Self::MOST_LOOKS {
+            Step::Stop(CollectError::PAGE_TOO_SLOW)
+        } else {
+            Step::KeepWaiting
+        }
+    }
+
+    fn count(&mut self, url: &str) {
+        let seen = LoginReport::from_page(Store::Kindle, url).map(|r| r.news);
+        let this_book = !self.book.is_empty() && url.contains(&self.book);
+        let reading = seen == Some(LoginNews::LibraryShown) && this_book;
+        let login = seen == Some(LoginNews::LoginPageShown);
+        self.at_book = if reading {
+            self.at_book.saturating_add(1)
+        } else {
+            0
+        };
+        self.at_login = if login {
+            self.at_login.saturating_add(1)
+        } else {
+            0
+        };
+        self.looks = self.looks.saturating_add(1);
     }
 }

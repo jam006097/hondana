@@ -40,7 +40,7 @@ impl CollectError {
         Self::Fixed(FixedNotice("ストアの公式ページ以外は開きません"));
 
     pub const WINDOW_GONE: Self =
-        Self::Fixed(FixedNotice("ログインの窓が閉じられました"));
+        Self::Fixed(FixedNotice(StoreWindow::WINDOW_CLOSED));
 
     pub const NOT_ON_STORE: Self = Self::Fixed(FixedNotice(
         "ログインの窓がストアのページを表示していません。ログインして本棚を開いてから読み込んでください",
