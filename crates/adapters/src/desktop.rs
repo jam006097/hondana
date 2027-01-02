@@ -2,6 +2,7 @@ use hondana_domain::{HttpsUrl, Store, official_store_link};
 use serde::Deserialize;
 
 use crate::import::store_for_origin;
+use crate::store_profile::profile;
 
 mod login;
 mod program;
@@ -35,11 +36,7 @@ pub use wait::{
 };
 
 pub fn reader_window_label(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "store-kindle-reader",
-        Store::Kobo => "store-kobo-reader",
-        Store::Honto => "store-honto-reader",
-    }
+    profile(store).reader_window
 }
 
 pub const WAITING_READERS: [Store; 2] = [Store::Kobo, Store::Honto];
@@ -106,19 +103,11 @@ struct ProbeDto {
 }
 
 pub fn store_window_label(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "store-kindle",
-        Store::Kobo => "store-kobo",
-        Store::Honto => "store-honto",
-    }
+    profile(store).window
 }
 
 pub fn library_page_url(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "https://read.amazon.co.jp/kindle-library",
-        Store::Kobo => "https://books.rakuten.co.jp/e-book/kobo/library/",
-        Store::Honto => "https://honto.jp/my/shelf.html",
-    }
+    profile(store).library_page
 }
 
 pub fn read_probe(raw: &str) -> Probe {

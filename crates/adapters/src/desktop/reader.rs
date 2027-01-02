@@ -1,8 +1,9 @@
 use hondana_domain::{HttpsUrl, Store};
 use serde::Deserialize;
 
+use crate::store_profile::{ReaderHost, profile};
+
 const READER_LOADED: &str = "complete";
-const KINDLE_SHELF: &str = "/kindle-library";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReaderErrand {
@@ -39,12 +40,13 @@ struct ReaderLook {
 }
 
 fn is_reader(store: Store, host: &str, path: &str) -> bool {
-    match store {
-        Store::Kindle => {
-            host == "read.amazon.co.jp" && !path.starts_with(KINDLE_SHELF)
+    let shown = profile(store);
+    match shown.reader_host {
+        ReaderHost::Exactly(reader) => {
+            let shelf = shown.library_page.trim_start_matches(shown.origin);
+            host == reader && !path.starts_with(shelf)
         }
-        Store::Kobo => host.ends_with(".kobo.com"),
-        Store::Honto => host.ends_with(".web-viewer.honto.jp"),
+        ReaderHost::EndingWith(end) => host.ends_with(end),
     }
 }
 

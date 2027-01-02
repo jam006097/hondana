@@ -7,18 +7,14 @@ use serde_json::Value;
 
 use crate::reading_place::reading_place;
 use crate::store_code::store_from_code;
+use crate::store_profile::{IdShape, ListShape, profile};
 
 const RECENT_ORDER: &str = "recent";
 const FORMAT: &str = "hondana-import";
 const VERSION: u32 = 1;
-const KINDLE_ORIGIN: &str = "https://read.amazon.co.jp";
-const KOBO_ORIGIN: &str = "https://books.rakuten.co.jp";
-const HONTO_ORIGIN: &str = "https://honto.jp";
 const HONTO_ID_MAX_LENGTH: usize = 20;
 const HALF: f64 = 0.5;
 const ASIN_LENGTH: usize = 10;
-const KINDLE_AUTHOR_SEPARATORS: [char; 1] = [':'];
-const KOBO_AUTHOR_SEPARATORS: [char; 4] = ['/', '／', '、', ','];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportError {
@@ -90,12 +86,7 @@ pub(crate) fn authors_from_store(
     store: Store,
     written: &[String],
 ) -> Vec<Author> {
-    match store {
-        Store::Kindle => separate_authors(written, &KINDLE_AUTHOR_SEPARATORS),
-        Store::Kobo | Store::Honto => {
-            separate_authors(written, &KOBO_AUTHOR_SEPARATORS)
-        }
-    }
+    separate_authors(written, profile(store).author_separators)
 }
 
 impl AuthorsField {
@@ -133,12 +124,9 @@ struct ListedItem {
 }
 
 pub fn store_for_origin(origin: &str) -> Option<Store> {
-    match origin {
-        KINDLE_ORIGIN => Some(Store::Kindle),
-        KOBO_ORIGIN => Some(Store::Kobo),
-        HONTO_ORIGIN => Some(Store::Honto),
-        _ => None,
-    }
+    Store::ALL
+        .into_iter()
+        .find(|store| profile(*store).origin == origin)
 }
 
 pub fn parse_from_store(
@@ -172,9 +160,9 @@ fn holding_from(
     item: Value,
     rank: Option<u32>,
 ) -> Option<Holding> {
-    match store {
-        Store::Kindle => kindle_holding(item, rank),
-        Store::Kobo | Store::Honto => listed_holding(store, item, rank),
+    match profile(store).list_shape {
+        ListShape::Kindle => kindle_holding(item, rank),
+        ListShape::Listed => listed_holding(store, item, rank),
     }
 }
 
@@ -230,9 +218,9 @@ fn is_honto_id(raw: &str) -> bool {
 }
 
 pub(crate) fn is_listed_id(store: Store, raw: &str) -> bool {
-    match store {
-        Store::Honto => is_honto_id(raw),
-        Store::Kindle | Store::Kobo => is_kobo_id(raw),
+    match profile(store).id_shape {
+        IdShape::Digits => is_honto_id(raw),
+        IdShape::Letters => is_kobo_id(raw),
     }
 }
 

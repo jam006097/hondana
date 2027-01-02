@@ -3,6 +3,7 @@ use hondana_domain::{
     ShelfGroup, Store, StoreItemId,
 };
 
+use super::wording::store_words;
 use crate::store_code::store_code;
 
 const SAMPLE_MARK: &str = "サンプル";
@@ -67,21 +68,14 @@ pub enum ShelfItemModel {
 }
 
 fn store_class(store: Store) -> &'static str {
-    match store {
-        Store::Kindle => "badge kindle",
-        Store::Kobo => "badge kobo",
-        Store::Honto => "badge honto",
-    }
+    store_words(store).badge
 }
 
 fn open_words(store: Store, holding: &Holding) -> String {
-    match (store, holding.percent_read()) {
-        (Store::Kindle, Some(percent)) => {
-            format!("Kindleで開く（{}%）", percent.value())
-        }
-        (Store::Kindle, None) => String::from("Kindleで開く"),
-        (Store::Kobo, _) => String::from("楽天Koboで開く"),
-        (Store::Honto, _) => String::from("hontoで開く"),
+    let label = store.label();
+    match holding.percent_read() {
+        Some(percent) => format!("{label}で開く（{}%）", percent.value()),
+        None => format!("{label}で開く"),
     }
 }
 

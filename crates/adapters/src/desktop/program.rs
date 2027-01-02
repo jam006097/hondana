@@ -15,30 +15,44 @@ pub const READER_LOOK_SCRIPT: &str = concat!(
     "return hondanaLook.readerLook(document,location);})()"
 );
 
-pub fn store_collector(store: Store) -> &'static str {
+struct StoreScripts {
+    collector: &'static str,
+    reader: Option<&'static str>,
+}
+
+const fn scripts(store: Store) -> StoreScripts {
     match store {
-        Store::Kindle => {
-            include_str!("../../../../store-scripts/built/collect-kindle.js")
-        }
-        Store::Kobo => {
-            include_str!("../../../../store-scripts/built/collect-kobo.js")
-        }
-        Store::Honto => {
-            include_str!("../../../../store-scripts/built/collect-honto.js")
-        }
+        Store::Kindle => StoreScripts {
+            collector: include_str!(
+                "../../../../store-scripts/built/collect-kindle.js"
+            ),
+            reader: None,
+        },
+        Store::Kobo => StoreScripts {
+            collector: include_str!(
+                "../../../../store-scripts/built/collect-kobo.js"
+            ),
+            reader: Some(include_str!(
+                "../../../../store-scripts/built/read-kobo.js"
+            )),
+        },
+        Store::Honto => StoreScripts {
+            collector: include_str!(
+                "../../../../store-scripts/built/collect-honto.js"
+            ),
+            reader: Some(include_str!(
+                "../../../../store-scripts/built/read-honto.js"
+            )),
+        },
     }
 }
 
+pub fn store_collector(store: Store) -> &'static str {
+    scripts(store).collector
+}
+
 fn reader_source(store: Store) -> Option<&'static str> {
-    match store {
-        Store::Kindle => None,
-        Store::Kobo => {
-            Some(include_str!("../../../../store-scripts/built/read-kobo.js"))
-        }
-        Store::Honto => Some(include_str!(
-            "../../../../store-scripts/built/read-honto.js"
-        )),
-    }
+    scripts(store).reader
 }
 
 pub fn reader_program(

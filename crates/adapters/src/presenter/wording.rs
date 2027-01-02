@@ -29,15 +29,7 @@ impl StoreWindow {
     }
 
     pub fn opening_book(store: Store) -> String {
-        match store {
-            Store::Kindle => String::from("Kindleで本を開いています…"),
-            Store::Kobo => String::from(
-                "楽天Koboで本を開いています。準備に数秒かかることがあります…",
-            ),
-            Store::Honto => String::from(
-                "hontoで本を開いています。準備に数秒かかることがあります…",
-            ),
-        }
+        String::from(store_words(store).opening)
     }
 
     pub fn login_to_read_notice(store: Store) -> String {
@@ -122,4 +114,26 @@ impl Words {
     pub const TRADEMARKS: &'static str = "KindleはAmazon.com, Inc.またはその関連会社の商標です。楽天Koboは楽天グループ株式会社の商標です。このアプリは各社と関係ありません。";
     pub const LICENSES_LINK: &'static str =
         "使っているオープンソースのライセンス";
+}
+
+pub(super) struct StoreWords {
+    pub(super) badge: &'static str,
+    pub(super) opening: &'static str,
+}
+
+pub(super) const fn store_words(store: Store) -> StoreWords {
+    match store {
+        Store::Kindle => StoreWords {
+            badge: "badge kindle",
+            opening: "Kindleで本を開いています…",
+        },
+        Store::Kobo => StoreWords {
+            badge: "badge kobo",
+            opening: "楽天Koboで本を開いています。準備に数秒かかることがあります…",
+        },
+        Store::Honto => StoreWords {
+            badge: "badge honto",
+            opening: "hontoで本を開いています。準備に数秒かかることがあります…",
+        },
+    }
 }
