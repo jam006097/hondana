@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error title=配布物の確認（$LINENO 行目）::$BASH_COMMAND"' ERR
 cd "$(dirname "$0")/.."
 [ "$(uname -s)" = "Darwin" ] || { echo "Mac で作った配布物を確かめます"; exit 1; }
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.hondana-target}"
 bundle="$CARGO_TARGET_DIR/release/bundle"
-stop() { echo "$1"; exit 1; }
+stop() { echo "::error title=配布物の確認::$1"; echo "$1"; exit 1; }
 first() { find "$1" -maxdepth 1 -name "$2" 2>/dev/null | sort | head -1 || true; }
 app=$(first "$bundle/macos" '*.app')
 dmg=$(first "$bundle/dmg" '*.dmg')
