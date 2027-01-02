@@ -1,14 +1,13 @@
 use hondana_adapters::presenter::{
     HelpTopic, Notice, PERSIST_LABEL, Words, clear_button_label,
 };
-use hondana_application::{RepositoryError, clear_shelf};
+use hondana_application::{Bookshelf, RepositoryError};
 use leptos::prelude::*;
 use web_sys::HtmlInputElement;
 
 use super::help::Help;
 use super::state::AppState;
 use super::updates::VersionRow;
-use crate::device_storage::BrowserRepository;
 
 fn outcome(
     result: Option<Result<(), RepositoryError>>,
@@ -32,7 +31,9 @@ fn switch_saving(
 }
 
 fn keep_saving(shelf: AppState, persist: RwSignal<bool>, on: bool) {
-    let result = shelf.repo.try_update_value(|r| r.set_persist(on));
+    let result = shelf
+        .bookshelf
+        .try_update_value(|books| books.set_keeping(on));
     if matches!(result, Some(Ok(()))) {
         persist.set(on);
     }
@@ -53,7 +54,7 @@ fn clear_when_armed(shelf: AppState, armed: RwSignal<bool>) {
     }
     armed.set(false);
     shelf.note_cleared();
-    let result = shelf.repo.try_update_value(clear_shelf);
+    let result = shelf.bookshelf.try_update_value(Bookshelf::clear);
     let notice = outcome(result, Words::CLEARED, Words::CLEAR_FAILED);
     shelf.notice.set(notice);
     shelf.refresh();
@@ -86,8 +87,7 @@ pub(super) fn SettingsPanel(shelf: AppState) -> impl IntoView {
 
 #[component]
 fn SavingSwitch(shelf: AppState) -> impl IntoView {
-    let persist =
-        RwSignal::new(shelf.repo.with_value(BrowserRepository::persists));
+    let persist = RwSignal::new(shelf.bookshelf.with_value(Bookshelf::keeps));
     view! {
         <label class="switch-label">
             <input

@@ -86,9 +86,10 @@
 - `crates/domain`: 本・所有・名寄せ・並べ替え、ストアの公式ホスト。外部依存なし。
 - 本とシリーズをどう1つにまとめるかの要件と言葉は `docs/domain/shelf-grouping.md`。まとめ方を変える時は、先にこの文書の決まりを直し、その決まりのテストを書いてから実装する（文書が指すテストが無いと検査が落ちる）。
 - `crates/testkit`: テスト専用の本のビルダー。
-- `crates/application`: ユースケース（取り込む・見る・空にする）と保存先のトレイト。
+- `crates/application`: ユースケースと保存先のトレイト。外に見せる操作は窓口 `Bookshelf` だけで、中の関数と保存先は非公開（ADR-0043）。
 - `crates/adapters`: 受け渡しJSONの解析、ストアとの一致の検証、保存用JSON、presenter（画面用の文言とモデル。`presenter/` に本棚・選択肢・知らせ・「？」・文言を分ける）。
-- `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・道具の列・選択肢・シリーズ・カード）に分ける。端末内保存は `device_storage.rs` だけが localStorage に触れる。`desktop_bridge.rs` が Tauri を呼ぶ。
+- `crates/web`: デスクトップ版の画面（Leptos、CSR）。部品は `app/`（状態・「？」・帯・読み込み・設定・本棚・道具の列・選択肢・シリーズ・カード）に分ける。本棚は `hondana-storage` が作った `Bookshelf` を受け取って使う。`desktop_bridge.rs` が Tauri を呼ぶ。
+- `crates/storage`: 端末内保存（localStorage）。保存先の型は非公開で、`open_bookshelf()` だけを出す。
 - `crates/desktop`: Tauri の殻。コマンドは `build.rs` の AppManifest で宣言したものだけで、 `main` の窓にだけ許す。ストアの窓に常駐のスクリプトを入れない。ファイル操作・通信・シェルのプラグインは入れない（いずれも検出）。 `windows.rs`（窓の土台）→ `login.rs` → `store_pages.rs` → `shelf_reading.rs`（一覧を読む）・`book_opening.rs`（本を開く）の順に積む。`updates.rs` は更新、`checking.rs` は開発版だけの切り替え。
 - `crates/adapters/src/desktop.rs`: 結果の読み取り（`read_probe`）。ストアの窓で動かす JS の組み立ては `desktop/program.rs`。`examples/write_collectors.rs` が同じ JS を書き出し、`e2e/collector.test.ts` が jsdom で実行して確かめる。
 - `store-scripts/`: デスクトップ版のストアの窓で動く小さな TypeScript（Node のテスト付き）。`shared/` が共通（`desktop.ts` が結果を置く部分、`page.ts` がブラウザとの境目、`open-book.ts` が本の開き方）、`stores/<ストア>/` がストアごとの読み方（`shelf.ts`）と開き方（`reader.ts`）、`entry/` が入口と全ストアをまとめたテスト。ストアどうしは参照しない。`built/` は `bash scripts/docker.sh bash scripts/build-store-scripts.sh` で作る JS で、手で直さずコミットする（ずれると検査が落ちる）。

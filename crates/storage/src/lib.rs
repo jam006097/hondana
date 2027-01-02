@@ -3,7 +3,9 @@ use hondana_adapters::{
     InMemoryRepository, PERSIST_OFF, PERSIST_ON, hand_from_json, hand_to_json,
     library_from_json, library_to_json, persists_by_choice,
 };
-use hondana_application::{HandRepository, LibraryRepository, RepositoryError};
+use hondana_application::{
+    Bookshelf, HandRepository, LibraryRepository, RepositoryError, ShelfStorage,
+};
 use hondana_domain::{HandGrouping, Library};
 use web_sys::Storage;
 
@@ -46,7 +48,7 @@ fn forget_on_device() -> Result<(), RepositoryError> {
 }
 
 #[derive(Debug)]
-pub struct BrowserRepository {
+struct BrowserRepository {
     memory: InMemoryRepository,
     hand: HandGrouping,
     persist: bool,
@@ -79,7 +81,7 @@ fn keep_hand(hand: &HandGrouping) -> Result<(), RepositoryError> {
 }
 
 impl BrowserRepository {
-    pub fn open() -> Self {
+    fn open() -> Self {
         let persist = persists_by_choice(read(PERSIST_KEY).as_deref());
         let (saved, kept_unreadable) = if persist {
             saved_library()
@@ -95,35 +97,6 @@ impl BrowserRepository {
             persist,
             kept_unreadable,
         }
-    }
-
-    pub fn kept_unreadable_shelf(&self) -> bool {
-        self.kept_unreadable
-    }
-
-    pub fn persists(&self) -> bool {
-        self.persist
-    }
-
-    pub fn remembered_view(&self) -> Option<String> {
-        self.persist.then(|| read(VIEW_KEY)).flatten()
-    }
-
-    pub fn remember_view(&self, choices: &str) -> Result<(), RepositoryError> {
-        if self.persist {
-            write(VIEW_KEY, choices)?;
-        }
-        Ok(())
-    }
-
-    pub fn set_persist(&mut self, on: bool) -> Result<(), RepositoryError> {
-        if on {
-            self.keep_on_device()?;
-        } else {
-            forget_on_device()?;
-        }
-        self.persist = on;
-        Ok(())
     }
 
     fn keep_on_device(&self) -> Result<(), RepositoryError> {
@@ -162,4 +135,40 @@ impl HandRepository for BrowserRepository {
         }
         Ok(())
     }
+}
+
+impl ShelfStorage for BrowserRepository {
+    fn keeps(&self) -> bool {
+        self.persist
+    }
+
+    fn set_keeping(&mut self, on: bool) -> Result<(), RepositoryError> {
+        if on {
+            self.keep_on_device()?;
+        } else {
+            forget_on_device()?;
+        }
+        self.persist = on;
+        Ok(())
+    }
+
+    fn set_aside_unreadable(&self) -> bool {
+        self.kept_unreadable
+    }
+
+    fn remembered_view(&self) -> Option<String> {
+        self.persist.then(|| read(VIEW_KEY)).flatten()
+    }
+
+    fn remember_view(&mut self, choices: &str) -> Result<(), RepositoryError> {
+        if self.persist {
+            write(VIEW_KEY, choices)?;
+        }
+        Ok(())
+    }
+}
+
+#[must_use]
+pub fn open_bookshelf() -> Bookshelf {
+    Bookshelf::new(BrowserRepository::open())
 }

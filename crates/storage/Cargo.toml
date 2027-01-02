@@ -1,0 +1,15 @@
+[package]
+name = "hondana-storage"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hondana-domain = { path = "../domain" }
+hondana-application = { path = "../application" }
+hondana-adapters = { path = "../adapters" }
+web-sys = { version = "0.3", features = ["Window", "Storage"] }

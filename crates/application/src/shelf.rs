@@ -5,7 +5,7 @@ use hondana_domain::{
 
 use crate::repository::{LibraryRepository, RepositoryError};
 
-pub fn import_holdings<R: LibraryRepository>(
+pub(crate) fn import_holdings<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     store: Store,
     holdings: Vec<Holding>,
@@ -25,7 +25,7 @@ pub enum StoreRead {
     KeptOnEmptyList,
 }
 
-pub fn read_store_list<R: LibraryRepository>(
+pub(crate) fn read_store_list<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     store: Store,
     holdings: Vec<Holding>,
@@ -40,7 +40,7 @@ pub fn read_store_list<R: LibraryRepository>(
         .map(|count| StoreRead::Replaced { count, arrivals })
 }
 
-fn save_if_changed<R: LibraryRepository>(
+fn save_if_changed<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     change: impl FnOnce(&mut Library),
 ) -> Result<bool, RepositoryError> {
@@ -54,7 +54,7 @@ fn save_if_changed<R: LibraryRepository>(
     Ok(changed)
 }
 
-pub fn record_opening<R: LibraryRepository>(
+pub(crate) fn record_opening<R: LibraryRepository + ?Sized>(
     repository: &mut R,
     store: Store,
     item: &StoreItemId,
@@ -64,7 +64,7 @@ pub fn record_opening<R: LibraryRepository>(
     })
 }
 
-pub(crate) fn preview_import<R: LibraryRepository>(
+pub(crate) fn preview_import<R: LibraryRepository + ?Sized>(
     repository: &R,
     store: Store,
     fresh: &[Holding],
@@ -72,7 +72,7 @@ pub(crate) fn preview_import<R: LibraryRepository>(
     Ok(repository.load()?.change_for(store, fresh))
 }
 
-pub(crate) fn preview_arrivals<R: LibraryRepository>(
+pub(crate) fn preview_arrivals<R: LibraryRepository + ?Sized>(
     repository: &R,
     store: Store,
     fresh: &[Holding],
@@ -80,22 +80,14 @@ pub(crate) fn preview_arrivals<R: LibraryRepository>(
     Ok(repository.load()?.arrivals(store, fresh))
 }
 
-pub fn view_shelf<R: LibraryRepository>(
+pub(crate) fn view_shelf<R: LibraryRepository + ?Sized>(
     repository: &R,
     query: &ViewQuery,
 ) -> Result<Vec<ShelfEntry>, RepositoryError> {
     Ok(repository.load()?.view(query))
 }
 
-pub fn view_groups<R: LibraryRepository>(
-    repository: &R,
-    query: &ViewQuery,
-    grouping: Grouping,
-) -> Result<Vec<ShelfGroup>, RepositoryError> {
-    view_groups_by_hand(repository, query, grouping, &HandGrouping::default())
-}
-
-pub(crate) fn view_groups_by_hand<R: LibraryRepository>(
+pub(crate) fn view_groups_by_hand<R: LibraryRepository + ?Sized>(
     repository: &R,
     query: &ViewQuery,
     grouping: Grouping,
@@ -111,7 +103,7 @@ pub(crate) fn view_groups_by_hand<R: LibraryRepository>(
     Ok(group_entries_by_hand(entries, shown_as, hand))
 }
 
-pub(crate) fn clear_library<R: LibraryRepository>(
+pub(crate) fn clear_library<R: LibraryRepository + ?Sized>(
     repository: &mut R,
 ) -> Result<(), RepositoryError> {
     repository.save(&Library::default())

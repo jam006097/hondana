@@ -1,3 +1,4 @@
+#![deny(clippy::non_ascii_literal, non_ascii_idents)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod book_opening;

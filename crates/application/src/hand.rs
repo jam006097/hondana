@@ -11,7 +11,7 @@ pub trait HandRepository {
     -> Result<(), RepositoryError>;
 }
 
-pub fn change_hand<R: LibraryRepository + HandRepository>(
+pub(crate) fn change_hand<R: LibraryRepository + HandRepository + ?Sized>(
     repository: &mut R,
     change: impl FnOnce(&mut HandGrouping, &[ShelfEntry]),
 ) -> Result<(), RepositoryError> {
@@ -21,24 +21,28 @@ pub fn change_hand<R: LibraryRepository + HandRepository>(
     repository.save_hand(&hand)
 }
 
-pub fn forget_hand<R: HandRepository>(
+pub(crate) fn forget_hand<R: HandRepository + ?Sized>(
     repository: &mut R,
 ) -> Result<(), RepositoryError> {
     repository.save_hand(&HandGrouping::default())
 }
 
-pub fn has_hand_changes<R: HandRepository>(repository: &R) -> bool {
+pub(crate) fn has_hand_changes<R: HandRepository + ?Sized>(
+    repository: &R,
+) -> bool {
     repository.load_hand().is_ok_and(|hand| !hand.is_empty())
 }
 
-pub fn clear_shelf<R: LibraryRepository + HandRepository>(
+pub(crate) fn clear_shelf<R: LibraryRepository + HandRepository + ?Sized>(
     repository: &mut R,
 ) -> Result<(), RepositoryError> {
     clear_library(repository)?;
     forget_hand(repository)
 }
 
-pub fn view_groups_with_hand<R: LibraryRepository + HandRepository>(
+pub(crate) fn view_groups_with_hand<
+    R: LibraryRepository + HandRepository + ?Sized,
+>(
     repository: &R,
     query: &ViewQuery,
     grouping: Grouping,

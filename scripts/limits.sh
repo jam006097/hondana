@@ -15,8 +15,10 @@ pinned scripts/limits.sh 'most_branches=7' "複雑さは7まで"
 pinned scripts/coverage.sh 'least=90' "カバレッジは90%以上"
 loosened=$(git grep --untracked -nE 'too_many_lines|cognitive_complexity|allow\(clippy::(all|pedantic)\)' -- '*.rs' '*Cargo.toml' || true)
 [ -z "$loosened" ] || { echo "制約違反: 行数の上限を外さない"; echo "$loosened"; failed=1; }
-nested=$(git ls-files -co --exclude-standard | grep -E '^crates/(.*/)?\.?(clippy|rustfmt)\.toml$' || true)
+nested=$(git ls-files -co --exclude-standard | grep -E '^crates/(.*/)?\.?(clippy|rustfmt)\.toml$' | grep -vx 'crates/web/clippy.toml' || true)
 [ -z "$nested" ] || { echo "制約違反: 上限の設定を部品ごとに置かない: $nested"; failed=1; }
+web_missing=$(grep -vxFf crates/web/clippy.toml clippy.toml || true)
+[ -z "$web_missing" ] || { echo "制約違反: crates/web/clippy.toml にも clippy.toml の行を全部書く（Clippy は近い方の設定だけを読む）: $web_missing"; failed=1; }
 node scripts/check-width.ts || failed=1
 status=0
 complex=$(lizard --languages rust --CCN "$most_branches" --length 1000 --arguments 100 --warnings_only crates) || status=$?

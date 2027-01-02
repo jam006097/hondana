@@ -93,6 +93,7 @@ impl Words {
     pub const ALL_BOOKS_HEADING: &'static str = "すべての本";
     pub const BACK_TO_SHELF: &'static str = "‹ 本棚に戻る";
     pub const CLOSE: &'static str = "閉じる";
+    pub const CLOSE_MARK: &'static str = "✕";
     pub const CLOSE_ARRIVALS: &'static str = "新しく入った本の列を閉じる";
     pub const SETTINGS_HEADING: &'static str = "設定";
     pub const SAVING_ON: &'static str = "このパソコンに保存します";

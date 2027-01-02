@@ -1,7 +1,9 @@
-use hondana_application::{LibraryRepository, RepositoryError};
+use hondana_application::{
+    HandRepository, LibraryRepository, RepositoryError, ShelfStorage,
+};
 use hondana_domain::{
-    DomainError, Holding, HoldingDraft, HttpsUrl, Library, Percent, Store,
-    StoreItemId, Title,
+    DomainError, HandGrouping, Holding, HoldingDraft, HttpsUrl, Library,
+    Percent, Store, StoreItemId, Title,
 };
 use serde::{Deserialize, Serialize};
 
@@ -135,11 +137,16 @@ pub fn library_from_json(json: &str) -> Result<Library, StorageError> {
 #[derive(Debug, Default)]
 pub struct InMemoryRepository {
     library: Library,
+    hand: HandGrouping,
+    keeping: bool,
 }
 
 impl InMemoryRepository {
     pub fn new(library: Library) -> Self {
-        Self { library }
+        Self {
+            library,
+            ..Self::default()
+        }
     }
 }
 
@@ -150,6 +157,43 @@ impl LibraryRepository for InMemoryRepository {
 
     fn save(&mut self, library: &Library) -> Result<(), RepositoryError> {
         self.library = library.clone();
+        Ok(())
+    }
+}
+
+impl HandRepository for InMemoryRepository {
+    fn load_hand(&self) -> Result<HandGrouping, RepositoryError> {
+        Ok(self.hand.clone())
+    }
+
+    fn save_hand(
+        &mut self,
+        hand: &HandGrouping,
+    ) -> Result<(), RepositoryError> {
+        self.hand = hand.clone();
+        Ok(())
+    }
+}
+
+impl ShelfStorage for InMemoryRepository {
+    fn keeps(&self) -> bool {
+        self.keeping
+    }
+
+    fn set_keeping(&mut self, on: bool) -> Result<(), RepositoryError> {
+        self.keeping = on;
+        Ok(())
+    }
+
+    fn set_aside_unreadable(&self) -> bool {
+        false
+    }
+
+    fn remembered_view(&self) -> Option<String> {
+        None
+    }
+
+    fn remember_view(&mut self, _choices: &str) -> Result<(), RepositoryError> {
         Ok(())
     }
 }

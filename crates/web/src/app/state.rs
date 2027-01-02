@@ -10,24 +10,21 @@ use hondana_adapters::presenter::{
 };
 use hondana_adapters::{ImportError, ImportResult, parse_from_store};
 use hondana_application::{
-    RefreshStep, RepositoryError, StoreRead, StoreReply, forget_hand,
-    has_hand_changes, plan_refresh, read_store_list, record_opening,
-    refresh_store,
+    Bookshelf, RefreshStep, RepositoryError, StoreRead, StoreReply,
 };
 use hondana_domain::{HandGrouping, Library, ShelfEntry, Store, StoreItemId};
+use hondana_storage::open_bookshelf;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use crate::desktop_bridge;
-use crate::device_storage::BrowserRepository;
-use hondana_application::LibraryRepository;
 
 const VISIT_STORES_AFTER: Duration = Duration::from_secs(3);
 const STOP_WAITING_AFTER: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Copy)]
 pub(super) struct AppState {
-    pub(super) repo: StoredValue<BrowserRepository, LocalStorage>,
+    pub(super) bookshelf: StoredValue<Bookshelf, LocalStorage>,
     pub(super) revision: RwSignal<u32>,
     pub(super) notice: RwSignal<Notice>,
     pub(super) reading: RwSignal<bool>,
@@ -44,7 +41,7 @@ pub(super) struct AppState {
 impl AppState {
     pub(super) fn open() -> Self {
         Self {
-            repo: StoredValue::new_local(BrowserRepository::open()),
+            bookshelf: StoredValue::new_local(open_bookshelf()),
             revision: RwSignal::new(0),
             notice: RwSignal::new(Notice::default()),
             reading: RwSignal::new(false),
@@ -61,10 +58,7 @@ impl AppState {
     }
 
     fn told_of_unreadable_saved_shelf(self) -> Self {
-        if self
-            .repo
-            .with_value(BrowserRepository::kept_unreadable_shelf)
-        {
+        if self.bookshelf.with_value(Bookshelf::set_aside_unreadable) {
             self.notice.set(Notice::guide(UNREADABLE_SAVED_SHELF));
         }
         self
@@ -83,20 +77,22 @@ impl AppState {
     }
 
     pub(super) fn library(self) -> Library {
-        self.repo.with_value(|r| r.load().unwrap_or_default())
+        self.bookshelf.with_value(Bookshelf::library)
     }
 
     pub(super) fn remembered_view(self) -> Option<String> {
-        self.repo.with_value(BrowserRepository::remembered_view)
+        self.bookshelf.with_value(Bookshelf::remembered_view)
     }
 
     pub(super) fn remember_view(self, choices: &str) {
-        let _kept = self.repo.with_value(|r| r.remember_view(choices));
+        let _kept = self
+            .bookshelf
+            .try_update_value(|shelf| shelf.remember_view(choices));
     }
 
     pub(super) fn has_hand_changes(self) -> bool {
         self.revision.track();
-        self.repo.with_value(has_hand_changes)
+        self.bookshelf.with_value(Bookshelf::has_hand_changes)
     }
 
     pub(super) fn change_hand(
@@ -105,13 +101,14 @@ impl AppState {
         done: &'static str,
     ) {
         let changed = self
-            .repo
-            .try_update_value(|r| hondana_application::change_hand(r, change));
+            .bookshelf
+            .try_update_value(|shelf| shelf.change_hand(change));
         self.tell_hand(changed, done);
     }
 
     pub(super) fn forget_hand(self, done: &'static str) {
-        self.tell_hand(self.repo.try_update_value(forget_hand), done);
+        let forgot = self.bookshelf.try_update_value(Bookshelf::forget_hand);
+        self.tell_hand(forgot, done);
     }
 
     fn tell_hand(
@@ -136,8 +133,8 @@ impl AppState {
         let store = imported.store;
         let skipped = imported.skipped;
         let samples = imported.samples();
-        let saved = self.repo.try_update_value(|repo| {
-            read_store_list(repo, store, imported.holdings)
+        let saved = self.bookshelf.try_update_value(|shelf| {
+            shelf.read_store_list(store, imported.holdings)
         });
         if let Some(Ok(StoreRead::Replaced { arrivals, .. })) = &saved {
             self.welcome(store, arrivals.clone());
@@ -216,8 +213,8 @@ impl AppState {
             return;
         };
         let moved = self
-            .repo
-            .try_update_value(|r| record_opening(r, store, &item));
+            .bookshelf
+            .try_update_value(|shelf| shelf.record_opening(store, &item));
         if matches!(moved, Some(Ok(true))) {
             self.refresh();
         }
@@ -277,7 +274,9 @@ impl AppState {
             return;
         }
         let logins = self.logins.get_untracked();
-        let plan = plan_refresh(&on_shelf, |store| logins.state(store).login());
+        let plan = self.bookshelf.with_value(|shelf| {
+            shelf.plan_refresh(|store| logins.state(store).login())
+        });
         self.reading.set(true);
         spawn_local(async move {
             if let Some(outcome) = self.reread_all(plan).await {
@@ -306,8 +305,8 @@ impl AppState {
         reply: Result<StoreReply, String>,
     ) -> RefreshStep {
         let step = self
-            .repo
-            .try_update_value(|r| refresh_store(r, store, reply))
+            .bookshelf
+            .try_update_value(|shelf| shelf.refresh_store(store, reply))
             .unwrap_or_else(|| {
                 RefreshStep::Failed(Words::IMPORT_FAILED.to_owned())
             });

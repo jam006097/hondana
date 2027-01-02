@@ -1,0 +1,31 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+too-many-lines-threshold = 24
+disallowed-types = [
+    { path = "web_sys::XmlHttpRequest", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::WebSocket", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::EventSource", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::Request", allow-invalid = true, reason = "アプリから通信しない" },
+]
+disallowed-macros = [
+    { path = "std::format", reason = "web はUIの結線だけ。文言は adapters::presenter に置く" },
+]
+disallowed-methods = [
+    { path = "web_sys::Window::fetch_with_str", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::Window::fetch_with_request", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::Navigator::send_beacon", allow-invalid = true, reason = "アプリから通信しない" },
+    { path = "web_sys::Window::post_message", allow-invalid = true, reason = "ほかの窓へ送らない（ストアの窓はログイン状態で動くため）" },
+    { path = "web_sys::Window::local_storage", allow-invalid = true, reason = "端末への保存は hondana-storage だけで行う" },
+    { path = "web_sys::Window::session_storage", allow-invalid = true, reason = "端末への保存は hondana-storage だけで行う" },
+    { path = "web_sys::Window::indexed_db", allow-invalid = true, reason = "端末への保存は hondana-storage だけで行う" },
+    { path = "hondana_domain::normalize_text", reason = "web はUIの結線だけ。判定は domain に置く" },
+    { path = "slice::sort", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "slice::sort_by", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "slice::sort_by_key", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "slice::sort_unstable", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "slice::sort_unstable_by", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "slice::sort_unstable_by_key", reason = "web はUIの結線だけ。並べ替えは domain か presenter に置く" },
+    { path = "std::iter::Iterator::enumerate", reason = "一覧のキーに位置を使わない。カードのモデルそのものをキーにする" },
+]
