@@ -19,3 +19,11 @@ ignore-build-dependencies = true
 ignore-dev-dependencies = true
 no-clearly-defined = true
 private = { ignore = true }
+
+[miniz_oxide.clarify]
+license = "MIT OR Zlib OR Apache-2.0"
+
+[[miniz_oxide.clarify.files]]
+path = "LICENSE-MIT.md"
+license = "MIT"
+checksum = "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d"
